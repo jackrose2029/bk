@@ -3252,7 +3252,7 @@ class StageView {
     const q = this.settings.quality;
     if (q !== 'potato') {
       this.sun.castShadow = true;
-      const sz = q === 'ultra' ? 4096 : q === 'high' ? 2048 : 1024;
+      const sz = q === 'ultra' || q === 'high' ? 2048 : 1024;
       this.sun.shadow.mapSize.set(sz, sz);
       const r = q === 'low' ? 26 : 40;
       const c = this.sun.shadow.camera; c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 1; c.far = 300;
@@ -4127,7 +4127,7 @@ class PostFX {
   configure(quality, glow) {
     this.on = (quality !== 'potato' && quality !== 'low') || glow === true;
     this.bloomOn = glow === true || (glow !== false && (quality === 'high' || quality === 'ultra'));
-    this.samples = quality === 'ultra' ? 4 : quality === 'high' ? 4 : 2;
+    this.baseSamples = quality === 'ultra' ? 4 : quality === 'high' ? 4 : 2; this.samples = this.baseSamples;
     this.dispose();
     if (this.on) this.resize();
   }
@@ -4135,6 +4135,10 @@ class PostFX {
     if (!this.on) return;
     const v = this.r.getDrawingBufferSize(new THREE.Vector2());
     const w = Math.max(1, v.x), h = Math.max(1, v.y);
+    // multisampling on a big picture costs the most memory bandwidth, and the picture is already drawn above screen size there
+    const px = w * h, ms = px > 5e6 ? 0 : px > 2.6e6 ? Math.min(this.baseSamples, 2) : this.baseSamples;
+    if (this.rt && this.samples !== ms) this.dispose();
+    this.samples = ms;
     const type = THREE.HalfFloatType;
     if (!this.rt) {
       this.rt = new THREE.WebGLRenderTarget(w, h, { type, samples: this.samples, depthBuffer: true });
@@ -5983,7 +5987,9 @@ class Game {
     const q = this.settings.quality;
     GFX.quality = q;
     const pr = { potato: 0.6, low: 0.85, medium: 1.25, high: 1.6, ultra: 2 }[q] || 1;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pr) * (this.settings.scale || 1));
+    // a pixel budget per quality: on a big or 4K screen the picture is drawn at fewer pixels and enlarged, instead of drawing every one
+    const budget = { potato: 1.2e6, low: 2.2e6, medium: 3.7e6, high: 5.5e6, ultra: 8.3e6 }[q] || 3.7e6, area = Math.max(1, window.innerWidth * window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pr, Math.sqrt(budget / area)) * (this.settings.scale || 1));
     const sh = q !== 'potato' && this.settings.shadows !== false;
     if (this.renderer.shadowMap.enabled !== sh) { this.renderer.shadowMap.enabled = sh; this.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
     this.renderer.toneMappingExposure = 1.05 * this.settings.brightness; this.post.bright = this.settings.brightness;

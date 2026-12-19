@@ -21,7 +21,7 @@
 </head>
 <body>
 <div id="wrap"><canvas id="world"></canvas><canvas id="game"></canvas></div>
-<div id="stamp">Last updated 2026-12-19 10:57 ET</div>
+<div id="stamp">Last updated 2026-12-19 17:10 ET</div>
 <script src="../hub/back.js"></script>
 <script src="vendor/three.js"></script>
 <script src="config.js"></script>
@@ -559,9 +559,9 @@ function countyJump(dir) { // the next or previous county's first rally
 function setEvent(i) { evIdx = (i + EVENTS.length) % EVENTS.length; STAGES = EVENTS[evIdx].stages; TRACKS = ensureTracks(EVENTS[evIdx]); sel.stage = 0; }
 
 // ---- Drawn textures ---------------------------------------------------------------------
-function canvasTex(w, h, paint, srgb = true) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+function canvasTex(w, h, paint, srgb = true, up = 1) { // up: paint the same picture at up times the pixels
+  const c = document.createElement('canvas'); c.width = w * up; c.height = h * up; const g0 = c.getContext('2d'); g0.scale(up, up); paint(g0, w, h);
+  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
 function speckle(g, w, h, n, cols, R, size = 2) { for (let i = 0; i < n; i++) { g.fillStyle = cols[Math.floor(R() * cols.length)]; g.fillRect(R() * w, R() * h, size * (0.5 + R()), size * (0.5 + R())); } }
 function blotch(g, w, h, n, cols, R, rmin, rmax) { // soft patches drawn wrapped, so the tile has no seams
@@ -1306,14 +1306,25 @@ function buildStage(T) {
       for (let j = 0; j < 3; j++) {
         const d = (j - 1) * hw, crown = j === 1 && st.surface === 'gravel' ? 0.06 : 0;
         pos.set([T.x[i] + rx * d, T.h[i] + 0.03 + crown, T.z[i] + rz * d], (i * 3 + j) * 3);
-        uv.set([j / 2, i * T.ds / 14], (i * 3 + j) * 2);
+        uv.set([j / 2, i * T.ds / 9], (i * 3 + j) * 2);
       }
       if (i < n - 1) for (let j = 0; j < 2; j++) { const a = i * 3 + j, b = a + 3, c = a + 1, d2 = b + 1; idx.push(a, c, b, b, c, d2); }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(idx); geo.computeVertexNormals();
-    const road = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: ROADTEX[st.roadTex || st.surface], bumpMap: ROADTEX[st.roadTex || st.surface], bumpScale: 1.2,
-      roughness: st.surface === 'snow' ? 0.5 : st.surface === 'tarmac' ? 0.82 : 0.95, metalness: 0 }));
+    const rmat = new THREE.MeshStandardMaterial({ map: ROADTEX[st.roadTex || st.surface], bumpMap: ROADTEX[st.roadTex || st.surface], bumpScale: 0.35,
+      roughness: st.surface === 'snow' ? 0.5 : st.surface === 'tarmac' ? 0.82 : 0.95, metalness: 0 });
+    // the same picture again, five times finer and fading with distance: close up the road is grain, not enlarged pixels
+    rmat.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+        { vec3 fine = texture2D(map, vMapUv * vec2(3.0, 5.0) + vec2(0.37, 0.11)).rgb; float lum = dot(fine, vec3(0.299, 0.587, 0.114));
+          float near = 1.0 - smoothstep(18.0, 70.0, length(vViewPosition));
+          diffuseColor.rgb *= mix(1.0, clamp(0.35 + lum * 1.3, 0.55, 1.45), near * 0.8); }
+        #endif`);
+    };
+    rmat.customProgramCacheKey = () => 'road-fine';
+    const road = new THREE.Mesh(geo, rmat);
     road.receiveShadow = true; g.add(road); }
   // the ground either side: verge, ditch or bank, forest floor, then a skirt that falls away
   for (const side of [-1, 1]) {
@@ -1753,8 +1764,9 @@ function carStep(dt, locked) {
   c.rpm += (rpm - c.rpm) * Math.min(1, 14 * dt); c.gear = vf < -0.5 ? 0 : g;
   // body pitch and roll, wheels
   const ahead = (profile(T, c.si + 2, c.d) - profile(T, c.si - 2, c.d)) / 4;
-  const tp = c.air ? clamp(-c.vy / Math.max(8, av) * 0.6, -0.25, 0.25) : -Math.atan(ahead / T.ds) * 0.9;
-  const tr = clamp((vr * 0.014 + c.yaw * av * 0.0025) * VH().roll, -0.09 * VH().roll, 0.09 * VH().roll);
+  const tp = c.air ? clamp(-c.vy / Math.max(8, av) * 0.6, -0.25, 0.25) : -Math.atan(ahead / T.ds);
+  const cross = c.air ? 0 : (profile(T, c.si, c.d + 1.1) - profile(T, c.si, c.d - 1.1)) / 2.2; // how steeply the ground rises to the car's right: the body lies on it instead of sinking its uphill side
+  const tr = clamp((vr * 0.014 + c.yaw * av * 0.0025) * VH().roll, -0.09 * VH().roll, 0.09 * VH().roll) - clamp(Math.atan(cross), -0.6, 0.6);
   const tp2 = tp + (c.air ? 0 : clamp(-c.lonA * 0.0045, -0.05, 0.05)); // the nose dives under braking, squats under power
   c.pitch += (tp2 - c.pitch) * Math.min(1, 8 * dt); c.roll += (tr - c.roll) * Math.min(1, 7 * dt); // eased, so the body never twitches
   c.spin += vf * dt / 0.34;
@@ -1788,10 +1800,11 @@ function carStep(dt, locked) {
     }
   }
 }
-function resetCar() {
+function resetCar(why) { // R or Y, or the marshals after too long off the road: back on the road where you left it, with the reset penalty
   const T = track, c = state.car, i = clamp(c.si, T.startI, T.n - 3);
-  placeCar(c, T, i); state.penalty += tune.resetPenalty; state.resets++;
-  events.push({ type: 'reset' }); say('reset, plus five'); updateCam(STEP, true); updateCam(STEP, true);
+  placeCar(c, T, i); state.penalty += tune.resetPenalty; state.resets++; c.offT = 0;
+  state.resetMsg = { t: 3, txt: (why ? why.toUpperCase() + '  ' : 'RESET  ') + '+' + tune.resetPenalty + ' s' };
+  events.push({ type: 'reset' }); say((why || 'reset') + ', plus ' + tune.resetPenalty); updateCam(STEP, true); updateCam(STEP, true);
 }
 
 // ---- The co-driver: calls, splits, the finish, max time ------------------------------------
@@ -2010,7 +2023,9 @@ function drawHUD() {
   }
   // hints that teach by doing
   if (state.stageIdx === 0 && state.t < 11 && state.mode === 'rally') text(pad.connected ? 'RT: throttle    LT: brake    Stick: steer    A: handbrake' : 'Up: throttle    Down: brake    Left Right: steer    Space: handbrake', W / 2, H - 150, 19, '#ffffff');
-  if (!state.finished && (Math.abs(c.d) > tune.roadHalf + 7 || c.stuck > 1.5)) { box(W / 2 - 170, H - 108, 340, 36, PANEL); text(pad.connected ? 'Y: back on the road (+5 s)' : 'R: back on the road (+5 s)', W / 2, H - 90, 19, YEL); }
+  if (!state.finished && (Math.abs(c.d) > tune.roadHalf + 7 || c.stuck > 1.5)) { box(W / 2 - 170, H - 108, 340, 36, PANEL); text(pad.connected ? `Y: back on the road (+${tune.resetPenalty} s)` : `R: back on the road (+${tune.resetPenalty} s)`, W / 2, H - 90, 19, YEL); }
+  if (!state.finished && state.count <= 0 && (c.offT || 0) > 0.4) { const left = Math.max(0, tune.offRoadTime - c.offT); box(W / 2 - 190, 150, 380, 44, PANEL); text(`OFF THE ROAD   RETURN  ${Math.ceil(left)}`, W / 2, 180, 24, left < 2.5 ? '#ff5a4f' : YEL); }
+  if (state.resetMsg) { box(W / 2 - 150, 205, 300, 36, PANEL); text(state.resetMsg.txt, W / 2, 230, 20, '#ff5a4f'); }
   if (c.air && c.airT > 0.25) text('AIR', W / 2, 200, 28, '#ffffff');
   { const r = VIEW_BTN; box(r.x, r.y, r.w, r.h, PANEL); outline(r.x, r.y, r.w, r.h, '#3a3d44', 2); // click the arrows to change the view
     ctx.fillStyle = YEL; ctx.beginPath(); ctx.moveTo(r.x + 26, r.y + 8); ctx.lineTo(r.x + 26, r.y + 28); ctx.lineTo(r.x + 12, r.y + 18); ctx.fill();
@@ -2182,6 +2197,12 @@ const scenes = {
       callNotes(); checkProgress(dt);
       if (scene !== 'play') return;
       if (pressed('KeyR') && !locked) resetCar();
+      else if (!locked) { // WRC rules: well off the road the clock keeps running; stay out and you are put back, with the penalty
+        const c = state.car, out = Math.abs(c.d) - tune.roadHalf;
+        if (out > tune.offRoadLimit) c.offT = (c.offT || 0) + dt; else c.offT = Math.max(0, (c.offT || 0) - dt * 2);
+        if (c.offT > tune.offRoadTime) resetCar('off the road'); else if (out > tune.offRoadFar) resetCar('way off the road');
+      }
+      if (state.resetMsg) { state.resetMsg.t -= dt; if (state.resetMsg.t <= 0) state.resetMsg = null; }
       updateDust(dt); updateCam(dt, false);
       if (state.finished) { state.finT += dt; if (state.finT > 2.8) scene = 'stage'; }
     },

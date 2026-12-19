@@ -71,7 +71,7 @@
     if (!setR || !A.opt || A.opt.steady === false || n < 12 || !X.state().live || (gov.hold -= 1) > 0) return; const cap = X.get().fpsCap, goal = cap ? 1000 / cap : 16.7; let want = rs;
     if (gpu) { if (gpu > goal * 0.92 || gap > goal * 1.6 && gpu > goal * 0.7) want = rs * Math.sqrt(goal * 0.8 / gpu); else if (gpu < goal * 0.55 && gap < goal * 1.35) want = rs * 1.12; }
     else if (gap > goal * 1.5 && cpu < gap * 0.6) want = rs * 0.88; else if (gap < goal * 1.2) want = rs + 0.06;
-    want = Math.round(cl(want, 0.5, 1) * 20) / 20; if (Math.abs(want - rs) >= 0.05) { gov.hold = want > rs ? 6 : 2; rs = want; setR(baseRatio * rs); X.resize(); }
+    want = Math.round(cl(want, 0.4, 1) * 20) / 20; if (Math.abs(want - rs) >= 0.05) { gov.hold = want > rs ? 8 : 1; rs = want; setR(baseRatio * rs); X.resize(); }
   }, 1000);
   // While paused the picture is drawn again and again with tiny camera offsets and averaged, which removes jagged edges.
   let over = null, refN = 0, refKey = ''; const REF = 16;
