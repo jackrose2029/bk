@@ -1641,7 +1641,7 @@ function ccellPrims(c, C, t, out) {
   else if (c.floor === 'clay') { for (let i = 0; c.x0 + i * 2 < c.x1 - 0.01; i++) for (let j = 0; c.z0 + j * 2 < c.z1 - 0.01; j++) flo(c.x0 + i * 2, c.z0 + j * 2, Math.min(c.x1, c.x0 + i * 2 + 2), Math.min(c.z1, c.z0 + j * 2 + 2), 'squirrel', CLAY_TONE[hash(i, j, c.n) % 5]); }   // fired clay tiles
   else if (c.id === st.ucell) { plank(c.x0, st.x0, c.z0, c.z1); plank(st.x0, st.x1, c.z0, st.well0); plank(st.x0, st.x1, st.z1, c.z1); plank(st.x1, c.x1, c.z0, c.z1); }   // the upper hall floor, round the stair well
   else plank(c.x0, c.x1, c.z0, c.z1);
-  if (H.sun) for (const s of H.sun) if (s.cell === c.id) cq(out, C, s.pts.map(q => [q[0], y0 + 0.015, q[1]]), s.role, c.base + 88 + s.k, { gnd: 1, tone: s.tone });   // sunlight through the windows
+  if (H.sun) for (const s of H.sun) if (s.cell === c.id) cq(out, C, s.pts.map(q => [q[0], y0 + 0.015, q[1]]), s.role, c.base + 88 + s.k, { gnd: 1, tone: s.tone, sunp: 1 });   // sunp: a painted sun patch, left out of the 3D view, where the real sun does this   // sunlight through the windows
   id.n = c.base + 100;
   // ceiling
   const cei = pts => cq(out, C, pts, 'light', id.n++), flat = (x0, x1, z0, z1, y) => { if (x1 - x0 > 0.01 && z1 - z0 > 0.01) cei([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]]); };
@@ -10095,16 +10095,19 @@ function decorate(H) {
     const wallFree = (key, a0, a1, doorsToo = true) => !gaps[key].some(([g0, g1, k]) => (doorsToo || k === 'win') && a1 > g0 && a0 < g1);
     const bath = /bath|wc|toilet|restroom|shower|powder|lavator/.test(nm), kitchen = /kitchen|galley|kitchenette|pantry/.test(nm), tiny = /closet|store|storage|linen|wardrobe|utility|mechanical|shaft|stair|lift|elevator|cell\b|booth|vault/.test(nm), hallish = /hall|corridor|gallery|passage|landing|aisle|lobby|foyer|entry|vestibule/.test(nm);
     const n0 = c.n || 0;
-    // baseboards: a dark strip along the foot of every wall, broken at doors and openings
-    for (const [key, p, lo, hi] of [['x0', c.x0, c.z0, c.z1], ['x1', c.x1, c.z0, c.z1], ['z0', c.z0, c.x0, c.x1], ['z1', c.z1, c.x0, c.x1]]) {
-      const cuts = gaps[key].filter(g => g[2] !== 'win').map(g => [g[0] + 1.0, g[1] - 1.0]).sort((u, v) => u[0] - v[0]); let a = lo;
+    // baseboards: a dark strip along the foot of every wall, on the wall's face, broken at doors and openings and wherever the stair, a chimney breast or furniture stands against it
+    const T4 = wallSet(H, c), KI = { z0: 0, z1: 1, x0: 2, x1: 3 }, faceP = (key, p) => p + (key[1] === '0' ? 1 : -1) * T4[KI[key]], span = (key, lo, hi) => key[0] === 'x' ? [lo + T4[0], hi - T4[1]] : [lo + T4[2], hi - T4[3]];
+    for (const [key, p0, lo0, hi0] of [['x0', c.x0, c.z0, c.z1], ['x1', c.x1, c.z0, c.z1], ['z0', c.z0, c.x0, c.x1], ['z1', c.z1, c.x0, c.x1]]) {
+      const p = faceP(key, p0), [lo, hi] = span(key, lo0, hi0), inN = key[1] === '0' ? 1 : -1, band = key[0] === 'x' ? [Math.min(p, p + inN * 0.8), lo, Math.max(p, p + inN * 0.8), hi] : [lo, Math.min(p, p + inN * 0.8), hi, Math.max(p, p + inN * 0.8)];
+      const block = solid.concat(list.filter(f => !f.rug).map(f => f.r)).filter(r => hit(band, r, 0)).map(r => key[0] === 'x' ? [r[1] - 0.1, r[3] + 0.1] : [r[0] - 0.1, r[2] + 0.1]);
+      const cuts = gaps[key].filter(g => g[2] !== 'win').map(g => [g[0] + 1.0, g[1] - 1.0]).concat(block).sort((u, v) => u[0] - v[0]); let a = lo;
       const seg = (a0, a1) => { if (a1 - a0 < 0.8) return; const inset = key[1] === '0' ? 0.02 : -0.1, q = key[0] === 'x' ? [p + inset, a0, p + inset + 0.08, a1] : [a0, p + inset, a1, p + inset + 0.08]; add.push({ r: q, rug: 1, boxes: [[q[0], q[1], q[2], q[3], 0, 0.38, 'deerD', 0, -0.05]] }); };
       for (const [g0, g1] of cuts) { seg(a, Math.max(a, g0)); a = Math.max(a, g1); } seg(a, hi); }
     if (tiny && !hallish) { if (add.length) H.furn[c.id] = list.concat(add); continue; }
     // pictures (or a mirror in a bathroom, wall cabinets in a kitchen) on each free stretch of wall
     let pi = 0;
-    for (const [key, p, lo, hi] of [['z1', c.z1, c.x0, c.x1], ['x0', c.x0, c.z0, c.z1], ['x1', c.x1, c.z0, c.z1], ['z0', c.z0, c.x0, c.x1]]) {
-      const len = hi - lo; if (len < 5) continue;
+    for (const [key, p0, lo0, hi0] of [['z1', c.z1, c.x0, c.x1], ['x0', c.x0, c.z0, c.z1], ['x1', c.x1, c.z0, c.z1], ['z0', c.z0, c.x0, c.x1]]) {
+      const p = faceP(key, p0), [lo, hi] = span(key, lo0, hi0), len = hi - lo; if (len < 5) continue;   // pictures and cabinets hang on the wall's face
       const big = len > 36, pw = bath ? 3 : kitchen ? Math.min(10, len - 2) : big ? 6 : len > 14 ? 3.4 : 2.6, step = kitchen ? len : Math.max(big ? 13 : 7, len / Math.min(big ? 6 : 3, Math.max(1, Math.floor(len / (big ? 14 : 9)))));
       for (let a = lo + (len - Math.floor(len / step) * step) / 2 + step / 2 - pw / 2; a + pw <= hi - 0.8; a += step) { if (a < lo + 0.8) continue;
         if (!wallFree(key, a - 0.3, a + pw + 0.3)) continue;

@@ -47,10 +47,10 @@ export async function create() {
   const uFogCol = uniform(new THREE.Color(1, 1, 1)), uFogAmt = uniform(0), uFogReach = uniform(45);
   scene.fogNode = fog(uFogCol, uFogAmt.mul(float(1).sub(exp(positionView.z.div(uFogReach)))));
 
-  const hemi = new THREE.HemisphereLight(0xf2f6ff, 0x8a7d66, 2.0); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff0d8, 1.75); sun.castShadow = true;
+  const hemi = new THREE.HemisphereLight(0xf6f7fb, 0xe4dbcb, 2.7); scene.add(hemi);   // soft light from every side, so a room out of the sun keeps the colours it has in 2D
+  const sun = new THREE.DirectionalLight(0xfff0d8, 1.3); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 240 });
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.07;   // enough that walls the sun grazes don't streak sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
   const SUN = new THREE.Vector3(0.45, 0.6, -0.66).normalize();   // a mid-morning sun, low enough to fall in through the windows
 
@@ -97,6 +97,7 @@ export async function create() {
     const put = (P3, k, nx, ny, nz, r, gg, b) => { const j = v * 3; pos[j] = P3[k]; pos[j + 1] = P3[k + 1]; pos[j + 2] = P3[k + 2]; nor[j] = nx; nor[j + 1] = ny; nor[j + 2] = nz; col[j] = r; col[j + 1] = gg; col[j + 2] = b; v++; };
     for (const p of prims) {
       if (p.src && TREE3.has(p.src.t)) { trees.add(p.src); continue; }   // drawn below as a real 3D tree
+      if (p.sunp) continue;   // a painted patch of sunlight: here the real sun does it
       const pts = p.pts; if (!pts || pts.length < 2 || !(p.z > 0)) continue;
       let cc; try { cc = g.colorOf(p); } catch (e) { continue; } const r = lin(cc[0]), gg = lin(cc[1]), b = lin(cc[2]), v0 = v;
       if (p.k === 'l') {   // a line: a ribbon as wide on screen as the 2D stroke
