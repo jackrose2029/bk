@@ -11972,11 +11972,13 @@ function render(t) {
 }
 
 // ---------- state ----------
-let KEYS = REAL.concat(CANDLE).concat(L.filter(k => !STYLES[k].orig && !STYLES[k].real && !STYLES[k].cand).sort()).concat(ORIG);   // the five realistic styles come first
-function rebuildKeys() { KEYS = REAL.concat(CANDLE).concat(L.filter(k => STYLES[k] && !STYLES[k].orig && !STYLES[k].real && !STYLES[k].cand).sort()).concat(ORIG).concat(Object.keys(STYLES).filter(k => k.startsWith('custom-'))); rebuildPick(); }
+// Default: the walk as the engine draws it, with no style on top (natural colours, flat shapes, light fog). It comes first and the game starts on it.
+STYLES.default = { key: 'default', name: 'Default', num: 0, plain: true, fam: 'flat' };
+let KEYS = ['default'].concat(REAL).concat(CANDLE).concat(L.filter(k => !STYLES[k].orig && !STYLES[k].real && !STYLES[k].cand).sort()).concat(ORIG);   // Default, then the five realistic styles
+function rebuildKeys() { KEYS = ['default'].concat(REAL).concat(CANDLE).concat(L.filter(k => STYLES[k] && !STYLES[k].orig && !STYLES[k].real && !STYLES[k].cand).sort()).concat(ORIG).concat(Object.keys(STYLES).filter(k => k.startsWith('custom-'))); rebuildPick(); }
 const STYLESELS = ['pick', 'pickb', 'pstyle', 'startstyle'], MAPSELS = ['mapsel', 'pmap', 'startmap'];
 function rebuildPick() { for (const id of STYLESELS) rebuildPick1($(id)); }
-function rebuildPick1(sel) { if (!sel) return; sel.innerHTML = ''; const grp = (label, ks) => { if (!ks.length) return; const g = document.createElement('optgroup'); g.label = label; for (const k of ks) { const o = document.createElement('option'); o.value = k; o.textContent = String(STYLES[k].num).padStart(2, '0') + ' — ' + STYLES[k].name; g.appendChild(o); } sel.appendChild(g); }; grp('Hyper-realistic', KEYS.filter(k => STYLES[k].real)); grp('Candlelit', KEYS.filter(k => STYLES[k].cand)); grp('lemo-opuscar styles', KEYS.filter(k => !STYLES[k].orig && !STYLES[k].custom && !STYLES[k].real && !STYLES[k].cand)); grp('New originals', KEYS.filter(k => STYLES[k].orig)); grp('Your styles', KEYS.filter(k => STYLES[k].custom)); if (KEYS[SI]) sel.value = KEYS[SI]; }
+function rebuildPick1(sel) { if (!sel) return; sel.innerHTML = ''; const grp = (label, ks) => { if (!ks.length) return; const g = document.createElement('optgroup'); g.label = label; for (const k of ks) { const o = document.createElement('option'); o.value = k; o.textContent = STYLES[k].plain ? 'Default (no style)' : String(STYLES[k].num).padStart(2, '0') + ' — ' + STYLES[k].name; g.appendChild(o); } sel.appendChild(g); }; grp('Default', KEYS.filter(k => STYLES[k].plain)); grp('Hyper-realistic', KEYS.filter(k => STYLES[k].real)); grp('Candlelit', KEYS.filter(k => STYLES[k].cand)); grp('lemo-opuscar styles', KEYS.filter(k => !STYLES[k].plain && !STYLES[k].orig && !STYLES[k].custom && !STYLES[k].real && !STYLES[k].cand)); grp('New originals', KEYS.filter(k => STYLES[k].orig)); grp('Your styles', KEYS.filter(k => STYLES[k].custom)); if (KEYS[SI]) sel.value = KEYS[SI]; }
 let paused = false, dirty = true, resT = 0, SI = 0, T = 0, last = performance.now(), stepIdx = -1, started = false, muted = false, toastT = 0, fpsS = 60, showFps = false;
 const keys = new Set();
 const $ = id => document.getElementById(id);
@@ -12189,7 +12191,7 @@ function boot() {
   $('act').addEventListener('click', e => { e.stopPropagation(); useAct(); $('act').blur(); });
   $('bp').addEventListener('click', () => showBlueprint(false));
   for (const [id, fn] of [['bV', () => chooseStyle(SI + 1)], ['bB', () => chooseStyle(SI - 1)], ['bH', () => $('help').classList.toggle('show')], ['mute', () => setMute(!muted)], ['qual', () => setQuality(QMUL === 1 ? 0.75 : QMUL === 0.75 ? 0.5 : 1)], ['close', () => $('help').classList.remove('show')], ['mapb', () => setMap(NEXTMAP[MAP])], ['bM', () => openMaker()], ['mkopen', () => { $('help').classList.remove('show'); openMaker(); }]]) $(id).addEventListener('click', e => { e.stopPropagation(); fn(); });
-  let k0 = 0; try { const s = localStorage.getItem('woods-style'); if (localStorage.getItem('woods-default') === 'real1' && s && STYLES[s] && KEYS.includes(s)) k0 = KEYS.indexOf(s); localStorage.setItem('woods-default', 'real1'); } catch (e) { k0 = 0; }   // the default is now the first realistic style
+  let k0 = 0; try { const s = localStorage.getItem('woods-style'); if (localStorage.getItem('woods-default') === 'plain1' && s && STYLES[s] && KEYS.includes(s)) k0 = KEYS.indexOf(s); localStorage.setItem('woods-default', 'plain1'); } catch (e) { k0 = 0; }   // everyone starts once on Default (no style); after that the last style picked is remembered
   if (QS.style && STYLES[QS.style]) k0 = KEYS.indexOf(QS.style);
   if (/Mobi|Android/i.test(navigator.userAgent)) { QMUL = 0.75; VIEW = 42; $('qual').textContent = $('pqual').textContent = 'Medium'; }
   let m0 = 'forest'; try { m0 = localStorage.getItem('woods-map') || 'forest'; } catch (e) {} if (QS.map) m0 = QS.map;
