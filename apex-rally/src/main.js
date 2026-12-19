@@ -313,7 +313,7 @@ const input = {
       gt = p.buttons[7]?.value || 0; gb = p.buttons[6]?.value || 0;
       if (p.buttons[0]?.pressed || p.buttons[1]?.pressed) hb = true;
       const pressed = i => p.buttons[i]?.pressed && !this.gpPrev[i];
-      if (pressed(3)) onKey('KeyC'); if (pressed(2)) onKey('KeyR'); if (pressed(9)) onKey('Escape');
+      if (pressed(3) || pressed(8)) onKey('KeyC'); if (pressed(2)) onKey('KeyR'); if (pressed(9)) onKey('Escape');
       if (pressed(12) || pressed(13)) onKey('KeyH');
       this.gpPrev = p.buttons.map(b => b.pressed);
       if (Math.abs(gs) > 0.01 || gt > 0.02 || gb > 0.02) this.analog = true;
@@ -454,7 +454,7 @@ function startRace() {
   skids.clear(); particles.clear();
   placeAtStart();
   race = { t: 0, pen: 0, splits: [], top: 0, s: world.startS - 10, resets: 0 };
-  rec = []; recT = 0; noteIdx = 0; finT = 0; flipT = 0;
+  rec = []; recT = 0; noteIdx = 0; finT = 0; flipT = 0; offT = 0; offN = 0;
   const b = bestFor(stageKey());
   ghost = b && b.g ? b : null;
   if (ghost) {
@@ -469,7 +469,7 @@ function startRace() {
   $('hDelta').textContent = ''; $('hNotes').innerHTML = ''; lastNotesKey = '';
   for (const u of $('hProg').querySelectorAll('u')) u.remove();
   for (const s of world.splits) { const u = document.createElement('u'); u.style.left = ((s - world.startS) / (world.finishS - world.startS) * 100) + '%'; $('hProg').appendChild(u); }
-  $('hHint').textContent = isTouch ? '' : 'Space handbrake · C camera · R reset · Esc pause';
+  $('hHint').textContent = isTouch ? '' : 'Space handbrake · C or V camera · R reset · Esc pause';
   rig.init = false; state = 'countdown'; cdT = 3.6; lastBeep = 4; paused = false;
   if (world.notes[0]) setTimeout(() => state === 'countdown' && audio.say('Stage ' + stageName() + '. ' + world.notes[0].text), 300);
 }
@@ -506,13 +506,15 @@ function showResults() {
 }
 const spdText = v => S.units === 'mph' ? Math.round(v * 2.237) + ' mph' : Math.round(v * 3.6) + ' km/h';
 
-function resetCar(pen = 5) {
+const OFF_LIMIT = 7, OFF_TIME = 6, OFF_FAR = 60; // m beyond the road's edge for the warning; s allowed out there; m for an instant put-back
+let offT = 0, offN = 0;
+function resetCar(pen = 5, why = 'RESET') { // R, a flip, or the marshals after too long off the road
   const i = clamp(world.nearestIdx(veh.pos.x, veh.pos.z, carIdx, 60), 2, world.n - 3);
   const h = world.HD[i];
   veh.place(world.X[i], world.Y[i] + veh.dims.cogH + 0.35, world.Z[i], h);
-  carIdx = i; flipT = 0;
+  carIdx = i; flipT = 0; offT = 0; offN = 0;
   for (let w = 0; w < 4; w++) skids.lift(w);
-  if (race && state === 'race' && pen) { race.pen += pen; race.resets++; showMsg(`+${pen}s<small>RESET</small>`, 1200); }
+  if (race && state === 'race' && pen) { race.pen += pen; race.resets++; showMsg(`+${pen}s<small>${why}</small>`, 1600); }
 }
 
 function toMenu() {
@@ -543,7 +545,7 @@ function onKey(code) {
     if (['race', 'countdown', 'finished'].includes(state)) setPaused(!paused);
     return;
   }
-  if (code === 'KeyC' && !paused) setCam(S.cam + (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1));
+  if ((code === 'KeyC' || code === 'KeyV') && !paused) setCam(S.cam + (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1));
   if (code === 'KeyR' && state === 'race' && !paused) resetCar(5);
   if (code === 'KeyH') { hudOff = !hudOff; $('hud').classList.toggle('off', hudOff); }
   if (code === 'KeyF') { const f = $('hFps'); f.hidden = !f.hidden; }
@@ -766,6 +768,12 @@ function tick(dt, draw) {
       // stuck, flipped or drowned
       const up = tmpV.set(0, 1, 0).applyQuaternion(veh.q).y;
       if ((up < 0.35 && sp < 2) || (world.wl > -1e8 && veh.pos.y < world.wl - 0.3)) { flipT += dt; if (flipT > 2.2) resetCar(5); } else flipT = 0;
+      // WRC rules: well off the road the clock keeps running; stay out and you are put back, with the reset penalty
+      { const lat = world.lateral(veh.pos.x, veh.pos.z, carIdx), dual = world.loc.dual ? 2 * world.hw + world.loc.dual : 0;
+        const out = Math.min(Math.abs(lat), dual ? Math.abs(lat - dual) : 1e9, dual ? Math.abs(lat + dual) : 1e9) - world.hw;
+        if (out > OFF_LIMIT) offT += dt; else offT = Math.max(0, offT - dt * 2);
+        if (offT > OFF_TIME) resetCar(5, 'OFF THE ROAD'); else if (out > OFF_FAR) resetCar(5, 'WAY OFF THE ROAD');
+        else if (offT > 0.4) { const n = Math.ceil(OFF_TIME - offT); if (n !== offN) { offN = n; showMsg(`OFF THE ROAD<small>RETURN ${n}</small>`, 1500); } } else offN = 0; }
       if (ghost) {
         if (samplePose(ghost.g, ghost.rate || 10, race.t, pose)) {
           ghostMesh.root.visible = true; ghostMesh.root.position.copy(pose.p); ghostMesh.root.quaternion.copy(pose.q);

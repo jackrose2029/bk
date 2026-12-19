@@ -42,6 +42,9 @@ window.CONFIG = {
 
   // ---- Rules and the field ----
   resetPenalty:  { value: 5, min: 0, max: 30, step: 1 },           // s added for each R reset
+  offRoadLimit:  { value: 7, min: 3, max: 20, step: 1 },           // m beyond the road's edge where the off-the-road warning starts
+  offRoadTime:   { value: 6, min: 2, max: 20, step: 1 },           // s you may stay that far out before the marshals put you back (+ the reset penalty)
+  offRoadFar:    { value: 60, min: 20, max: 200, step: 5 },        // m beyond the edge: put back at once
   maxTimeFactor: { value: 1.6, min: 1.2, max: 3, step: 0.05 },     // max time = stage leader x this; over it is DNF
   rivalLeader:   { value: 1.07, min: 0.95, max: 1.4, step: 0.01 }, // leader's time as a multiple of the ideal line
   rivalJitter:   { value: 0.02, min: 0, max: 0.1, step: 0.005 },   // stage to stage form of the field
