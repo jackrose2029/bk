@@ -7,7 +7,7 @@
 
 /* PIN gate, run before anything else on every app and game page. The PIN is 4 secret digits (kept here only as their SHA-256)
    followed by today's date as MMDDYY on the visitor's clock. Once it's entered, the whole site stays open until the browser tab is closed.
-   The library page has its own Key button (hub.js) that uses window.HUB_PIN. Pages that don't want controller support load this file
+   The apps in FREE below skip it. The library page has its own Key button (hub.js) that uses window.HUB_PIN. Pages that don't want controller support load this file
    with data-gate-only, and get the gate alone. */
 (() => {
   const me = document.currentScript; if (!me || window.HUB_PIN) return;
@@ -16,6 +16,9 @@
   const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(x => x.toString(16).padStart(2, '0')).join('');
   window.HUB_PIN = async s => { s = String(s).replace(/\D/g, ''); if (s.length !== 10 || s.slice(4) !== today()) return false; try { return await sha(s.slice(0, 4)) === H; } catch (e) { return false; } };
   const HOME = new URL('../', me.src).href; if (location.href.split(/[?#]/)[0].replace(/index\.html$/, '') === HOME) return; // the library asks with its Key button
+  // Free apps (marked "free" in apps.js): every page in these folders opens without the PIN.
+  const FREE = ['play-something', 'biosim-3d', 'hollowbrook-library', 'omni-race', 'all-turf-rally', 'splitline-rally', 'apex-rally', 'fretlab', 'music-toolkit', 'easymix', 'tabforge', 'localtube', 'bible-verses', 'pocket-ref', 'polyglot', 'gran-study'];
+  const here = location.href.split(/[?#]/)[0]; if (here.startsWith(HOME) && FREE.some(f => here.slice(HOME.length).split('/')[0] === f)) return;
   try { if (window.top !== window.self && window.top.location.href) return; } catch (e) { } // inside one of the site's own pages: that page asked
   try { if (sessionStorage.getItem(OPEN) === '1') return; } catch (e) { }
   window.__pinLocked = 1; try { window.stop(); } catch (e) { }

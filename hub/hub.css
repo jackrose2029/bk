@@ -61,7 +61,7 @@ footer{margin-top:48px;padding:22px 28px;color:var(--dim);border-top:1px solid v
 .pin input{display:block;width:100%;margin:14px 0 6px;padding:10px 12px;border:1px solid #0e1823;border-radius:3px;background:#0f1a26;color:var(--white);font-size:24px;letter-spacing:.3em;text-align:center}
 .pin .bad{min-height:1.5em;color:#ff9b8a;font-size:16px}.pin div{display:flex;gap:10px;margin-top:8px}.pin .play{min-width:0;flex:1;font-size:19px;padding:10px}
 .pin button[value=cancel]{padding:10px 18px;border:1px solid #3a5068;border-radius:3px;background:none;color:var(--white);font-weight:600;cursor:pointer}
-.locked aside,.locked #view,.locked #compare,.locked #legend{display:none!important}.locked .lib{grid-template-columns:minmax(0,1fr)}
+.locked #compare{display:none!important}
 #legend{display:none;position:fixed;right:0;bottom:0;left:300px;z-index:5;gap:22px;justify-content:flex-end;padding:9px 24px;background:rgba(17,26,36,.96);color:var(--white);font-size:17px}
 #legend b{display:inline-block;min-width:26px;margin-right:5px;padding:0 7px;border-radius:13px;background:#dfe8f0;color:#111a24;text-align:center;font-size:15px}
 .pad #legend{display:flex}.pad main{padding-bottom:110px}

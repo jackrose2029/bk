@@ -21,6 +21,7 @@ const $ = id => document.getElementById(id);
 const PIN_HASH = '0503382b1aa2633c44748b18bed4e102e6b9e38f13fd9ef3b979c16891c17a15';
 const pinReady = new Promise(resolve => {
   const done = () => { $('pin').remove(); resolve(); };
+  done(); return; // Apex Rally is one of the library's free games now: no PIN
   try { if (sessionStorage.getItem('apexrally.unlocked') === PIN_HASH) { done(); return; } } catch (e) {}
   let entry = '';
   const dots = [...$('pinDots').children];

@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<!-- Hollowbrook Library Simulator. Release 1. Produced by Jack Orville Rose Jr. (no copyright registration or publishing filed yet) -->
+<!-- Library Simulator. Release 1. Produced by Jack Orville Rose Jr. (no copyright registration or publishing filed yet) -->
 <html lang="en"><head><script src="../hub/pad.js"></script><script src="../hub/back.js"></script>
 <!-- Produced by Jack Orville Rose Jr -->
 <meta name="author" content="Jack Orville Rose Jr">
 <meta name="producer" content="Produced by Jack Orville Rose Jr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hollowbrook · Libraries of the World</title>
+<title>Library · Libraries of the World</title>
 <meta name="author" content="Jack Orville Rose Jr.">
-<meta name="description" content="Hollowbrook Library Simulator. Produced by Jack Orville Rose Jr.">
-<meta name="generator" content="Hollowbrook Library Simulator · Produced by Jack Orville Rose Jr.">
+<meta name="description" content="Library Simulator. Produced by Jack Orville Rose Jr.">
+<meta name="generator" content="Library Simulator · Produced by Jack Orville Rose Jr.">
 <link href="offline-fonts/fonts.css" rel="stylesheet">
 <style>
 /* VOICE: hushed, warm, scholarly — a place you want to sit and study
@@ -227,7 +227,7 @@ label.set{display:flex;justify-content:space-between;align-items:center;gap:12px
 #crest{width:96px;height:96px;margin:0 auto 12px}
 </style>
 <style>
-/* Splash + library select. Hollowbrook Library Simulator, produced by Jack Orville Rose Jr. */
+/* Splash + library select. Library Simulator, produced by Jack Orville Rose Jr. */
 #splash{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 38%,#2e2e31 0%,#0b0b0c 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f4ecd8;transition:opacity .9s ease;cursor:pointer;text-align:center;padding:20px}
 #splash.out{opacity:0;pointer-events:none}
 #splash .crest{width:118px;height:118px;opacity:0;animation:spIn 1.4s .2s forwards}
@@ -279,7 +279,7 @@ label.set{display:flex;justify-content:space-between;align-items:center;gap:12px
 #start #crest circle{fill:#2c2c2e}
 #go{background:#0a84ff!important;color:#fff!important;border-radius:14px!important;width:100%;min-height:50px}
 </style>
-<div id="splash" role="dialog" aria-label="Hollowbrook Library Simulator">
+<div id="splash" role="dialog" aria-label="Library Simulator">
 <svg class="crest" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#2c2c2e" stroke="#d9b45f" stroke-width="3"/><path d="M22 66 L50 58 L78 66 L78 34 L50 26 L22 34Z" fill="#f4ecd8"/><path d="M50 26 V58" stroke="#6b4428" stroke-width="3"/><path d="M28 40 L44 36 M28 47 L44 43 M28 54 L44 50 M56 36 L72 40 M56 43 L72 47 M56 50 L72 54" stroke="#b39a6e" stroke-width="2"/></svg>
 <h1>Welcome</h1><div class="rule"></div><div class="st" id="spl">Building the stacks…</div>
 <div class="by">Produced by Jack Orville Rose Jr.</div></div>
@@ -1778,11 +1778,11 @@ addEventListener('blur',()=>{arrowSt.clear();DK.clear()});
 $('#hbar').onclick=()=>closePanel(true);
 
 /* ================= PART 3A: LIBRARIES OF THE WORLD · TOOLKIT + DATA =================
-   Hollowbrook Library Simulator · produced by Jack Orville Rose Jr.
+   Library Simulator · produced by Jack Orville Rose Jr.
    (Authorship notice. No copyright or publishing registration has been filed yet.)
 */
 const PRODUCER='Jack Orville Rose Jr.',PRODUCED='Produced by '+PRODUCER;
-try{console.info('%c'+PRODUCED+' · Hollowbrook Library Simulator','font-weight:600')}catch(e){}
+try{console.info('%c'+PRODUCED+' · Library Simulator','font-weight:600')}catch(e){}
 
 const WT={},gcache={};let wid=0;
 const hx=c=>'#'+('000000'+(c|0).toString(16)).slice(-6);
@@ -2244,7 +2244,7 @@ BUILD.modern=(f,o,i)=>{
   crowd(f,6,[-26,26,-18,18],sit,6);return spawn};
 
 /* ================= PART 3D: SPLASH, LIBRARY SELECT, VISITING, PLAQUES =================
-   Hollowbrook Library Simulator · produced by Jack Orville Rose Jr. */
+   Library Simulator · produced by Jack Orville Rose Jr. */
 const FRONT={ever:false,mode:'list',sel:null,q:''};
 const selEl=$('#sel'),selBody=$('#selbody'),splEl=$('#splash');
 const THEME=['manuscripts','science','law','art','travel'];
@@ -2277,12 +2277,12 @@ function selRender(){
   let h=`<input id="sq" type="search" placeholder="Search libraries" value="${esc(FRONT.q)}" autocomplete="off">`;
   if(FRONT.ever)h+=`<div class="grp"><button class="row cur" data-i="${FRONT.cur}" data-r="1"><span class="fl sm">▶</span><span class="rt">Resume your visit<small>${esc(FNAME[P.floor]||'')}</small></span><span class="chev">›</span></button></div>`;
   if(!q||'hollowbrook textbook home'.includes(q))h+=`<div class="gh">Home library</div><div class="grp">${selRow(-1,HB)}</div>`;
-  const ids=LIBS.map((_,i)=>i).filter(m);h+=`<div class="gh">Libraries of the world · ${ids.length}</div><div class="grp">${ids.length?ids.map(i=>selRow(i,LIBS[i])).join(''):'<div class="none">No library matches.</div>'}</div><p class="cr">Hollowbrook Library Simulator<br>${esc(PRODUCED)}</p>`;
+  const ids=LIBS.map((_,i)=>i).filter(m);h+=`<div class="gh">Libraries of the world · ${ids.length}</div><div class="grp">${ids.length?ids.map(i=>selRow(i,LIBS[i])).join(''):'<div class="none">No library matches.</div>'}</div><p class="cr">Library Simulator<br>${esc(PRODUCED)}</p>`;
   selBody.innerHTML=h;const sq=$('#sq');sq.oninput=()=>{FRONT.q=sq.value;const p=sq.selectionStart;selRender();const n=$('#sq');n.focus();n.setSelectionRange(p,p)}}
 selBody.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;if(b.dataset.r){visitLib(i);return}FRONT.mode='detail';FRONT.sel=i;selRender()});
 function showSelect(fromGame){try{closePanel(false)}catch(e){}started=false;try{keys.clear()}catch(e){}try{document.exitPointerLock()}catch(e){}FRONT.mode='list';selEl.classList.add('on');selRender();$('#selt').textContent=fmt(G.min).replace(/ ?[AP]M/,'');selBody.scrollTop=0}
-function openPlaque(i){const L=LIBS[i];openPanel('plaque',L.n,`<div class="sub2">${esc(L.pl)}</div><div class="kv"><div><small>Architecture</small><span>${esc(L.ar)}</span></div><div><small>Size and rooms (approx.)</small><span>${esc(L.sz)}</span></div><div><small>Contents and notable items</small><span>${esc(L.it)}</span></div></div><p class="mut">An original procedural interpretation made for this simulator, not a survey-accurate model. Shelf volumes are placeholders until real books are added to the digital catalog.</p><div class="rrow"><button class="btn pri" id="plk">Choose another library</button></div><p class="cr">Hollowbrook Library Simulator · ${esc(PRODUCED)}</p>`);$('#plk').onclick=()=>{closePanel(false);showSelect(true)}}
-function openAbout(){openPanel('about','About',`<div class="kv"><div><small>Hollowbrook Library Simulator</small><span>A walk-through library world: a home textbook library, forty libraries of the world, a cinema, a planetarium, a dinosaur museum, jazz and a very patient librarian.</span></div><div><small>Produced by</small><span>${esc(PRODUCER)}</span></div><div><small>Status</small><span>Work in progress. No copyright registration or publishing has been filed yet.</span></div></div><div class="rrow"><button class="btn pri" id="abx">Done</button></div>`);$('#abx').onclick=()=>closePanel(true)}
+function openPlaque(i){const L=LIBS[i];openPanel('plaque',L.n,`<div class="sub2">${esc(L.pl)}</div><div class="kv"><div><small>Architecture</small><span>${esc(L.ar)}</span></div><div><small>Size and rooms (approx.)</small><span>${esc(L.sz)}</span></div><div><small>Contents and notable items</small><span>${esc(L.it)}</span></div></div><p class="mut">An original procedural interpretation made for this simulator, not a survey-accurate model. Shelf volumes are placeholders until real books are added to the digital catalog.</p><div class="rrow"><button class="btn pri" id="plk">Choose another library</button></div><p class="cr">Library Simulator · ${esc(PRODUCED)}</p>`);$('#plk').onclick=()=>{closePanel(false);showSelect(true)}}
+function openAbout(){openPanel('about','About',`<div class="kv"><div><small>Library Simulator</small><span>A walk-through library world: a home textbook library, forty libraries of the world, a cinema, a planetarium, a dinosaur museum, jazz and a very patient librarian.</span></div><div><small>Produced by</small><span>${esc(PRODUCER)}</span></div><div><small>Status</small><span>Work in progress. No copyright registration or publishing has been filed yet.</span></div></div><div class="rrow"><button class="btn pri" id="abx">Done</button></div>`);$('#abx').onclick=()=>closePanel(true)}
 function initFront(){
   const sp=$('#spl'),ready=()=>{sp.textContent=coarse?'Tap to begin':'Click or press any key to begin';splEl.classList.add('rdy')};ready();
   let gone=false;const next=()=>{if(gone)return;gone=true;audio();splEl.classList.add('out');setTimeout(()=>{splEl.style.display='none'},950);$('#start').style.display='flex';go.textContent='Library'};go.onclick=()=>{audio();$('#start').style.display='none';visitLib(-1)};
@@ -3980,7 +3980,7 @@ const _oo2=openOpts;openOpts=function(){_oo2();const b=$('#pbody');if(!b)return;
  $('#cr4').onclick=openCredits};
 window.__invY=OPT.invY?-1:1;window.__bobK=OPT.bob?1:0;
 ['Walk speed slider','Invert vertical look option','Head-bob toggle','Full backup of every save, option and note','Profiles: switch between separate play records','Option to switch off flashing effects'].forEach(Q5);
-function openCredits(){openPanel('credits','Credits',`<div class="a5"><b>Hollowbrook Library Simulator</b><span>Single-file 3D game</span></div><div class="a5"><b>Version</b><span>Release 1</span></div><div class="a5"><b>Produced by</b><span>Jack Orville Rose Jr.</span></div><div class="a5"><b>Textbooks</b><span>Ten Curious Minds titles, authored for this library</span></div><div class="a5"><b>Engine</b><span>three.js r128 and the Web Audio API</span></div><div class="mut" style="margin-top:10px">No copyright or publishing registration has been filed yet.</div>`)}
+function openCredits(){openPanel('credits','Credits',`<div class="a5"><b>Library Simulator</b><span>Single-file 3D game</span></div><div class="a5"><b>Version</b><span>Release 1</span></div><div class="a5"><b>Produced by</b><span>Jack Orville Rose Jr.</span></div><div class="a5"><b>Textbooks</b><span>Ten Curious Minds titles, authored for this library</span></div><div class="a5"><b>Engine</b><span>three.js r128 and the Web Audio API</span></div><div class="mut" style="margin-top:10px">No copyright or publishing registration has been filed yet.</div>`)}
 Q5('Credits screen');
 /* ---------- panel keyboard navigation and aria labels ---------- */
 document.addEventListener('keydown',e=>{if(!panelKind||(e.key!=='ArrowDown'&&e.key!=='ArrowUp')||panelKind==='tbos')return;const t=e.target;if(t.matches&&t.matches('input[type=range],textarea,select,input[type=search],input[type=text]'))return;

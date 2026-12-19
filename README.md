@@ -8,7 +8,7 @@ A library of browser apps on one site: guitar and music apps, games, 3D simulato
 
 - `index.html` and `hub/`: the library page. Everything in it comes from `hub/apps.js`; to add an app, copy an entry there and put its 800 x 450 pictures in `hub/shots/`.
 - `hub/pad.js`: controller support, loaded first on every page. Games that read a controller themselves are left alone. Other pages get Menus, Pointer and Keys modes: hold View to change, View + Menu to return to the library.
-- PIN: the library starts hidden behind its Key button, and every app asks for the PIN first. The gate is at the top of `hub/pad.js`; pages without controller support load `pad.js` with `data-gate-only` for the gate alone. A new page needs one of the two.
+- PIN: without the Key button the library shows only the apps marked `"free"` in `hub/apps.js`, and they open without the PIN (their folders are listed in `FREE` in `hub/pad.js`; keep the two lists the same). Every other app asks for the PIN first. The gate is at the top of `hub/pad.js`; pages without controller support load `pad.js` with `data-gate-only` for the gate alone. A new page needs one of the two.
 - `hub/back.js`: the "All apps" link inside apps.
 - `hub/remote.js`: loads an app's large files from the `app-data` branch, or from [jackrose2029/bkbk](https://github.com/jackrose2029/bkbk) when the page says `data-repo="bkbk"`.
 
@@ -32,8 +32,8 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 - [HomeFix 3D](3d-sims/homefix3d/): A walkable home-repair simulator. Diagnose and fix plumbing, electrical, car and building jobs. It’s for learning, so get a professional for real electrical, gas or structural work.
 - [Offcut Workshop](3d-sims/offcut-workshop/): A walkable 3D woodshop. Mark, saw, drill, plane, sand and finish real projects from 525 plans.
 - [Manufacturing Point](manufacturing-point/): A 3D industrial campus with 257 plants. Run production lines, answer alarms, build a company in Tycoon mode, or take quality courses.
-- [Hollowbrook Library](hollowbrook-library/): Walk through a nine-floor library and 40 libraries from around the world.
-- [BioSim 3D](biosim-3d/): Four interactive labs for biology, chemistry, physics and electronics, with 322 topics.
+- [Library](hollowbrook-library/): Walk through a nine-floor library and 40 libraries from around the world.
+- [LabSim](biosim-3d/): Four interactive labs for biology, chemistry, physics and electronics, with 322 topics.
 - [Calculator Museum](calculator-museum/): Walk a 3D hall of calculators inspired by TI, HP and Casio models, and use them, from four-function to ones that solve algebra.
 
 ### Games
@@ -44,7 +44,7 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 - [StreetIllegalRally](turf-rally/): Race 291 vehicles, from golf carts and 1900s cars to tanks and hoverboards, on 125 maps.
 - [Omni Race](omni-race/): Every kind of race in one game: circuits, rally, drift, drag, karts, combat, boats, planes, horses, career and story modes, a track builder, split-screen and more.
 - [Splitline Rally](splitline-rally/): A WRC-style rally where your co-driver calls every bend. Three made-up stages plus 15 real West Virginia roads from OpenStreetMap, on gravel, tarmac and snow.
-- [Apex Rally](apex-rally/): A WRC-style rally on WebGPU, starting in a 1980s motorhome, with endless generated stages, 657 real West Virginia roads (11–12 in every county) and 20 real interstate runs with oncoming traffic, from OpenStreetMap. Needs a PIN to play.
+- [Apex Rally](apex-rally/): A WRC-style rally on WebGPU, starting in a 1980s motorhome, with endless generated stages, 657 real West Virginia roads (11–12 in every county) and 20 real interstate runs with oncoming traffic, from OpenStreetMap.
 - [Ridgeline Roads](ridgeline-roads/): Drive, walk or fly across six states on real map data: West Virginia, Kentucky, Maryland, Ohio, Pennsylvania and Virginia.
 - [Sunday Driver](sunday-driver/): An open-world rideshare and racing sandbox with 115 vehicles and a real West Virginia map.
 - [Elk River Harvest](elk-river-harvest/): A farm game on a real map of the Elk River Valley in West Virginia. Explore on foot, by car or in the air, or play the story.

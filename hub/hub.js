@@ -5,19 +5,23 @@
   const img = (n, lazy = true) => { const i = new Image(800, 450); i.alt = ''; if (lazy) i.loading = 'lazy'; i.src = `hub/shots/${n}.webp`; return i; };
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const RK = 'hub-recent', OK = 'hub-open';
-  const recent = () => (store.get(RK) || []).map(i => byId[i]).filter(Boolean).slice(0, 4);
+  const recent = () => (store.get(RK) || []).map(i => byId[i]).filter(a => a && seen(a)).slice(0, 4);
   const verb = a => a.cat.startsWith('g-') || ['pets', 'sims'].includes(a.cat) ? 'Play' : 'Open';
   const view = $('#view'), side = $('#side'), q = $('#q'), cmp = $('#compare'), main = $('#main');
   const opened = new Set(store.get(OK) || []); // categories start collapsed; only ones you open are remembered
 
-  // Key: the whole library starts hidden. The Key button (top right) shows it; it stays shown until this tab is closed.
+  // Key: without it the library shows only the apps marked free in apps.js (they open without the PIN too).
+  // The Key button (top right) shows everything; it stays shown until this tab is closed.
   const KK = 'hub-key', PAD_LIB = '#view .play, #view .tile';
   const keyOn = () => { try { return sessionStorage.getItem(KK) === '1'; } catch (e) { return false; } };
+  const seen = a => !!a.free || keyOn(), shown = () => APPS.filter(seen);
+  let ready = false;
   const key = el('button', { type: 'button', class: 'key', title: 'Show or hide the library' }, 'Key');
   const lock = on => {
     document.documentElement.classList.toggle('locked', !on); key.setAttribute('aria-pressed', on);
     try { on ? sessionStorage.setItem(KK, '1') : sessionStorage.removeItem(KK); } catch (e) { }
-    window.PAD_START = on ? PAD_LIB : '.key';
+    window.PAD_START = PAD_LIB;
+    if (ready) { sideList(); filter(); if (!q.value) show(); }
   };
   // Showing the library asks for the PIN (checked by window.HUB_PIN in pad.js); hiding it again doesn't.
   const pin = el('input', { type: 'password', inputMode: 'numeric', autocomplete: 'off', maxLength: 14, 'aria-label': 'PIN' }), bad = el('p', { class: 'bad', role: 'alert' });
@@ -26,7 +30,7 @@
   no.addEventListener('click', () => dlg.close());
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    if (window.HUB_PIN && await window.HUB_PIN(pin.value)) { dlg.close(); lock(true); show(); key.focus(); }
+    if (window.HUB_PIN && await window.HUB_PIN(pin.value)) { dlg.close(); lock(true); key.focus(); }
     else { bad.textContent = 'That PIN isn’t right.'; pin.value = ''; pin.focus(); }
   });
   dlg.addEventListener('close', () => { pin.value = ''; bad.textContent = ''; });
@@ -36,16 +40,17 @@
   });
   $('header').append(key); document.body.append(dlg); lock(keyOn());
 
-  for (const [id, name] of CATS) {
-    const list = APPS.filter(a => a.cat === id), ul = el('ul', {}, ...list.map(a => el('li', {}, el('a', { href: '#' + a.id, 'data-id': a.id }, img(a.shots[0]), a.title))));
+  const sideList = () => { side.replaceChildren(); for (const [id, name] of CATS) {
+    const list = shown().filter(a => a.cat === id); if (!list.length) continue; const ul = el('ul', {}, ...list.map(a => el('li', {}, el('a', { href: '#' + a.id, 'data-id': a.id }, img(a.shots[0]), a.title))));
     const b = el('button', { type: 'button' }, name, el('span', {}, String(list.length))), s = el('section', { 'data-cat': id }, b, ul);
     const set = () => { ul.hidden = !opened.has(id); b.setAttribute('aria-expanded', !ul.hidden); }; set();
     b.addEventListener('click', () => { opened.has(id) ? opened.delete(id) : opened.add(id); store.set(OK, [...opened]); set(); }); side.append(s);
-  }
+  } };
+  sideList();
 
   const tile = (a, big) => el('a', { class: 'tile' + (big ? ' big' : ''), href: '#' + a.id }, img(a.shots[0], !big), el('span', {}, a.title));
   const shelf = (id, name, list, big) => el('section', { class: 'shelf' + (big ? ' first' : ''), id: 'shelf-' + id }, el('h2', {}, name), el('div', { class: 'tiles' }, ...list.map(a => tile(a, big))));
-  const home = () => { const r = recent(); view.replaceChildren(...[r.length && shelf('recent', 'Recent', r, true), ...CATS.map(([id, n]) => shelf(id, n, APPS.filter(a => a.cat === id)))].filter(Boolean)); };
+  const home = () => { const r = recent(), L = shown(); view.replaceChildren(...[r.length && shelf('recent', 'Recent', r, true), ...CATS.map(([id, n]) => { const c = L.filter(a => a.cat === id); return c.length && shelf(id, n, c); })].filter(Boolean)); };
   const links = a => (a.links || []).map(([t, h]) => el('a', { href: h }, t));
 
   const page = a => {
@@ -56,14 +61,14 @@
     const info = a.href ? el('dl', {}, el('dt', {}, 'Controller'), el('dd', {}, a.pad ? 'Built in' : 'Works through menus, pointer or keys')) : null; if (info) act.append(info);
     const shots = a.shots.length > 1 ? el('div', { class: 'shots' }, ...a.shots.map(s => { const b = el('button', { type: 'button', 'aria-label': 'Show this picture' }, img(s)); const on = () => { big.src = `hub/shots/${s}.webp`; }; b.addEventListener('click', on); b.addEventListener('focus', on); return b; })) : null;
     const more = links(a).length ? el('p', { class: 'more' }, ...links(a)) : null;
-    const same = APPS.filter(x => x.cat === a.cat && x !== a), i = APPS.indexOf(a), near = same.filter(x => APPS.indexOf(x) > i).concat(same).slice(0, 4);
-    view.replaceChildren(el('article', {}, hero, el('div', { class: 'body' }, el('h2', { class: 'name' }, a.title), act, el('p', { class: 'desc' }, a.desc), el('p', { class: 'tags' }, ...a.tags.map(t => el('span', {}, t))), a.note && el('p', { class: 'note' }, a.note), more, shots)), shelf('near', 'More in ' + CATS.find(c => c[0] === a.cat)[1], near));
+    const same = shown().filter(x => x.cat === a.cat && x !== a), i = APPS.indexOf(a), near = same.filter(x => APPS.indexOf(x) > i).concat(same).slice(0, 4);
+    view.replaceChildren(el('article', {}, hero, el('div', { class: 'body' }, el('h2', { class: 'name' }, a.title), act, el('p', { class: 'desc' }, a.desc), el('p', { class: 'tags' }, ...a.tags.map(t => el('span', {}, t))), a.note && el('p', { class: 'note' }, a.note), more, shots)), near.length && shelf('near', 'More in ' + CATS.find(c => c[0] === a.cat)[1], near));
     wireDownloads(view);
   };
 
   let first = true, from = null;
   const show = () => {
-    const h = decodeURIComponent(location.hash.slice(1)), old = { apps: 'guitar', sims: 'sims', games: 'g-racing' }, cat = old[h] || h, a = byId[h] || APPS.find(x => x.href && x.href.replace(/\/$/, '') === h); document.querySelectorAll('#side a').forEach(x => x.toggleAttribute('aria-current', !!a && x.dataset.id === a.id));
+    const h = decodeURIComponent(location.hash.slice(1)), old = { apps: 'guitar', sims: 'sims', games: 'g-racing' }, cat = old[h] || h, a0 = byId[h] || APPS.find(x => x.href && x.href.replace(/\/$/, '') === h), a = a0 && seen(a0) ? a0 : null; document.querySelectorAll('#side a').forEach(x => x.toggleAttribute('aria-current', !!a && x.dataset.id === a.id));
     if (q.value) { q.value = ''; filter(); }
     cmp.hidden = h !== 'compare';
     if (h === 'compare') { view.replaceChildren(); main.scrollTop = 0; scrollTo(0, 0); return; }
@@ -72,17 +77,17 @@
     first = false;
   };
   const filter = () => {
-    const w = q.value.toLowerCase().split(/\s+/).filter(Boolean), hits = new Set(APPS.filter(a => { const t = [a.title, a.desc, ...a.tags, CATS.find(c => c[0] === a.cat)[1]].join(' ').toLowerCase(); return w.every(x => t.includes(x)); }).map(a => a.id));
+    const w = q.value.toLowerCase().split(/\s+/).filter(Boolean), hits = new Set(shown().filter(a => { const t = [a.title, a.desc, ...a.tags, CATS.find(c => c[0] === a.cat)[1]].join(' ').toLowerCase(); return w.every(x => t.includes(x)); }).map(a => a.id));
     side.querySelectorAll('section').forEach(s => { let n = 0; s.querySelectorAll('li').forEach(li => { li.hidden = !hits.has(li.firstChild.dataset.id); n += !li.hidden; }); s.hidden = !n; $('ul', s).hidden = !w.length && !opened.has(s.dataset.cat); $('button span', s).textContent = n; });
-    if (w.length) { cmp.hidden = true; const L = APPS.filter(a => hits.has(a.id)); view.replaceChildren(L.length ? shelf('found', `${L.length} found`, L) : el('p', { class: 'none' }, 'Nothing matches that search. Try a word like racing, drums or kids.')); }
+    if (w.length) { cmp.hidden = true; const L = shown().filter(a => hits.has(a.id)); view.replaceChildren(L.length ? shelf('found', `${L.length} found`, L) : el('p', { class: 'none' }, 'Nothing matches that search. Try a word like racing, drums or kids.')); }
   };
   q.addEventListener('input', () => { filter(); if (!q.value) { cmp.hidden = true; show(); } });
-  addEventListener('hashchange', show); show();
+  addEventListener('hashchange', show); show(); ready = true;
 
   // controller: shoulder buttons jump between shelves, B goes back, Y searches, Menu is full screen
-  const jump = d => { if (byId[location.hash.slice(1)]) { const a = byId[location.hash.slice(1)], i = (APPS.indexOf(a) + d + APPS.length) % APPS.length; location.hash = APPS[i].id; return; } const S = [...view.querySelectorAll('.shelf')], f = document.activeElement.closest && document.activeElement.closest('.shelf'), n = S[Math.max(0, Math.min(S.length - 1, (f ? S.indexOf(f) : -1) + d))]; if (n) { n.scrollIntoView(); $('.tile', n).focus({ preventScroll: true }); } };
-  window.PAD_START = keyOn() ? PAD_LIB : '.key';
-  const L = f => () => { if (keyOn()) f(); };
+  const jump = d => { const V = shown(), cur = byId[location.hash.slice(1)]; if (cur && V.includes(cur)) { const i = (V.indexOf(cur) + d + V.length) % V.length; location.hash = V[i].id; return; } const S = [...view.querySelectorAll('.shelf')], f = document.activeElement.closest && document.activeElement.closest('.shelf'), n = S[Math.max(0, Math.min(S.length - 1, (f ? S.indexOf(f) : -1) + d))]; if (n) { n.scrollIntoView(); $('.tile', n).focus({ preventScroll: true }); } };
+  window.PAD_START = PAD_LIB;
+  const L = f => f;
   window.PAD_HOOKS = { 1: () => { if (location.hash && location.hash !== '#home') location.hash = 'home'; else if (q.value) { q.value = ''; show(); } }, 3: L(() => { q.focus(); q.select(); }), 4: L(() => jump(-1)), 5: L(() => jump(1)), 9: () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }); } };
   const legend = () => { document.documentElement.classList.toggle('pad', [...navigator.getGamepads()].some(Boolean)); }; addEventListener('gamepadconnected', legend); addEventListener('gamepaddisconnected', legend); legend();
 })();
