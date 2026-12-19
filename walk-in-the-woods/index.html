@@ -56,7 +56,7 @@ select{width:100%;font:15px Inter,system-ui;padding:8px;border-radius:8px;backgr
 <div class="hud" id="top"><select id="pickb" title="Choose a style" aria-label="Choose a style"></select><div id="sname"></div><div id="biome"></div></div>
 <div class="hud" id="toast"></div>
 <button id="act" title="Open or close the door (E)"></button>
-<div id="btns"><button id="mapb" title="Switch map (N)">Forest ▸ City</button><button id="bS" title="Walking speed (+ and − keys)">Speed ×1</button><button id="bX" title="Horror mode (X)">Horror</button><button id="bT" title="Guided tour of the house (U)" style="display:none">Tour</button><button id="bO" title="Orbit view of the house (O)" style="display:none">Orbit</button><button id="bM" title="Style Maker (C)">✎ Make</button><button id="bB" title="Previous style (B)">◀</button><button id="bV" title="Next style (V)">V · Style</button><button id="bP" title="Pause menu (P)">❚❚</button><button id="bH" title="Help (H)">?</button></div>
+<div id="btns"><button id="mapb" title="Switch map (N)">Forest ▸ City</button><button id="bS" title="Walking speed (+ and − keys)">Speed ×1</button><button id="bX" title="Horror mode (X)">Horror</button><button id="bT" title="Guided tour of the house (U)" style="display:none">Tour</button><button id="bO" title="Orbit view of the house (O)" style="display:none">Orbit</button><button id="b3" title="3D view: three.js with WebGPU (3)" aria-pressed="false">3D</button><button id="bM" title="Style Maker (C)">✎ Make</button><button id="bB" title="Previous style (B)">◀</button><button id="bV" title="Next style (V)">V · Style</button><button id="bP" title="Pause menu (P)">❚❚</button><button id="bH" title="Help (H)">?</button></div>
 <div class="hud" id="fps" style="top:60px"></div>
 <div class="hud" id="info" style="display:none;top:8px;left:12px;right:12px;font:12px/1.35 monospace;color:#fff;background:rgba(0,0,0,.62);padding:4px 8px;border-radius:6px;z-index:31;pointer-events:none"></div>
 <div class="hud" id="hint">V next style · B back · H help</div>
@@ -73,6 +73,7 @@ select{width:100%;font:15px Inter,system-ui;padding:8px;border-radius:8px;backgr
     <span><kbd>X</kbd></span><span>Horror mode on / off</span>
     <span><kbd>V</kbd> · <kbd>B</kbd> · <kbd>R</kbd></span><span>Next style · previous style · random style (or pick one from the list at the bottom left)</span>
     <span><kbd>C</kbd></span><span>Style Maker: design and save your own style</span>
+    <span><kbd>3</kbd></span><span>3D view on or off: real 3D with light and shadows (three.js, using WebGPU where the browser has it)</span>
     <span><kbd>N</kbd></span><span>Next map (500 maps; the full list is on the start screen and in the pause menu)</span>
     <span><kbd>E</kbd></span><span>Open or close the door you are standing at (the two rooms and the houses); at a house's sign, view its blueprint</span>
     <span><kbd>O</kbd></span><span>Houses: orbit view of the outside (any walk key returns)</span>
@@ -581,7 +582,7 @@ function groundPoly(C, pts, y = 0, near = 0.3) {
   const cp = pts.map(([X, Z]) => toCam(C, X, Z)), o = [];
   for (let i = 0; i < cp.length; i++) { const a = cp[i], b = cp[(i + 1) % cp.length], ai = a[1] >= near, bi = b[1] >= near; if (ai) o.push(a); if (ai !== bi) { const u = (near - a[1]) / (b[1] - a[1]); o.push([a[0] + (b[0] - a[0]) * u, near]); } }
   if (o.length < 3) return null; let zs = 0; for (const q of o) zs += q[1];
-  return { pts: o.map(([xr, zr]) => [W / 2 + F * xr / zr, HZ - F * (y - C.cy) / zr]), z: zs / o.length };
+  return { pts: o.map(([xr, zr]) => { const q = [W / 2 + F * xr / zr, HZ - F * (y - C.cy) / zr]; q.d = zr; return q; }), z: zs / o.length };   // q.d keeps each point's depth for the 3D view
 }
 function trailPath(ctx, C, off = 0, y = 0.02, z0 = -40, z1 = 70, step = 0.5) {
   ctx.beginPath(); let pen = false;
@@ -794,14 +795,14 @@ function buildScene(t) {
   const back = [];
   const ang = x => C.yaw + Math.atan((x - W / 2) / F);
   const city = MAP === 'city', hill = [[-20, HZ + 2]]; for (let x = -20; x <= W + 20; x += 24) hill.push([x, HZ - (city ? 10 : 28) - (city ? 20 : 80) * hillH(ang(x), 0)]); hill.push([W + 20, HZ + 2]);
-  back.push({ k: 'p', pts: hill, role: 'hill', z: 400, id: 99001, s: 2 });
+  back.push({ k: 'p', pts: hill, role: 'hill', z: 400, id: 99001, s: 2, bk: 1 });
   const tl = [[-20, HZ + 2]]; if (city) { let prev = null; for (let x = -20; x <= W + 20; x += 3) { const a = ang(x), blk = Math.floor(a * 60), hh = HZ - 14 - 70 * (hash(blk, 7, 1) % 1000) / 1000 * (0.5 + 0.5 * hillH(a, 2)); if (prev !== null && hh !== prev) tl.push([x, prev]); tl.push([x, hh]); prev = hh; } } else for (let x = -20; x <= W + 20; x += 9) { const a = ang(x); tl.push([x, HZ - 12 - 30 * hillH(a * 2.3, 3) - (Math.floor(a * 115) % 2 ? 0 : 8 + 12 * hillH(a * 9, 1))]); } tl.push([W + 20, HZ + 2]);
-  back.push({ k: 'p', pts: tl, role: 'tline', z: 160, id: 99002, s: 4 });
+  back.push({ k: 'p', pts: tl, role: 'tline', z: 160, id: 99002, s: 4, bk: 1 });
   const zb = [200, 60, 35, 22, 14, 9, 6, 4, 2.8, 2, 1.4, 1.0, 0.6];
   for (let i = 0; i < zb.length - 1; i++) {
     const y0 = i === 0 ? HZ - 1 : HZ + F * C.cy / zb[i], y1 = Math.min(H + 2, HZ + F * C.cy / zb[i + 1]) + 1;
     if (y0 > H) break;
-    back.push({ k: 'p', pts: [[-4, y0], [W + 4, y0], [W + 4, y1], [-4, y1]], role: OMAPS[MAP] ? OMAPS[MAP].groundRole : city ? 'walk' : 'ground', z: zb[i] * 0.8, id: 99100 + i, s: F / zb[i], gnd: 1 });
+    back.push({ k: 'p', pts: [[-4, y0], [W + 4, y0], [W + 4, y1], [-4, y1]], role: OMAPS[MAP] ? OMAPS[MAP].groundRole : city ? 'walk' : 'ground', z: zb[i] * 0.8, id: 99100 + i, s: F / zb[i], gnd: 1, bk: 1 });   // bk: backdrop, which the 3D view leaves to the 2D painter
   }
   if (OMAPS[MAP]) { const front = omapBuild(C, t, back); if (S.extra) S.extra(front, C, t); return { C, prims: back.concat(front) }; }
   if ((MAP === 'room' || MAP === 'empty')) { const front = roomBuild(C, t, back); if (S.extra) S.extra(front, C, t); return { C, prims: back.concat(front) }; }
@@ -891,7 +892,7 @@ function poly3(C, pts, near = 0.22) {
   const cp = pts.map(([X, Y, Z]) => { const [xr, zr] = toCam(C, X, Z); return [xr, Y, zr]; }), o = [];
   for (let i = 0; i < cp.length; i++) { const a = cp[i], b = cp[(i + 1) % cp.length], ai = a[2] >= near, bi = b[2] >= near; if (ai) o.push(a); if (ai !== bi) { const u = (near - a[2]) / (b[2] - a[2]); o.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, near]); } }
   if (o.length < 3) return null; let zs = 0; for (const q of o) zs += q[2];
-  return { pts: o.map(([xr, y, zr]) => [W / 2 + F * xr / zr, HZ - F * (y - C.cy) / zr]), z: zs / o.length };
+  return { pts: o.map(([xr, y, zr]) => { const q = [W / 2 + F * xr / zr, HZ - F * (y - C.cy) / zr]; q.d = zr; return q; }), z: zs / o.length };   // q.d keeps each point's depth for the 3D view
 }
 const LIGHT = [0.55, 0.83];
 function pushQ(list, C, pts, role, id, extra) { const g = poly3(C, pts); if (!g) return; const s = F / g.z; if (g.pts.every(q => q[0] < -50) || g.pts.every(q => q[0] > W + 50) || g.pts.every(q => q[1] < -50)) return; list.push(Object.assign({ k: 'p', pts: g.pts, role, z: g.z, id: Math.round(id), s }, extra)); }
@@ -11940,6 +11941,39 @@ function horrorOver(ctx, C) { if (!HORROR.on) return; const now = T, dt = clamp(
   // the heartbeat: slow, and faster after you have seen it
   if (AC && HORROR.snd) { const per = 1.25; if (!HORROR.tb || AC.currentTime > HORROR.tb) { const t0 = AC.currentTime + 0.05; horrorThump(t0, 0.5); horrorThump(t0 + 0.22, 0.35); HORROR.tb = t0 + per; } } }
 
+// ---------- 3D view: three.js with WebGPU (view3d.js), switched with the 3D button or the 3 key ----------
+// The sky and the far hills stay painted in 2D; everything in the world is drawn as real 3D by view3d.js and laid over them.
+// Styles change its colours; their painted effects (brush, hatching, frames) belong to the 2D view.
+const G3 = { on: false, v: null, busy: false };
+function roleCol3(p) { const f = S.fog; S.fog = 0; try { return roleCol(p); } finally { S.fog = f; } }   // fog is added by the 3D renderer
+function say(msg, s = 2.2) { $('toast').textContent = msg; $('toast').style.opacity = 1; toastT = s; }
+function show3D() { const b = $('b3'); if (b) { b.textContent = G3.on ? '3D: on' : '3D'; b.style.background = G3.on ? '#1f5f9f' : ''; b.setAttribute('aria-pressed', G3.on); } }
+async function set3D(on) {
+  if (on && !G3.v) {
+    if (G3.busy) return; G3.busy = true; say('Starting the 3D view…', 6);
+    try { const m = await import('./view3d.js'); G3.v = await m.create(); }
+    catch (e) { G3.busy = false; noteErr(e, '3D view'); say('The 3D view couldn’t start in this browser.', 3); return; }
+    G3.busy = false;
+  }
+  G3.on = !!on; try { localStorage.setItem('woods-3d', G3.on ? '1' : '0'); } catch (e) { }
+  if (G3.v) G3.v.show(G3.on); if (!G3.on && $('c3o')) $('c3o').style.display = 'none';
+  show3D(); say(G3.on ? '3D view on · ' + G3.v.backend + (G3.v.backend === 'WebGPU' ? '' : ' (this browser has no WebGPU)') : '3D view off'); dirty = true;
+}
+function render3D(tl, C, prims) {
+  const back = [], fore = []; for (const p of prims) (p.bk ? back : fore).push(p);
+  sx.setTransform(RES, 0, 0, RES, 0, 0); sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; sx.filter = 'none';
+  drawSky(sx, tl, C); for (const p of back) { try { FAM.flat(sx, p); } catch (e) { } }
+  sx.setTransform(1, 0, 0, 1, 0, 0);
+  let c3; try { c3 = G3.v.draw({ C, prims: fore, W, H, F, HZ, scale: OS * QMUL * DYN, colorOf: roleCol3, fogCol: ROLES.fog, fogAmt: S.fog, fogReach: Math.max(S.fd, FD_MIN), ground: true }); }
+  catch (e) { noteErr(e, '3D view'); G3.on = false; G3.v.show(false); show3D(); say('The 3D view stopped, so the game went back to 2D.', 3); return false; }
+  out.save(); out.setTransform(OS, 0, 0, OS, 0, 0); out.globalAlpha = 1; out.globalCompositeOperation = 'source-over'; out.filter = 'none';
+  out.drawImage(sc, 0, 0, W, H); out.restore();   // the sky and far hills; the 3D canvas (#c3) sits on top of this one
+  let o = $('c3o');   // horror mode's darkness goes on a third canvas above the 3D one
+  if (HORROR.on && !o) { o = document.createElement('canvas'); o.id = 'c3o'; o.width = W * OS; o.height = H * OS; o.style.cssText = c3.style.cssText; c3.after(o); }
+  if (o) { const x = o.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, o.width, o.height); o.style.display = HORROR.on ? 'block' : 'none'; if (HORROR.on) horrorOver(x, C); }
+  return true;
+}
+
 // ---------- frame ----------
 // A Walk in the Woods — interactive. Produced by Jack Orville Rose Jr
 function render(t) {
@@ -11948,6 +11982,7 @@ function render(t) {
   HZ = HZ0 + Math.round((HS && CP.orbit ? HS.orbit[2] : PL.pitch) * F);
   FD_MIN = HS && CP.orbit ? HS.orbit[0] * 1.6 : 0;
   const { C, prims } = buildScene(t); worldWatch(prims); if (showInfo) infoLine(C);
+  if (G3.on && G3.v && render3D(tl, C, prims)) return;
   sx.setTransform(RES, 0, 0, RES, 0, 0);
   sx.globalAlpha = 1; sx.globalCompositeOperation = 'source-over'; sx.filter = 'none';
   drawSky(sx, tl, C);
@@ -12147,6 +12182,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') { showFps = !showFps; $('fps').style.display = showFps ? 'block' : 'none'; }
   if (e.code === 'KeyX') horrorToggle();
   if (e.code === 'Equal' || e.code === 'NumpadAdd') setSpeed(1); if (e.code === 'Minus' || e.code === 'NumpadSubtract') setSpeed(-1);
+  if (e.code === 'Digit3' || e.code === 'Numpad3') set3D(!G3.on);
   if (e.code === 'KeyG') setQuality(QMUL === 1 ? 0.75 : QMUL === 0.75 ? 0.5 : 1);
   if (e.code === 'KeyT') { if (OMAPS[MAP]) { PL.x = OMAPS[MAP].start[0]; if (OMAPS[MAP].single) PL.z = OMAPS[MAP].start[1]; } else if ((MAP === 'room' || MAP === 'empty')) { PL.x = 6.1; PL.z = 1.5; } else if (MAP === 'forest') PL.x = px(PL.z); else { PL.x = Math.round((PL.x - 12.9) / CB) * CB + 12.9; } }
   if (e.code === 'KeyN') setMap(NEXTMAP[MAP]);
@@ -12187,7 +12223,8 @@ function boot() {
   for (const ev of ['mousedown', 'touchstart', 'pointerdown', 'click']) $('pickb').addEventListener(ev, e => e.stopPropagation());
   $('bO').addEventListener('click', e => { e.stopPropagation(); CP.orbit = !CP.orbit; $('bO').blur(); });
   $('bS').addEventListener('click', e => { e.stopPropagation(); setSpeed(0); $('bS').blur(); }); $('bS').textContent = 'Speed ×' + MOVE.mul;
-  $('bX').addEventListener('click', e => { e.stopPropagation(); horrorToggle(); $('bX').blur(); }); if (HORROR.on) horrorToggle(true);
+  $('bX').addEventListener('click', e => { e.stopPropagation(); horrorToggle(); $('bX').blur(); });
+  $('b3').addEventListener('click', e => { e.stopPropagation(); set3D(!G3.on); $('b3').blur(); }); if (HORROR.on) horrorToggle(true);
   $('act').addEventListener('click', e => { e.stopPropagation(); useAct(); $('act').blur(); });
   $('bp').addEventListener('click', () => showBlueprint(false));
   for (const [id, fn] of [['bV', () => chooseStyle(SI + 1)], ['bB', () => chooseStyle(SI - 1)], ['bH', () => $('help').classList.toggle('show')], ['mute', () => setMute(!muted)], ['qual', () => setQuality(QMUL === 1 ? 0.75 : QMUL === 0.75 ? 0.5 : 1)], ['close', () => $('help').classList.remove('show')], ['mapb', () => setMap(NEXTMAP[MAP])], ['bM', () => openMaker()], ['mkopen', () => { $('help').classList.remove('show'); openMaker(); }]]) $(id).addEventListener('click', e => { e.stopPropagation(); fn(); });
@@ -12196,6 +12233,7 @@ function boot() {
   if (/Mobi|Android/i.test(navigator.userAgent)) { QMUL = 0.75; VIEW = 42; $('qual').textContent = $('pqual').textContent = 'Medium'; }
   let m0 = 'forest'; try { m0 = localStorage.getItem('woods-map') || 'forest'; } catch (e) {} if (QS.map) m0 = QS.map;
   chooseStyle(k0); setMap(NEXTMAP[m0] ? m0 : 'forest'); toastT = 0; $('toast').style.opacity = 0;
+  let on3 = QS['3d'] === '1'; try { if (localStorage.getItem('woods-3d') === '1') on3 = QS['3d'] !== '0'; } catch (e) { } if (on3) set3D(true);   // the 3D view stays on if it was on last time
   window.READY = true;
   if (!QS.norun) requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
 }
