@@ -84,7 +84,7 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 - [Jingle Jungle Jam](jingle-jungle-jam/): A Christmas 3D platformer with a claymation look.
 - [The Grumble of Jollywobble Hollow](jollywobble-hollow/): An open-world Christmas adventure as Grumble Grizzlethorpe, who is not in the mood.
 - [Tis the Season](tis-the-season/): Tour 101 Christmas light displays, with mini-games, collectibles and light shows.
-- [A Walk in the Woods](walk-in-the-woods/): A first-person walk through hundreds of places in 355 art styles, from photoreal daylight to cross-stitch. Change the look of the whole world as you go. Starts on Default (no style). The 3D button (or the 3 key) shows every map in real 3D with light and shadows, using three.js on WebGPU (WebGL 2 where a browser has no WebGPU).
+- [A Walk in the Woods](walk-in-the-woods/): A first-person walk through hundreds of places in 355 art styles, from photoreal daylight to cross-stitch. Change the look of the whole world as you go. Starts on Default (no style). The 3D button (or the 3 key) shows every map in real 3D with light and shadows, using three.js on WebGPU (WebGL 2 where a browser has no WebGPU). Every house has a trail out the back that leads into the woods, and the sheds, garages, barns and neighbouring buildings on each property can be walked into.
 - [Kart Kingdom](kart-kingdom/): A kart racer with drifting, items and eight tracks.
 - [Cardboard Hero](cardboard-hero/): A platformer about a cardboard character who folds into shapes to get past obstacles.
 - [Desert Drift](desert-drift/): Slide a car across the dunes, earn Sand Dollars and spend them in the garage.

@@ -578,7 +578,7 @@ function toCam(C, X, Z) { const dx = X - C.cx, dz = Z - C.cz; return [dx * C.c -
 function P(C, X, Y, Z) { const [xr, zr] = toCam(C, X, Z); return [W / 2 + F * xr / zr, HZ - F * (Y - C.cy) / zr, zr]; }
 function E(cx, cy, rx, ry, n = 16, rot = 0) { const p = []; const c = Math.cos(rot), s = Math.sin(rot); for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.cos(a) * rx, y = Math.sin(a) * ry; p.push([cx + x * c - y * s, cy + x * s + y * c]); } return p; }
 // ground polygon (world xz) → clipped to the near plane → screen
-function groundPoly(C, pts, y = 0, near = 0.3) {
+function groundPoly(C, pts, y = 0, near = 0.05) {
   const cp = pts.map(([X, Z]) => toCam(C, X, Z)), o = [];
   for (let i = 0; i < cp.length; i++) { const a = cp[i], b = cp[(i + 1) % cp.length], ai = a[1] >= near, bi = b[1] >= near; if (ai) o.push(a); if (ai !== bi) { const u = (near - a[1]) / (b[1] - a[1]); o.push([a[0] + (b[0] - a[0]) * u, near]); } }
   if (o.length < 3) return null; let zs = 0; for (const q of o) zs += q[1];
@@ -815,7 +815,7 @@ function buildScene(t) {
     z = z2; }
   segs.sort((a, b) => b.z - a.z); for (const sg of segs) back.push(sg);
   const objs = [];
-  for (const [ck, c] of CELLS) { const [ci, cj] = ck.split(',').map(Number), mx = ci * CELL + 4 - C.cx, mz = cj * CELL + 4 - C.cz; if (mx * C.s + mz * C.c < -7 || mx * mx + mz * mz > (VIEW + 8) ** 2) continue; for (const o of c.objs) { const n0 = PR.length; objPrims(o, C, t, false); if (PR.length > n0) objs.push(PR.splice(n0)); } }
+  for (const [ck, c] of CELLS) { const [ci, cj] = ck.split(',').map(Number), mx = ci * CELL + 4 - C.cx, mz = cj * CELL + 4 - C.cz; if (mx * C.s + mz * C.c < -7 || mx * mx + mz * mz > (VIEW + 8) ** 2) continue; for (const o of c.objs) { const n0 = PR.length; objPrims(o, C, t, false); if (PR.length > n0) { const g = PR.splice(n0); if (G3.on) for (const p of g) p.src = o; objs.push(g); } } }
   for (const a of ANIMALS) { const n0 = PR.length; objPrims(a, C, t, true); if (PR.length > n0) objs.push(PR.splice(n0)); }
   objs.sort((a, b) => b[0].z - a[0].z);
   const front = []; for (const g of objs) for (const p of g) front.push(p);
@@ -888,7 +888,7 @@ function genCityCell(ci, cj) {
 }
 
 // ---------- 3D helpers ----------
-function poly3(C, pts, near = 0.22) {
+function poly3(C, pts, near = 0.05) {   // 5 cm: closer than you can ever stand to anything, so a wall beside you never opens up
   const cp = pts.map(([X, Y, Z]) => { const [xr, zr] = toCam(C, X, Z); return [xr, Y, zr]; }), o = [];
   for (let i = 0; i < cp.length; i++) { const a = cp[i], b = cp[(i + 1) % cp.length], ai = a[2] >= near, bi = b[2] >= near; if (ai) o.push(a); if (ai !== bi) { const u = (near - a[2]) / (b[2] - a[2]); o.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, near]); } }
   if (o.length < 3) return null; let zs = 0; for (const q of o) zs += q[2];
@@ -910,10 +910,43 @@ function boxR(list, C, cx, cz, hl, hw, y0, y1, ang, role, roleS, id, lv, top) {
 }
 
 // ---------- city objects → primitive groups ----------
+// ----- the neighbours on a property can be walked into: a doorway on the street side and a ground-floor hall -----
+// Produced by Jack Orville Rose Jr
+const bEnter = o => !!HS && o.t === 'bldg' && o.x1 - o.x0 > 4 && o.z1 - o.z0 > 4 && o.h > 3;
+function bDoor(o) { if (o._door) return o._door; const front = o.sz !== undefined && Math.abs(o.z1 - o.sz) < Math.abs(o.z0 - o.sz) ? 'z1' : 'z0', x = clamp((o.x0 + o.x1) / 2, o.x0 + 1.4, o.x1 - 1.4);
+  return (o._door = { front, z: o[front], x, hw: 0.9, h: 2.6, hh: Math.min(o.h, o.shop ? 4.2 : 3.4) }); }
+function bWalls(o) { if (o._segs) return o._segs; const d = bDoor(o), L = [], fz = d.z, bz = d.front === 'z0' ? o.z1 : o.z0;
+  L.push([o.x0, fz, d.x - d.hw, fz], [d.x + d.hw, fz, o.x1, fz], [o.x0, bz, o.x1, bz], [o.x0, o.z0, o.x0, o.z1], [o.x1, o.z0, o.x1, o.z1]); return (o._segs = L); }
+function bInterior(o, C, groups) {   // the ground floor: tiles, a ceiling of light panels, columns, windows all round, a counter and a stair core
+  const d = bDoor(o), L2 = [], e = 0.2, x0 = o.x0 + e, x1 = o.x1 - e, z0 = o.z0 + e, z1 = o.z1 - e, hh = d.hh, id = o.id * 7 + 30000; let n = 0;
+  const Q = (pts, role, ex) => pushQ(L2, C, pts, role, id + n++, ex), fy = C.cy;
+  for (let x = x0, i = 0; x < x1 - 0.01; x += 1.2, i++) for (let z = z0, j = 0; z < z1 - 0.01; z += 1.2, j++) { if (Math.hypot(x - C.cx, z - C.cz) > VIEW) continue; Q([[x, 0.01, z], [Math.min(x1, x + 1.2), 0.01, z], [Math.min(x1, x + 1.2), 0.01, Math.min(z1, z + 1.2)], [x, 0.01, Math.min(z1, z + 1.2)]], (i + j) % 2 ? 'walk' : 'light', { gnd: 1, tone: (i + j) % 2 ? 0 : -0.04 }); }
+  Q([[x0, hh, z0], [x1, hh, z0], [x1, hh, z1], [x0, hh, z1]], 'light', { tone: -0.04 });
+  for (let x = x0 + 2; x < x1 - 1; x += 4) for (let z = z0 + 2; z < z1 - 1; z += 4) Q([[x - 0.6, hh - 0.01, z - 0.3], [x + 0.6, hh - 0.01, z - 0.3], [x + 0.6, hh - 0.01, z + 0.3], [x - 0.6, hh - 0.01, z + 0.3]], 'winL', { sm: 1 });   // light panels
+  const fz = d.front === 'z0' ? z0 : z1, bz = d.front === 'z0' ? z1 : z0, W4 = [
+    { d: Math.abs(C.cz - fz), f: () => { const P = (x, y) => [x, y, fz]; Q([P(x0, 0), P(d.x - d.hw, 0), P(d.x - d.hw, hh), P(x0, hh)], 'wall'); Q([P(d.x + d.hw, 0), P(x1, 0), P(x1, hh), P(d.x + d.hw, hh)], 'wall'); Q([P(d.x - d.hw, d.h), P(d.x + d.hw, d.h), P(d.x + d.hw, hh), P(d.x - d.hw, hh)], 'wall');
+      for (const x of [d.x - d.hw, d.x + d.hw]) Q([[x, 0, fz], [x, 0, d.z], [x, d.h, d.z], [x, d.h, fz]], 'wallS', { tone: -0.1 }); Q([[d.x - d.hw, d.h, fz], [d.x + d.hw, d.h, fz], [d.x + d.hw, d.h, d.z], [d.x - d.hw, d.h, d.z]], 'wallS', { tone: -0.2 });
+      for (const [a, b] of [[x0 + 0.4, d.x - d.hw - 0.4], [d.x + d.hw + 0.4, x1 - 0.4]]) if (b - a > 0.6) Q([P(a, o.shop ? 0.3 : 1.0), P(b, o.shop ? 0.3 : 1.0), P(b, Math.min(hh - 0.3, 2.8)), P(a, Math.min(hh - 0.3, 2.8))], 'win', { sm: 1 }); } },
+    { d: Math.abs(C.cz - bz), f: () => { const P = (x, y) => [x, y, bz]; Q([P(x0, 0), P(x1, 0), P(x1, hh), P(x0, hh)], 'wall'); } },
+    { d: Math.abs(C.cx - x0), f: () => { const P = (z, y) => [x0, y, z]; Q([P(z0, 0), P(z1, 0), P(z1, hh), P(z0, hh)], 'wallS'); for (let z = z0 + 1; z < z1 - 2.2; z += 3.2) Q([P(z, 1.0), P(z + 1.8, 1.0), P(z + 1.8, Math.min(hh - 0.3, 2.6)), P(z, Math.min(hh - 0.3, 2.6))], 'win', { sm: 1 }); } },
+    { d: Math.abs(C.cx - x1), f: () => { const P = (z, y) => [x1, y, z]; Q([P(z0, 0), P(z1, 0), P(z1, hh), P(z0, hh)], 'wallS'); for (let z = z0 + 1; z < z1 - 2.2; z += 3.2) Q([P(z, 1.0), P(z + 1.8, 1.0), P(z + 1.8, Math.min(hh - 0.3, 2.6)), P(z, Math.min(hh - 0.3, 2.6))], 'win', { sm: 1 }); } }];
+  W4.sort((a, b) => b.d - a.d).forEach(w => w.f());
+  const bx = [], box = (a0, a1, c0, c1, y0, y1, role, tone = 0) => bx.push({ a0, a1, c0, c1, y0, y1, role, tone, k: Math.hypot((a0 + a1) / 2 - C.cx, (c0 + c1) / 2 - C.cz) });
+  for (let x = x0 + 7; x < x1 - 3; x += 7) for (let z = z0 + 7; z < z1 - 3; z += 7) box(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 0, hh, 'wall', 0.05);   // columns
+  const cz = d.front === 'z0' ? Math.min(z1 - 1.5, z0 + 5) : Math.max(z0 + 1.5, z1 - 5); box(d.x - 1.6, d.x + 1.6, cz - 0.35, cz + 0.35, 0, 1.05, o.shop ? 'deer' : 'lamp', 0.04);   // a counter facing the door
+  const sx = x1 - 3.2, sz0 = d.front === 'z0' ? z1 - 4.5 : z0 + 0.3; if (x1 - x0 > 8 && z1 - z0 > 8) { box(sx, x1 - 0.1, sz0, sz0 + 4.2, 0, hh, 'wallS', -0.05); }   // the stair core to the floors above
+  if (o.shop) for (let z = z0 + 2; z < z1 - 2; z += 2.4) box(x0 + 0.1, x0 + 0.6, z, z + 1.8, 0, 1.9, 'deer', -0.05);   // shop shelves along the wall
+  bx.sort((p, q) => q.k - p.k); for (const q of bx) { const { a0, a1, c0, c1, y0, y1, role, tone } = q;
+    if (C.cz < c0) Q([[a0, y0, c0], [a1, y0, c0], [a1, y1, c0], [a0, y1, c0]], role, { tone }); else if (C.cz > c1) Q([[a0, y0, c1], [a1, y0, c1], [a1, y1, c1], [a0, y1, c1]], role, { tone });
+    if (C.cx < a0) Q([[a0, y0, c0], [a0, y0, c1], [a0, y1, c1], [a0, y1, c0]], role, { tone: tone - 0.1 }); else if (C.cx > a1) Q([[a1, y0, c0], [a1, y0, c1], [a1, y1, c1], [a1, y1, c0]], role, { tone: tone - 0.1 });
+    if (fy > y1) Q([[a0, y1, c0], [a1, y1, c0], [a1, y1, c1], [a0, y1, c1]], role, { tone: tone + 0.08 }); }
+  groups.push({ key: 0.01, prims: L2, inside: 1 }); }
+
 function cityObjPrims(o, C, t, groups) {
   if (o.t === 'pit') return;
   const d = Math.hypot(o.x - C.cx, o.z - C.cz);
   if (o.t === 'bldg') {
+    if (bEnter(o) && C.cx > o.x0 && C.cx < o.x1 && C.cz > o.z0 && C.cz < o.z1) { if (C.cy < bDoor(o).hh) bInterior(o, C, groups); return; }
     const dd = Math.max(0, Math.hypot(Math.max(o.x0 - C.cx, 0, C.cx - o.x1), Math.max(o.z0 - C.cz, 0, C.cz - o.z1)));
     if (dd > VIEW * 1.3) return;
     const c = [[o.x0, o.z0], [o.x1, o.z0], [o.x1, o.z1], [o.x0, o.z1]];
@@ -939,6 +972,7 @@ function cityObjPrims(o, C, t, groups) {
           for (let r = 0; r < rows; r++) wq(0.3, segL - 0.3, yStart + r * 3.3 + (o.bands ? 0.2 : 0.4), yStart + r * 3.3 + (o.bands ? 2.4 : 1.8), 'win', r);
         }
         if (o.shop && sd < 60) { wq(0.4, segL - 0.4, 0.3, 2.8, 'win', 900); wq(0, segL, 2.95, 3.55, 'awning', 901); }
+        if (bEnter(o)) { const dr = bDoor(o), onFace = (dr.front === 'z0' && i === 0) || (dr.front === 'z1' && i === 2); if (onFace) { const uc = dr.front === 'z0' ? dr.x - sx0 : sx0 - dr.x; if (uc + dr.hw > 0 && uc - dr.hw < segL) { wq(uc - dr.hw - 0.15, uc + dr.hw + 0.15, 0, dr.h + 0.15, 'lamp', 950); wq(uc - dr.hw, uc + dr.hw, 0, dr.h, 'ink', 951); } } }   // the way in
         groups.push({ key: sd, prims: L2 });
       }
     }
@@ -1008,7 +1042,7 @@ function cityBuild(C, t, back) {
   roads.sort((a, b) => b.z - a.z); marks.sort((a, b) => b.z - a.z);
   for (const p of roads) back.push(p); for (const p of marks) back.push(p);
   const groups = [];
-  for (const c of CELLS.values()) for (const o of c.objs) if (o.t !== 'lawn' && o.t !== 'pond' && o.t !== 'plaza') cityObjPrims(o, C, t, groups);
+  for (const c of CELLS.values()) for (const o of c.objs) if (o.t !== 'lawn' && o.t !== 'pond' && o.t !== 'plaza') { const n0 = groups.length; cityObjPrims(o, C, t, groups); if (G3.on) for (let i = n0; i < groups.length; i++) for (const p of groups[i].prims) p.src = o; }
   for (const a of ANIMALS) { if (a.t === 'car') { carPrims(a, C, groups); continue; } const n0 = PR.length; objPrims(a, C, t, true); if (PR.length > n0) groups.push({ key: Math.hypot(a.x - C.cx, a.z - C.cz), prims: PR.splice(n0) }); }
   groups.sort((a, b) => b.key - a.key);
   const front = []; for (const g of groups) for (const p of g.prims) front.push(p);
@@ -1274,14 +1308,54 @@ const NEWT = {
 const ABIG = { cow: 2, pig: 2, sheep: 2, crane: 1, chicken: 1, gull: 1 };
 Object.assign(SPEC, { cow: [0.35, 0.35, 0, 6], sheep: [0.45, 2.6, 3, 6], chicken: [0.5, 3, 2.5, 4], pig: [0.4, 0.4, 0, 4], crab: [0.5, 2.8, 2.5, 3], lizard: [0.7, 5, 3, 5], crane: [0.4, 0.4, 0, 6] });
 
+// ----- outbuildings you can walk into: every shed, garage, barn and cabin with a door (the 'house' pieces on a property) -----
+// Produced by Jack Orville Rose Jr
+const enterable = o => !!o.door && o.h >= 1.75 && Math.min(o.hl, o.hw) >= 0.55 && (o.dh || 2) >= 1.5;
+const obLocal = (o, x, z) => o.ax !== 'x' ? [x - o.x, z - o.z] : [z - o.z, x - o.x];   // world → [u across, v along]
+const inOb = (o, x, z) => { const [u, v] = obLocal(o, x, z); return Math.abs(u) < o.hw && Math.abs(v) < o.hl; };
+function obWalls(o) {   // its four walls as segments in metres, with a gap where the door is
+  if (o._segs) return o._segs; const zx = o.ax !== 'x', Wp = (u, v) => zx ? [o.x + u, o.z + v] : [o.x + v, o.z + u], { hl, hw } = o, dw = Math.max(o.dw || 0.55, 0.5), side = o.door[0], sg = o.door[1] === '+' ? 1 : -1, L = [], S = (a, b) => L.push([...Wp(a[0], a[1]), ...Wp(b[0], b[1])]);
+  for (const k of [1, -1]) { if (side === 'u' && k === sg) { S([k * hw, -hl], [k * hw, -dw]); S([k * hw, dw], [k * hw, hl]); } else S([k * hw, -hl], [k * hw, hl]); }
+  for (const k of [1, -1]) { if (side === 'v' && k === sg) { S([-hw, k * hl], [-dw, k * hl]); S([dw, k * hl], [hw, k * hl]); } else S([-hw, k * hl], [hw, k * hl]); }
+  return (o._segs = L); }
+function segPush(L, r) { for (const [x0, z0, x1, z1] of L) { const vx = x1 - x0, vz = z1 - z0, q = vx * vx + vz * vz || 1e-9, u = clamp(((PL.x - x0) * vx + (PL.z - z0) * vz) / q, 0, 1), dx = PL.x - (x0 + vx * u), dz = PL.z - (z0 + vz * u), d = Math.hypot(dx, dz); if (d < r && d > 1e-6) { PL.x += dx / d * (r - d); PL.z += dz / d * (r - d); } } }
+function obInterior(o, C, t, groups) {   // standing inside: plank floor, the underside of the roof, solid walls with the doorway's depth, and what a shed holds
+  const L2 = [], id = o.id * 13 + 700, zx = o.ax !== 'x', Pt = (u, y, v) => zx ? [o.x + u, y, o.z + v] : [o.x + v, y, o.z + u], { hl, hw, h } = o, rh = o.rh || 1, e = 0.12, a = hw - e, b = hl - e, lv = o.lv || 0;
+  const dw = Math.max(o.dw || 0.55, 0.5), dh = Math.min(o.dh || 2, h - 0.15), side = o.door[0], sg = o.door[1] === '+' ? 1 : -1, wr = o.wallS || o.wall, [cu, cv] = obLocal(o, C.cx, C.cz);
+  let n = 0; const Q = (pts, role, ex) => pushQ(L2, C, pts, role, id + n++, ex);
+  for (let i = 0; i < Math.ceil(2 * a / 0.3); i++) { const u0 = -a + i * 0.3, u1 = Math.min(a, u0 + 0.3); Q([Pt(u0, 0.01, -b), Pt(u1, 0.01, -b), Pt(u1, 0.01, b), Pt(u0, 0.01, b)], 'deer', { gnd: 1, tone: [-0.06, 0, -0.12, 0.04, -0.03][i % 5] }); }   // floor boards
+  for (const k of [1, -1]) Q([Pt(k * a, h, -b), Pt(k * a, h, b), Pt(0, h + rh - 0.12, b), Pt(0, h + rh - 0.12, -b)], 'trunk', { tone: k > 0 ? 0.05 : -0.1 });   // the roof boards overhead
+  for (const k of [1, -1]) Q([Pt(-a, h, k * b), Pt(a, h, k * b), Pt(0, h + rh - 0.12, k * b)], wr, { lv, tone: -0.12 });   // gable ends
+  const wallU = k => { const doorHere = side === 'u' && k === sg, P = (v, y) => Pt(k * a, y, v); if (!doorHere) { Q([P(-b, 0), P(b, 0), P(b, h), P(-b, h)], wr, { lv, tone: -0.06 }); return; } Q([P(-b, 0), P(-dw, 0), P(-dw, h), P(-b, h)], wr, { lv, tone: -0.06 }); Q([P(dw, 0), P(b, 0), P(b, h), P(dw, h)], wr, { lv, tone: -0.06 }); Q([P(-dw, dh), P(dw, dh), P(dw, h), P(-dw, h)], wr, { lv, tone: -0.06 });
+    for (const v of [-dw, dw]) Q([Pt(k * a, 0, v), Pt(k * hw, 0, v), Pt(k * hw, dh, v), Pt(k * a, dh, v)], 'trunk', { tone: -0.1 }); Q([Pt(k * a, dh, -dw), Pt(k * hw, dh, -dw), Pt(k * hw, dh, dw), Pt(k * a, dh, dw)], 'trunk', { tone: -0.2 }); };
+  const wallV = k => { const doorHere = side === 'v' && k === sg, P = (u, y) => Pt(u, y, k * b); if (!doorHere) { Q([P(-a, 0), P(a, 0), P(a, h), P(-a, h)], o.wall, { lv }); return; } Q([P(-a, 0), P(-dw, 0), P(-dw, h), P(-a, h)], o.wall, { lv }); Q([P(dw, 0), P(a, 0), P(a, h), P(dw, h)], o.wall, { lv }); Q([P(-dw, dh), P(dw, dh), P(dw, h), P(-dw, h)], o.wall, { lv });
+    for (const u of [-dw, dw]) Q([Pt(u, 0, k * b), Pt(u, 0, k * hl), Pt(u, dh, k * hl), Pt(u, dh, k * b)], 'trunk', { tone: -0.1 }); Q([Pt(-dw, dh, k * b), Pt(dw, dh, k * b), Pt(dw, dh, k * hl), Pt(-dw, dh, k * hl)], 'trunk', { tone: -0.2 }); };
+  const order = [[Math.abs(cu - a), () => wallU(1)], [Math.abs(cu + a), () => wallU(-1)], [Math.abs(cv - b), () => wallV(1)], [Math.abs(cv + b), () => wallV(-1)]].sort((p, q) => q[0] - p[0]); for (const [, f] of order) f();
+  if (o.win !== false) for (const k of [1, -1]) if (!(side === 'u' && k === sg)) for (const v0 of [-hl * 0.55, hl * 0.55]) Q([Pt(k * (a - 0.01), 1.1, v0 - 0.45), Pt(k * (a - 0.01), 1.1, v0 + 0.45), Pt(k * (a - 0.01), 1.9, v0 + 0.45), Pt(k * (a - 0.01), 1.9, v0 - 0.45)], o.win || 'winL', { sm: 1 });
+  for (let i = 1; i < 4; i++) { const v = -b + i * 2 * b / 4; Q([Pt(-a, h - 0.02, v - 0.07), Pt(a, h - 0.02, v - 0.07), Pt(a, h - 0.02, v + 0.07), Pt(-a, h - 0.02, v + 0.07)], 'trunk', { tone: -0.2 }); }   // tie beams
+  // what a shed holds: a workbench on the wall facing the door, shelves on one side, crates in a corner, a bulb on its flex
+  const back = side === 'v' ? -sg : 0, bx = [], box = (u0, u1, v0, v1, y0, y1, role, tone = 0) => bx.push({ u0, u1, v0, v1, y0, y1, role, tone, d: Math.hypot((u0 + u1) / 2 - cu, (v0 + v1) / 2 - cv) });
+  const roomy = a > 0.9 && b > 0.9; if (!roomy) ; else if (back) { const v1 = back * b, v0 = v1 - back * 0.6, lo = Math.min(v0, v1), hi = Math.max(v0, v1), w = Math.min(a * 0.8, 1.4); box(-w, w, lo, hi, 0.82, 0.9, 'deer', 0.06); box(-w, -w + 0.08, lo + 0.05, hi - 0.05, 0, 0.82, 'deerD'); box(w - 0.08, w, lo + 0.05, hi - 0.05, 0, 0.82, 'deerD'); box(-w * 0.6, -w * 0.2, lo + 0.1, lo + 0.35, 0.9, 1.05, 'lamp'); }
+  else { const u1 = -sg * a, u0 = u1 + sg * 0.6, lo = Math.min(u0, u1), hi = Math.max(u0, u1), w = Math.min(b * 0.7, 1.4); box(lo, hi, -w, w, 0.82, 0.9, 'deer', 0.06); box(lo + 0.05, hi - 0.05, -w, -w + 0.08, 0, 0.82, 'deerD'); box(lo + 0.05, hi - 0.05, w - 0.08, w, 0, 0.82, 'deerD'); }
+  const su = side === 'u' ? -sg : 1, s0 = su * a, s1 = s0 - su * 0.4, slo = Math.min(s0, s1), shi = Math.max(s0, s1); if (roomy && b > 1) for (const y of [0.5, 1.1, 1.7]) { box(slo, shi, -b * 0.8, -b * 0.25, y, y + 0.04, 'trunk', 0.08); box(slo + 0.05, shi - 0.05, -b * 0.75, -b * 0.6, y + 0.04, y + 0.3, ['awning', 'rock', 'light'][Math.round(y * 2) % 3]); }
+  if (roomy) { box(a - 0.6, a - 0.12, b - 0.6, b - 0.12, 0, 0.5, 'deer', -0.05); box(a - 0.55, a - 0.17, b - 0.55, b - 0.17, 0.5, 0.85, 'deer', 0.04); }
+  bx.sort((p, q) => q.d - p.d); for (const q of bx) { const { u0, u1, v0, v1, y0, y1, role, tone } = q, F2 = pts => Q(pts, role, { tone });
+    if (cv < v0) F2([Pt(u0, y0, v0), Pt(u1, y0, v0), Pt(u1, y1, v0), Pt(u0, y1, v0)]); else if (cv > v1) F2([Pt(u0, y0, v1), Pt(u1, y0, v1), Pt(u1, y1, v1), Pt(u0, y1, v1)]);
+    if (cu < u0) Q([Pt(u0, y0, v0), Pt(u0, y0, v1), Pt(u0, y1, v1), Pt(u0, y1, v0)], role, { tone: tone - 0.1 }); else if (cu > u1) Q([Pt(u1, y0, v0), Pt(u1, y0, v1), Pt(u1, y1, v1), Pt(u1, y1, v0)], role, { tone: tone - 0.1 });
+    if (C.cy > y1) Q([Pt(u0, y1, v0), Pt(u1, y1, v0), Pt(u1, y1, v1), Pt(u0, y1, v1)], role, { tone: tone + 0.08 }); }
+  const bl = P(C, Pt(0, 0, 0)[0], h - 0.45, Pt(0, 0, 0)[2]); if (bl[2] > 0.3) { const s2 = F / bl[2]; L2.push({ k: 'l', pts: [[bl[0], bl[1] - 0.45 * s2], [bl[0], bl[1]]], role: 'ink', z: bl[2], id: id + 99, s: s2, w: Math.max(1, 0.012 * s2) }, { k: 'p', pts: E(bl[0], bl[1], 0.06 * s2, 0.08 * s2, 10), role: 'winL', z: bl[2], id: id + 98, s: s2, sm: 1 }); }
+  groups.push({ key: 0.01, prims: L2, inside: 1 });
+}
+
 // ----- 3D pieces -----
 function houseP(o, C, t, groups, d) {
   if (d > VIEW * 1.25) return;
+  if (enterable(o) && inOb(o, C.cx, C.cz)) { obInterior(o, C, t, groups); return; }
   const L2 = [], id = o.id * 13, zx = o.ax !== 'x', Pt = (u, y, v) => zx ? [o.x + u, y, o.z + v] : [o.x + v, y, o.z + u];
   const cu = zx ? C.cx - o.x : C.cz - o.z, cv = zx ? C.cz - o.z : C.cx - o.x, { hl, hw, h, rh } = o, ov = o.ov === undefined ? 0.4 : o.ov, lv = o.lv || 0, e = 0.05;
   boxR(L2, C, o.x, o.z, hl, hw, 0, h, zx ? 0 : Math.PI / 2, o.wall, o.wallS || o.wall, id, lv, false);
-  for (const sg of [1, -1]) if (cv * sg > hl) { pushQ(L2, C, [Pt(-hw, h, sg * hl), Pt(hw, h, sg * hl), Pt(0, h + rh, sg * hl)], o.wall, id + 20 + sg, { lv }); if (o.door === (sg > 0 ? 'v+' : 'v-')) { const dw = o.dw || 0.55, dh = o.dh || 2; pushQ(L2, C, [Pt(-dw, 0, sg * (hl + e)), Pt(dw, 0, sg * (hl + e)), Pt(dw, dh, sg * (hl + e)), Pt(-dw, dh, sg * (hl + e))], o.doorRole || 'deerD', id + 24 + sg, { sm: 1 }); } }
-  for (const sg of [1, -1]) if (cu * sg > hw) { const u = sg * (hw + e); if (o.door === (sg > 0 ? 'u+' : 'u-')) { const dw = o.dw || 0.55, dh = o.dh || 2; pushQ(L2, C, [Pt(u, 0, -dw), Pt(u, 0, dw), Pt(u, dh, dw), Pt(u, dh, -dw)], o.doorRole || 'deerD', id + 28 + sg, { sm: 1 }); } if (o.win !== false && d < 45) for (const v0 of [-hl * 0.55, hl * 0.55]) pushQ(L2, C, [Pt(u, 1.1, v0 - 0.45), Pt(u, 1.1, v0 + 0.45), Pt(u, 1.9, v0 + 0.45), Pt(u, 1.9, v0 - 0.45)], o.win || 'winL', id + 32 + sg + Math.round(v0), { sm: 1 }); }
+  for (const sg of [1, -1]) if (cv * sg > hl) { pushQ(L2, C, [Pt(-hw, h, sg * hl), Pt(hw, h, sg * hl), Pt(0, h + rh, sg * hl)], o.wall, id + 20 + sg, { lv }); if (o.door === (sg > 0 ? 'v+' : 'v-')) { const dw = enterable(o) ? Math.max(o.dw || 0.55, 0.5) : o.dw || 0.55, dh = o.dh || 2; pushQ(L2, C, [Pt(-dw, 0, sg * (hl + e)), Pt(dw, 0, sg * (hl + e)), Pt(dw, dh, sg * (hl + e)), Pt(-dw, dh, sg * (hl + e))], enterable(o) ? 'ink' : o.doorRole || 'deerD', id + 24 + sg, { sm: 1, tone: enterable(o) ? 0.18 : 0 }); } }
+  for (const sg of [1, -1]) if (cu * sg > hw) { const u = sg * (hw + e); if (o.door === (sg > 0 ? 'u+' : 'u-')) { const dw = enterable(o) ? Math.max(o.dw || 0.55, 0.5) : o.dw || 0.55, dh = o.dh || 2; pushQ(L2, C, [Pt(u, 0, -dw), Pt(u, 0, dw), Pt(u, dh, dw), Pt(u, dh, -dw)], enterable(o) ? 'ink' : o.doorRole || 'deerD', id + 28 + sg, { sm: 1, tone: enterable(o) ? 0.18 : 0 }); } if (o.win !== false && d < 45) for (const v0 of [-hl * 0.55, hl * 0.55]) pushQ(L2, C, [Pt(u, 1.1, v0 - 0.45), Pt(u, 1.1, v0 + 0.45), Pt(u, 1.9, v0 + 0.45), Pt(u, 1.9, v0 - 0.45)], o.win || 'winL', id + 32 + sg + Math.round(v0), { sm: 1 }); }
   for (const sg of [1, -1]) if ((cu * sg - hw) * rh + (C.cy - h) * hw > 0) { const dr = ov * rh / hw; pushQ(L2, C, [Pt(sg * (hw + ov), h - dr, -hl - ov), Pt(sg * (hw + ov), h - dr, hl + ov), Pt(0, h + rh, hl + ov), Pt(0, h + rh, -hl - ov)], sg > 0 ? o.roof : (o.roofS || o.roof), id + 40 + sg, { lv }); }
   if (o.chim) { const c = Pt(hw * 0.5, 0, hl * 0.4); boxR(L2, C, c[0], c[2], 0.35, 0.35, h + rh * 0.3, h + rh + 0.7, 0, 'rock', 'rockD', id + 60, 0, false); const b = P(C, c[0], h + rh + 0.9, c[2]); if (b[2] > 0.6 && d < 50) { const s = F / b[2]; for (let k = 0; k < 3; k++) { const u = (t * 0.35 + k / 3) % 1; L2.push({ k: 'p', pts: E(b[0] + Math.sin(u * 3 + o.id) * 0.4 * s, b[1] - u * 2.8 * s, (0.25 + u * 0.5) * s, (0.2 + u * 0.35) * s, 10), role: 'light', z: b[2], id: o.id + k, s, sm: 1 }); } } }
   if (L2.length) groups.push({ key: d, prims: L2 });
@@ -1313,16 +1387,53 @@ function zsteps(C, fn) { let z = C.cz - VIEW; while (z < C.cz + VIEW) { const d 
 function gstrip(C, to, xa, xb, role, idb, extra) { zsteps(C, (z, z2) => G(C, to, [[xa(z), z], [xb(z), z], [xb(z2), z2], [xa(z2), z2]], role, idb + (Math.floor(z) & 1023), extra)); }
 const gell = (cx, cz, rx0, rz0, n = 20) => { const p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU; p.push([cx + Math.cos(a) * rx0, cz + Math.sin(a) * rz0]); } return p; };
 const grect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+// ---------- a trail from behind every house to the edge of its lot, and on into the woods ----------
+// Produced by Jack Orville Rose Jr
+const TRAIL = { from: null, x: 0, z: 0 };
+function trailFor(M) {   // in metres: where the path runs, worked out once for each map
+  if (!HS || !HS.bounds || !M) return null; if (M._trail !== undefined) return M._trail;
+  const B = HS.bounds, att = (HS.blocks || []).filter(b => !b.stack && Number.isFinite(b.z1) && b.x1 > -2 && b.x0 < HS.W + 2 && b.z0 < HS.D + 2), back = Math.max(HS.D, ...att.map(b => b.z1)) * FT + 2.5;
+  if (B[3] - 3 - back < 12) B[3] = back + 15;   // a building that fills its lot gets a strip of ground behind it for the trail
+  const z1 = B[3] - 3;
+  const boxes = []; for (const [, c] of CELLS) for (const o of c.objs) { if (o.box && o.t !== 'bighouse') boxes.push(o.box); else if (o.t === 'bldg') boxes.push([o.x0, o.z0, o.x1, o.z1]); }
+  for (const b of HS.blocks || []) if (Number.isFinite(b.x0) && (b.y0 || 0) < 2 && !att.includes(b)) boxes.push([b.x0 * FT, b.z0 * FT, b.x1 * FT, b.z1 * FT]);
+  for (const g of (HS.seg && HS.seg[0]) || []) { const q = g.gen ? [Math.min(g.x0, g.x1), Math.min(g.z0, g.z1), Math.max(g.x0, g.x1), Math.max(g.z0, g.z1)] : g.ax === 'z' ? [g.a0, g.p, g.a1, g.p] : [g.p, g.a0, g.p, g.a1]; if (q.every(Number.isFinite)) boxes.push(q.map(v => v * FT)); }   // garden walls, planters and rails
+  const cx = HS.W / 2 * FT, clear = x => x > B[0] + 3 && x < B[1] - 3 && !boxes.some(q => q[0] < x + 2.2 && q[2] > x - 2.2 && q[1] < z1 + 1 && q[3] > back);
+  const tries = []; for (let dx = 0; dx < B[1] - B[0]; dx += 2.5) tries.push(dx, -dx);
+  let x = null; for (const dx of tries) if (clear(cx + dx)) { x = cx + dx; break; }
+  let zEnd = z1; if (x === null) { x = cx; const hit = boxes.filter(q => q[0] < x + 2.2 && q[2] > x - 2.2 && q[3] > back).map(q => q[1]); zEnd = Math.max(back + 6, Math.min(z1, ...hit) - 2); }   // nowhere clear: the trailhead stands before what is in the way
+  return (M._trail = { x, cx, z0: back, z1: zEnd, sign: { t: 'trailsign', x: x + 1.5, z: zEnd - 0.8, id: 99977 } }); }
+function fenceGap(o, R) {   // a fence the trail crosses opens a gate's width for it
+  if (o._gap && o._gap.R === R) return o._gap.L; let L = [o];
+  if (Math.abs(o.z1 - o.z0) < Math.abs(o.x1 - o.x0) * 0.3) { const zm = (o.z0 + o.z1) / 2; if (zm > R.z0 - 1 && zm < R.z1 + 2) { const x = trailX(R, Math.min(zm, R.z1)), lo = Math.min(o.x0, o.x1), hi = Math.max(o.x0, o.x1);
+    if (x > lo - 1.3 && x < hi + 1.3) { const at = xx => o.z0 + (o.z1 - o.z0) * (xx - o.x0) / ((o.x1 - o.x0) || 1e-9), part = (a, b) => b - a > 0.3 ? Object.assign(Object.create(o), { x0: a, z0: at(a), x1: b, z1: at(b), x: (a + b) / 2, z: (at(a) + at(b)) / 2, id: o.id * 2 + (a > x ? 1 : 0) }) : null; L = [part(lo, x - 1.3), part(x + 1.3, hi)].filter(Boolean); } } }
+  o._gap = { R, L }; return L; }
+const trailX = (R, z) => R.x + Math.sin(z * 0.21) * 0.8 * clamp((z - R.z0) / 6, 0, 1);
+function onTrail(o) { const R = HS && OMAPS[MAP] && OMAPS[MAP]._trail; if (!R || o.box || o.x === undefined || /^(fence|bighouse|plansign|house|trailsign|bldg)$/.test(o.t)) return false; return (o.z > R.z0 - 1.5 && o.z < R.z1 + 1.5 && Math.abs(o.x - trailX(R, o.z)) < 1.9) || (Math.abs(R.x - R.cx) > 2 && Math.abs(o.z - R.z0) < 1.9 && o.x > Math.min(R.x, R.cx) - 1.5 && o.x < Math.max(R.x, R.cx) + 1.5); }   // trees and plants step aside for it
+function trailStep() {
+  if (TOUR.on || (typeof CP !== 'undefined' && CP.orbit)) return;
+  const R = HS && OMAPS[MAP] ? trailFor(OMAPS[MAP]) : null;
+  if (R && (typeof CP === 'undefined' || CP.lvl === 0) && PL.z > R.z1 - 0.7 && Math.abs(PL.x - trailX(R, PL.z)) < 2.4) { const from = MAP; setMap('forest'); TRAIL.from = from; TRAIL.x = trailX(R, R.z1 - 4); TRAIL.z = R.z1 - 4; PL.yaw = 0; say('You followed the trail into the woods. To go back to the ' + MAPNAME[from] + ', turn round and walk back past where you came in.', 5); return; }
+  if (MAP === 'forest' && TRAIL.from && PL.z < -4) { const m = TRAIL.from; TRAIL.from = null; setMap(m); PL.x = TRAIL.x; PL.z = TRAIL.z; PL.yaw = Math.PI; if (typeof CP !== 'undefined') { CP.prev = null; CP.lvl = 0; } GOOD.map = ''; say('Back at the ' + MAPNAME[m] + '.', 2.5); }
+}
+NEWT.trailsign = d => { d.line([[-0.55, 0], [-0.55, 1.9]], 'trunk', 0.09); d.line([[0.55, 0], [0.55, 1.9]], 'trunk', 0.09); d.poly([[-0.85, 1.2], [0.85, 1.2], [0.85, 1.85], [-0.85, 1.85]], 'deer');
+  d.poly([[-0.7, 1.52], [0.2, 1.52], [0.2, 1.38], [0.55, 1.6], [0.2, 1.82 - 0.0], [0.2, 1.68], [-0.7, 1.68]], 'light', { sm: 1 });   // an arrow: on into the woods
+  for (const [x, h2] of [[-0.62, 0.32], [-0.42, 0.24]]) d.poly([[x - 0.1, 1.27], [x + 0.1, 1.27], [x, 1.27 + h2]], 'pine', { sm: 1 }); d.poly([[-0.9, 1.85], [0.9, 1.85], [0, 2.1]], 'lamp'); };
+
 function omapBuild(C, t, back) {
-  const M = OMAPS[MAP], gl = [], groups = [], size = M.cell || 40; M.ground(C, gl, t); for (const p of gl) back.push(p);
-  for (const [key, c] of CELLS) { if (!M.single) { const q = key.split(','), mx = q[0] * size + size / 2 - C.cx, mz = q[1] * size + size / 2 - C.cz; if (mx * C.s + mz * C.c < -size * 1.3 || mx * mx + mz * mz > (VIEW * 1.3 + size) ** 2) continue; } for (const o of c.objs) { const n0 = groups.length; omapObj(o, C, t, groups); for (let i = n0; i < groups.length; i++) { groups[i].ox = o.x; groups[i].oz = o.z; } } }
+  const M = OMAPS[MAP], gl = [], groups = [], size = M.cell || 40; M.ground(C, gl, t);
+  const TRL = HS ? trailFor(M) : null; if (TRL) for (let z = TRL.z0; z < TRL.z1 - 0.01; z += 1.4) { const z2 = Math.min(TRL.z1, z + 1.4), xa = trailX(TRL, z), xb = trailX(TRL, z2); G(C, gl, [[xa - 0.8, z], [xa + 0.8, z], [xb + 0.8, z2], [xb - 0.8, z2]], 'path', 77000 + Math.round(z * 2), { tone: -0.04 }, 0.02); }   // the trail to the woods
+  if (TRL && Math.abs(TRL.x - TRL.cx) > 2) { const a = Math.min(TRL.x, TRL.cx), b = Math.max(TRL.x, TRL.cx) + 0.8; for (let x = a - 0.8; x < b - 0.01; x += 3) G(C, gl, [[x, TRL.z0 - 0.8], [Math.min(b, x + 3), TRL.z0 - 0.8], [Math.min(b, x + 3), TRL.z0 + 0.8], [x, TRL.z0 + 0.8]], 'path', 78000 + Math.round(x), { tone: -0.04 }, 0.02); }   // from the back of the house across to where the trail sets off
+  for (const p of gl) back.push(p);
+  if (TRL) { const o = TRL.sign, d = Math.hypot(o.x - C.cx, o.z - C.cz); if (d < VIEW) { const pr = bill(o, C, t, NEWT.trailsign, false); if (pr) groups.push({ key: d, prims: pr, ox: o.x, oz: o.z }); } }
+  for (const [key, c] of CELLS) { if (!M.single) { const q = key.split(','), mx = q[0] * size + size / 2 - C.cx, mz = q[1] * size + size / 2 - C.cz; if (mx * C.s + mz * C.c < -size * 1.3 || mx * mx + mz * mz > (VIEW * 1.3 + size) ** 2) continue; } for (const o0 of c.objs) { if (TRL && onTrail(o0)) continue; for (const o of TRL && o0.t === 'fence' ? fenceGap(o0, TRL) : [o0]) { const n0 = groups.length; omapObj(o, C, t, groups); for (let i = n0; i < groups.length; i++) { groups[i].ox = o.x; groups[i].oz = o.z; if (G3.on) for (const p of groups[i].prims) p.src = o; } } } }
   for (const a of ANIMALS) { const n0 = groups.length; omapAnimal(a, C, t, groups); for (let i = n0; i < groups.length; i++) { groups[i].ox = a.x; groups[i].oz = a.z; } }
   if (HS) houseOrder(groups, C);
   groups.sort((a, b) => b.key - a.key); const front = []; for (const g of groups) for (const p of g.prims) front.push(p); return front;
 }
 function omapCollide() {
   const M = OMAPS[MAP], size = M.cell || 40;
-  const test = o => { if (o.box) { const m = 0.35, x0 = o.box[0], z0 = o.box[1], x1 = o.box[2], z1 = o.box[3]; if (PL.x > x0 - m && PL.x < x1 + m && PL.z > z0 - m && PL.z < z1 + m) { const dl = PL.x - (x0 - m), dr = x1 + m - PL.x, dd = PL.z - (z0 - m), du = z1 + m - PL.z, mn = Math.min(dl, dr, dd, du); if (mn === dl) PL.x = x0 - m; else if (mn === dr) PL.x = x1 + m; else if (mn === dd) PL.z = z0 - m; else PL.z = z1 + m; } } else if (o.rad || o.col) { const rr = (o.rad || (o.r || 0.2) + 0.15) + 0.3, dx = PL.x - o.x, dz = PL.z - o.z, d = Math.hypot(dx, dz); if (d < rr && d > 1e-4) { PL.x = o.x + dx / d * rr; PL.z = o.z + dz / d * rr; } } };
+  const test = o => { if (o.t === 'house' && enterable(o)) { segPush(obWalls(o), 0.3); return; } if (bEnter(o)) { if (PL.x > o.x0 - 1 && PL.x < o.x1 + 1 && PL.z > o.z0 - 1 && PL.z < o.z1 + 1) segPush(bWalls(o), 0.3); return; } if (onTrail(o)) return; if (o.box) { const m = 0.35, x0 = o.box[0], z0 = o.box[1], x1 = o.box[2], z1 = o.box[3]; if (PL.x > x0 - m && PL.x < x1 + m && PL.z > z0 - m && PL.z < z1 + m) { const dl = PL.x - (x0 - m), dr = x1 + m - PL.x, dd = PL.z - (z0 - m), du = z1 + m - PL.z, mn = Math.min(dl, dr, dd, du); if (mn === dl) PL.x = x0 - m; else if (mn === dr) PL.x = x1 + m; else if (mn === dd) PL.z = z0 - m; else PL.z = z1 + m; } } else if (o.rad || o.col) { const rr = (o.rad || (o.r || 0.2) + 0.15) + 0.3, dx = PL.x - o.x, dz = PL.z - o.z, d = Math.hypot(dx, dz); if (d < rr && d > 1e-4) { PL.x = o.x + dx / d * rr; PL.z = o.z + dz / d * rr; } } };
   if (M.single) { const c = CELLS.get('0,0'); if (c) c.objs.forEach(test); } else { const ci = Math.floor(PL.x / size), cj = Math.floor(PL.z / size); for (let i = ci - 2; i <= ci + 2; i++) for (let j = cj - 2; j <= cj + 2; j++) { const c = CELLS.get(i + ',' + j); if (c) c.objs.forEach(test); } }
   if (M.collide) M.collide();
 }
@@ -1472,7 +1583,7 @@ function corder(n, fx, fz, out) { if (typeof n === 'string') { out.push(n); retu
 
 // ----- drawing helpers (feet in, screen out) -----
 function cq(to, C, pts, role, id, extra) { const g = poly3(C, pts.map(p => [p[0] * FT, p[1] * FT, p[2] * FT])); if (!g) return; const q = clipScr(g.pts); if (!q) return; to.push(Object.assign({ k: 'p', pts: q, role, z: g.z, id, s: F / g.z }, extra)); }
-function cl(to, C, a, b, role, id, wft = 0.12) { const p = P(C, a[0] * FT, a[1] * FT, a[2] * FT), q = P(C, b[0] * FT, b[1] * FT, b[2] * FT); if (p[2] < 0.3 || q[2] < 0.3) return; const z = (p[2] + q[2]) / 2, s = F / z; to.push({ k: 'l', pts: [[p[0], p[1]], [q[0], q[1]]], role, z, id, s, w: Math.max(0.8, wft * FT * s) }); }
+function cl(to, C, a, b, role, id, wft = 0.12) { const p = P(C, a[0] * FT, a[1] * FT, a[2] * FT), q = P(C, b[0] * FT, b[1] * FT, b[2] * FT); if (p[2] < 0.05 || q[2] < 0.05) return; const z = (p[2] + q[2]) / 2, s = F / z; to.push({ k: 'l', pts: [[p[0], p[1]], [q[0], q[1]]], role, z, id, s, w: Math.max(0.8, wft * FT * s) }); }
 // a wall on plane ax=p from a to b with rectangular holes; hOf(s) is the wall height at position s, brk are the places its slope changes
 function cwall(to, C, y0, hOf, brk, ax, p, a, b, ops, role, id, extra) {
   const pt = (s, y) => ax === 'z' ? [s, y0 + y, p] : [p, y0 + y, s];
@@ -1511,6 +1622,13 @@ function bayPrims(C, out, ext) {
   if (ext) { cq(out, C, p.map(q => [B.cx + (q[0] - B.cx) * 1.12, top, B.cz + (q[1] - B.cz) * 1.08]), 'light', id.n + 290, { sm: 1 }); if (C.cy / FT > top) cq(out, C, p.map(q => [B.cx + (q[0] - B.cx) * 1.12, top + 0.4, B.cz + (q[1] - B.cz) * 1.08]), H.roofRole, id.n + 291); }
 }
 
+// ----- solid walls: how far each wall of a room stands back from its line (0 z0, 1 z1, 2 x0, 3 x1, in feet) -----
+// A wall another room shares is a 6 in partition, so each side takes 3 in; an outside wall gives the room a 5 in face (the house's thick walls already have their own).
+function wallSet(H, c) { if (c._wt) return c._wt; const cells = Object.values(H.cells).filter(d => d !== c && d.lvl === c.lvl && !d.bay && Number.isFinite(d.x0));
+  const shared = (ax, p, a, b) => cells.some(d => ax === 'z' ? (Math.abs(d.z0 - p) < 0.01 || Math.abs(d.z1 - p) < 0.01) && d.x0 < b - 0.01 && d.x1 > a + 0.01 : (Math.abs(d.x0 - p) < 0.01 || Math.abs(d.x1 - p) < 0.01) && d.z0 < b - 0.01 && d.z1 > a + 0.01);
+  const f = (ax, p, a, b) => shared(ax, p, a, b) ? 0.25 : H.thick ? 0 : 0.4, w = Math.min(c.x1 - c.x0, c.z1 - c.z0) > 2.5;
+  return (c._wt = w ? [f('z', c.z0, c.x0, c.x1), f('z', c.z1, c.x0, c.x1), f('x', c.x0, c.z0, c.z1), f('x', c.x1, c.z0, c.z1)] : [0, 0, 0, 0]); }
+
 // ----- one room -----
 function ccellPrims(c, C, t, out) {
   if (c.bay) { bayPrims(C, out, false); return; }
@@ -1540,7 +1658,14 @@ function ccellPrims(c, C, t, out) {
   if (c.dorm) { const mx = (c.x0 + c.x1) / 2, w = { ax: 'z', p: 2.5, a0: mx - 1.25, a1: mx + 1.25, y0: 2, y1: 5.5 };
     for (const x of [c.x0, c.x1]) cq(out, C, [[x, y0, 2.5], [x, y0, 5], [x, y0 + 5, 5], [x, y0 + 7.5, 7.5], [x, y0 + 7.5, 2.5]], 'wallS', id.n++, { lv: c.lv });
     cwall(out, C, y0, () => 7.5, [], 'z', 2.5, c.x0, c.x1, [w], 'wall', id, { lv: c.lv }); wins.push(w); }
-  else for (const [ax, p, a, b] of [['z', c.z0, c.x0, c.x1], ['z', c.z1, c.x0, c.x1], ['x', c.x0, c.z0, c.z1], ['x', c.x1, c.z0, c.z1]]) { const ops = opsOf(ax, p, a, b); cwall(out, C, y0, ax === 'z' ? () => hOf(p) : hOf, ax === 'x' && up ? H.brk : [], ax, p, a, b, ops, ax === 'z' ? 'wall' : 'wallS', id, { lv: c.lv }); for (const o of ops) if (o.kind === 'win') wins.push(o); }
+  else { const T4 = wallSet(H, c);   // walls are solid: each room's face stands back from the wall line, and every opening shows its depth
+    for (const [ax, p, a, b, k] of [['z', c.z0, c.x0, c.x1, 0], ['z', c.z1, c.x0, c.x1, 1], ['x', c.x0, c.z0, c.z1, 2], ['x', c.x1, c.z0, c.z1, 3]]) { const ops = opsOf(ax, p, a, b), dl = T4[k], sg = k % 2 ? -1 : 1, pf = p + sg * dl, a2 = a + T4[ax === 'z' ? 2 : 0], b2 = b - T4[ax === 'z' ? 3 : 1];
+      cwall(out, C, y0, ax === 'z' ? () => hOf(p) : hOf, ax === 'x' && up ? H.brk : [], ax, pf, a2, b2, ops, ax === 'z' ? 'wall' : 'wallS', id, { lv: c.lv });
+      if (dl > 0.01) for (const o of ops) { const o0 = Math.max(a2, o.a0), o1 = Math.min(b2, o.a1); if (o1 - o0 < 0.05) continue; const wh = ax === 'z' ? hOf(p) : hOf((o0 + o1) / 2), top = Math.min(o.y1, wh), pt = (s2, y, w) => ax === 'z' ? [s2, y0 + y, w] : [w, y0 + y, s2], Q = (pts, tone) => cq(out, C, pts, ax === 'z' ? 'wall' : 'wallS', id.n++, { lv: c.lv, tone });
+        Q([pt(o0, o.y0, pf), pt(o0, o.y0, p), pt(o0, top, p), pt(o0, top, pf)], -0.12); Q([pt(o1, o.y0, pf), pt(o1, o.y0, p), pt(o1, top, p), pt(o1, top, pf)], -0.12);   // the two sides of the opening
+        if (top < wh - 0.05 && fy < y0 + top) Q([pt(o0, top, pf), pt(o1, top, pf), pt(o1, top, p), pt(o0, top, p)], -0.2);   // its head, seen from below
+        if (o.y0 > 0.05 && fy > y0 + o.y0) Q([pt(o0, o.y0, pf), pt(o1, o.y0, pf), pt(o1, o.y0, p), pt(o0, o.y0, p)], 0.08); }   // a window sill, seen from above
+      for (const o of ops) if (o.kind === 'win') wins.push(o); } }
   id.n = c.base + 300;
   for (const w of wins) { let off = 0;
     if (H.thick) { const s = w.ax === 'z' ? (w.p === c.z0 ? -1 : 1) : (w.p === c.x0 ? -1 : 1), cam = w.ax === 'z' ? fz : fx, al = w.ax === 'z' ? fx : fz;   // a thick wall: the window sits at the outer face, at the end of a deep reveal
@@ -1653,7 +1778,7 @@ const capeDoorNear = () => { if (!HS || CP.onStair || CP.orbit) return null; con
 const capeInDoorway = d => { const fx = PL.x / FT, fz = PL.z / FT, al = d.ax === 'z' ? fx : fz, pe = d.ax === 'z' ? fz : fx; return al > d.a0 - 0.3 && al < d.a1 + 0.3 && Math.abs(pe - d.p) < 1.5; };
 function capeReset() { if (BP.open) showBlueprint(false); if (TOUR.on && HOUSES[MAP] !== HS) stopTour(); HS = HOUSES[MAP] || null; if (HS && !HS.fin) finishHouse(HS); for (const H of Object.values(HOUSES)) for (const d of H.doors) d.a = d.to = d.open0; CP.lvl = 0; CP.onStair = false; CP.orbit = false; CP.prev = null; PL.y = 0; }
 function capeCollide() {
-  const H = HS, st = H.stair, r = 0.85, q = [PL.x / FT, PL.z / FT], pv = CP.prev && Math.hypot(CP.prev[0] - q[0], CP.prev[1] - q[1]) < 3 ? CP.prev : q.slice();
+  const H = HS, st = H.stair, r = 1.0, q = [PL.x / FT, PL.z / FT], pv = CP.prev && Math.hypot(CP.prev[0] - q[0], CP.prev[1] - q[1]) < 3 ? CP.prev : q.slice();
   if (CP.lvl === 1 && !CP.onStair && (q[0] < -5 || q[0] > H.W + 1 || q[1] < -1 || q[1] > H.D + 1)) CP.lvl = 0;   // safety: nobody floats outside
   if (CP.onStair) { q[0] = clamp(q[0], st.x0 + r, st.x1 - r); if (q[1] < st.z0) { CP.onStair = false; CP.lvl = 0; } else if (q[1] > st.z1) { CP.onStair = false; CP.lvl = 1; } }
   if (!CP.onStair) {
@@ -4069,7 +4194,7 @@ function bayWins(lvl, W, D, bay, y0, y1, skip = []) { const L = []; for (const [
 function cityYard(H, o) { const m = FT, HW = H.W * m, HD = H.D * m, GX = o.gx * m, S = o.street === undefined ? -42 : o.street;
   return { gen() { const { R, add, A, objs, anim } = mkCell(0, 0, o.seed || 11); add({ t: 'bighouse', x: HW / 2, z: HD / 2 }); add({ t: 'plansign', x: H.sign[0], z: H.sign[1], rad: 0.45 });
       const sz = S * m; for (let x = -60; x < HW + 60; x += 16) { if (Math.abs(x - GX) < 3) continue; add({ t: 'lamp', x, z: sz + 7.8 }); { const li = Math.round((x + 60) / 16); if (li % 2 === 0 && Math.abs(x + 4 - GX) > 3) add({ t: 'bin', x: x + 4, z: sz + 7.5 }); if (li % 3 === 1 && Math.abs(x + 7 - GX) > 3) add({ t: 'hydrant', x: x + 7, z: sz + 0.7 }); } if (o.trees !== false && Math.abs(x + 8 - GX) > 3) add({ t: 'oak', x: x + 8, z: sz + 8.4, h: 7, r: 0.25, lv: 1, col: true, keep: true }); }
-      for (const [x0, x1, h, z0, z1, lv] of o.blocks || []) add({ t: 'bldg', x0: x0 * m, x1: x1 * m, z0: (z0 === undefined ? S - 90 : z0) * m, z1: (z1 === undefined ? S - 30 : z1) * m, h: Math.min(h, o.capH || 1e9) * m, lv: lv === undefined ? (Math.abs(x0) | 0) % 5 : lv, shop: h < 90, bands: (Math.abs(x0 + h) | 0) % 2 === 0, aw: (Math.abs(x0) | 0) % 4, x: (x0 + x1) / 2 * m, z: ((z0 === undefined ? S - 90 : z0) + (z1 === undefined ? S - 30 : z1)) / 2 * m });
+      for (const [x0, x1, h, z0, z1, lv] of o.blocks || []) add({ t: 'bldg', sz: S * m, x0: x0 * m, x1: x1 * m, z0: (z0 === undefined ? S - 90 : z0) * m, z1: (z1 === undefined ? S - 30 : z1) * m, h: Math.min(h, o.capH || 1e9) * m, lv: lv === undefined ? (Math.abs(x0) | 0) % 5 : lv, shop: h < 90, bands: (Math.abs(x0 + h) | 0) % 2 === 0, aw: (Math.abs(x0) | 0) % 4, x: (x0 + x1) / 2 * m, z: ((z0 === undefined ? S - 90 : z0) + (z1 === undefined ? S - 30 : z1)) / 2 * m });
       for (let i = 0; i < 8; i++) { const dir = i % 2 ? 1 : -1; A('car', -60 + i * 26, sz - (dir > 0 ? 2.2 : 5.6), { axis: 'x', dir, sp: 8 + i, lane: sz - (dir > 0 ? 2.2 : 5.6) }); }
       if (o.parking) { const [x0, z0, x1, z1] = o.parking; for (let x = x0 + 4, i = 0; x < x1 - 4; x += 9, i++) for (const z of [z0 + 9, z1 - 9]) if (hash(i, Math.round(z), 5) % 3 !== 0) A('car', x * m, z * m, { axis: 'z', dir: 1, sp: 0, lane: x * m, lv: i % 5 }); }
       for (let i = 0; i < (o.people === undefined ? 12 : o.people * 2); i++) A('person', GX - 20 + R() * 40, sz + 4 + R() * 3, { auto: true });
@@ -12071,7 +12196,7 @@ function update0(dt) {
   { const n = Math.max(1, Math.ceil(Math.hypot(VEL.x, VEL.z) * dt / 0.25)); for (let i = 0; i < n; i++) { PL.x += VEL.x * dt / n; PL.z += VEL.z * dt / n; guard(collide, 'walls'); } } if (typeof stairLanes === 'function') guard(stairLanes, 'stairs');   // fast walking moves in short steps, so walls still stop you
   const v = Math.hypot(VEL.x, VEL.z); PL.speed = lerp(PL.speed, clamp(v / 1.6, 0, 1.3), 1 - Math.exp(-dt * 5)); PL.bob += dt * v * 3.4;
   const ph = Math.floor(PL.bob / Math.PI); if (ph !== stepPh && v > 0.3) { stepPh = ph; guard(() => footstep(OMAPS[MAP] ? OMAPS[MAP].step : MAP !== 'forest' ? 'hard' : Math.abs(PL.x - px(PL.z)) < PATHW ? 'path' : 'soft', run), 'sound'); }
-  guard(() => updateCells(PL), 'world'); guard(() => updateAnimals(dt, T, PL), 'animals'); guard(() => updateDoor(dt), 'doors'); guard(actUI, 'prompt');
+  guard(() => updateCells(PL), 'world'); guard(trailStep, 'trail'); guard(() => updateAnimals(dt, T, PL), 'animals'); guard(() => updateDoor(dt), 'doors'); guard(actUI, 'prompt');
 }
 function saneState() {
   // keep the camera state sane: if anything ever goes non-finite, fall back to the last good values instead of drawing nothing
@@ -12132,7 +12257,7 @@ function footstep(surf, run) {
   g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(run ? 0.35 : 0.22, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t0 + (surf === 'hard' ? 0.08 : onPath ? 0.16 : 0.22)); s.connect(bp); bp.connect(g); g.connect(MG); s.start(t0, Math.random() * 1.5); s.stop(t0 + 0.3);
 }
 function setMap(mp, keepPos) {
-  MAP = mp; CELLS.clear(); ANIMALS = []; lastCellKey = ''; VIEW = viewFor(QMUL); resetDoors();
+  TRAIL.from = null; MAP = mp; CELLS.clear(); ANIMALS = []; lastCellKey = ''; VIEW = viewFor(QMUL); resetDoors();
   if (OMAPS[mp]) { PL.x = OMAPS[mp].start[0]; PL.z = OMAPS[mp].start[1]; } else if (mp === 'room' || mp === 'empty') { PL.x = 6.1; PL.z = 1.5; } else if (mp === 'city') { PL.x = 12.9; PL.z = 22; } else { PL.x = px(2); PL.z = 2; }
   PL.yaw = 0; PL.pitch = 0; PL.speed = 0; if (!Number.isFinite(PL.bob)) PL.bob = 0; VEL.x = VEL.z = VEL.turn = 0; look.dx = look.dy = 0; updateCells(PL, true); setAmb();
   $('mapb').textContent = MAPNAME[mp] + ' ▸ ' + MAPNAME[NEXTMAP[mp]]; $('toast').textContent = MAPTITLE[mp]; for (const id of ['bO', 'bT']) $(id).style.display = HOUSES[mp] ? '' : 'none'; for (const id of MAPSELS) if ($(id)) $(id).value = mp; dirty = true; if ($('mapdesc')) $('mapdesc').textContent = MAPDESC[mp] || ''; $('toast').style.opacity = 1; toastT = 1.6;
@@ -12211,7 +12336,8 @@ function loop(now) {
   if (!QS.norun && T > 2) { resT += dt; if (resT > 0.5) { resT = 0; const nd = fpsS < 40 ? Math.max(0.5, DYN - 0.1) : fpsS > 56 ? Math.min(1, DYN + 0.05) : DYN; if (Math.abs(nd - DYN) > 0.01) { DYN = nd; applyRes(); } } }
   if (showFps) $('fps').textContent = Math.round(fpsS) + ' fps · ' + rt.toFixed(1) + ' ms';
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.opacity = 0; }
-  $('biome').textContent = OMAPS[MAP] ? OMAPS[MAP].place(PL.x, PL.z) : (MAP === 'room' || MAP === 'empty') && PL.z < 0 ? roomPlace() : MAP === 'empty' ? 'The Empty Room · 40 × 40 ft, 20 ft ceiling' : (MAP === 'room' || MAP === 'empty') ? 'The Garden Room · 40 × 40 ft, 20 ft ceiling' : MAP === 'city' ? cityPlace(PL.x, PL.z) : BIOME_NAME[biome(PL.x, PL.z)] + (Math.abs(PL.x - px(PL.z)) < PATHW ? ' · on the trail' : '');
+  const TRB = HS && OMAPS[MAP] && OMAPS[MAP]._trail;
+  $('biome').textContent = MAP === 'forest' && TRAIL.from && PL.z < 30 ? 'The woods · the trail back to the ' + MAPNAME[TRAIL.from] + ' is behind you' : TRB && PL.z > TRB.z0 - 1 && Math.abs(PL.x - trailX(TRB, PL.z)) < 3 ? 'The trail to the woods · keep walking' : OMAPS[MAP] ? OMAPS[MAP].place(PL.x, PL.z) : (MAP === 'room' || MAP === 'empty') && PL.z < 0 ? roomPlace() : MAP === 'empty' ? 'The Empty Room · 40 × 40 ft, 20 ft ceiling' : (MAP === 'room' || MAP === 'empty') ? 'The Garden Room · 40 × 40 ft, 20 ft ceiling' : MAP === 'city' ? cityPlace(PL.x, PL.z) : BIOME_NAME[biome(PL.x, PL.z)] + (Math.abs(PL.x - px(PL.z)) < PATHW ? ' · on the trail' : '');
   requestAnimationFrame(loop);
 }
 function boot() {
