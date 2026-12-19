@@ -39,20 +39,44 @@ function lights(W, yF, zF, yR, zR, wF = 0.36, wR = 0.32) {
 }
 function mirrors(W, y, z) { return [-1, 1].map(s => box(0.16, 0.1, 0.09, s * (W / 2 + 0.07), y, z, TRIM)); }
 
+// 500 small parts per model, kept very low-poly: lug nuts, handles, wipers, plates, markers, flaps, grille bars, badges, rivets
+const AMBER = [2.4, 1.3, 0.15];
+function details(parts, { L, W, H, wheels: ws, front, rear, rows, plateY, sideY }) {
+  const start = parts.length, put = g => parts.push(g);
+  const tiny = (w, h, d, x, y, z, c, glow) => put(box(w, h, d, x, y, z, c, glow));
+  const rivet = (x, y, z, c = CHROME) => { const g = new THREE.OctahedronGeometry(0.012, 0); g.translate(x, y, z); put(finish(g, c)); };
+  for (const [x, z, r, w] of ws) for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; tiny(0.03, 0.022, 0.022, x + Math.sign(x) * (w / 2 + 0.01), r + Math.sin(a) * r * 0.32, z + Math.cos(a) * r * 0.32, CHROME); }
+  for (const s of [-1, 1]) {
+    for (const z of [L * 0.12, -L * 0.12]) tiny(0.03, 0.03, 0.14, s * (W / 2 + 0.012), sideY, z, CHROME);
+    tiny(0.02, 0.04, 0.09, s * (W / 2 + 0.01), sideY - 0.1, front - 0.6, '#c06a10', AMBER);
+    tiny(0.02, 0.04, 0.09, s * (W / 2 + 0.01), sideY - 0.1, rear + 0.4, '#7a0a0a', TL);
+    tiny(0.5, 0.015, 0.02, s * 0.3, H * 0.62, front - 1.35, TRIM);
+    tiny(0.26, 0.32, 0.015, s * (W / 2 - 0.15), 0.25, rear + 0.9, TRIM);
+  }
+  for (const z of [front + 0.01, rear - 0.01]) { tiny(0.52, 0.12, 0.012, 0, plateY, z, '#eeeeee'); for (let k = 0; k < 4; k++) tiny(0.014, 0.014, 0.016, (k % 2 ? 1 : -1) * 0.22, plateY + (k > 1 ? 0.04 : -0.04), z, CHROME); }
+  for (let k = 0; k < 6; k++) tiny(W * 0.42, 0.012, 0.012, 0, plateY + 0.18 + k * 0.03, front + 0.012, CHROME);
+  tiny(0.14, 0.05, 0.012, 0, plateY + 0.38, front + 0.014, CHROME); tiny(0.14, 0.05, 0.012, 0, plateY + 0.15, rear - 0.014, CHROME);
+  tiny(0.006, 0.4, 0.006, -W * 0.3, H + 0.18, rear * 0.4, TRIM);
+  tiny(0.012, 0.15, 0.15, -(W / 2 + 0.008), sideY + 0.12, rear * 0.55, TRIM);
+  for (let i = 0; parts.length - start < 500; i++) { const [y, z0, z1] = rows[i % rows.length], s = (i >> 1) % 2 ? 1 : -1, t = ((i * 0.618) % 1); rivet(s * (W / 2 + 0.006), y, z0 + (z1 - z0) * t); }
+}
+
 function sedan() {
   const L = 4.7, W = 1.82, H = 1.45, r = 0.33;
-  return mergeGeometries([
+  const parts = [
     side([[0, 0.25], [0, 0.5], [0.03, 0.57], [0.25, 0.59], [0.72, 0.59], [0.88, 0.53], [0.99, 0.47], [1, 0.3], [0.98, 0.2], [0.03, 0.2]], L, H, W, 0.09, PAINT),
     side([[0.22, 0.57], [0.33, 0.93], [0.38, 0.97], [0.6, 0.97], [0.73, 0.58]], L, H, W * 0.86, 0.07, GLASS, { rounds: 1 }),
     side([[0.35, 0.95], [0.36, 0.985], [0.58, 0.985], [0.59, 0.95]], L, H, W * 0.84, 0.05, PAINT, { rounds: 0 }),
     box(W * 0.98, 0.14, 0.16, 0, 0.36, L / 2 - 0.05, TRIM), box(W * 0.98, 0.14, 0.16, 0, 0.38, -L / 2 + 0.05, TRIM),
     box(W * 0.4, 0.1, 0.02, 0, 0.55, L / 2 + 0.005, TRIM),
     ...mirrors(W, 0.92, 0.65), ...wheels([-0.79, 0.79], [-1.38, 1.38], r, 0.22), ...lights(W, 0.68, L / 2 - 0.02, 0.78, -L / 2 + 0.02),
-  ]);
+  ];
+  details(parts, { L, W, H, front: L / 2, rear: -L / 2, plateY: 0.36, sideY: 0.75, wheels: [[-0.79, -1.38, r, 0.22], [0.79, -1.38, r, 0.22], [-0.79, 1.38, r, 0.22], [0.79, 1.38, r, 0.22]], rows: [[0.42, -1.9, 1.9], [0.8, -1.2, 1.4]] });
+  return mergeGeometries(parts);
 }
 function suv() {
   const L = 4.85, W = 1.95, H = 1.78, r = 0.38;
-  return mergeGeometries([
+  const parts = [
     side([[0, 0.22], [0, 0.57], [0.02, 0.62], [0.78, 0.62], [0.9, 0.56], [0.99, 0.5], [1, 0.3], [0.98, 0.17], [0.02, 0.17]], L, H, W, 0.1, PAINT),
     side([[0.03, 0.6], [0.06, 0.95], [0.1, 0.985], [0.62, 0.985], [0.77, 0.61]], L, H, W * 0.9, 0.07, GLASS, { rounds: 1 }),
     side([[0.08, 0.965], [0.09, 1.0], [0.63, 1.0], [0.65, 0.965]], L, H, W * 0.88, 0.05, PAINT, { rounds: 0 }),
@@ -60,11 +84,13 @@ function suv() {
     box(W * 1.0, 0.18, 0.18, 0, 0.4, L / 2 - 0.05, TRIM), box(W * 1.0, 0.18, 0.18, 0, 0.42, -L / 2 + 0.05, TRIM),
     box(W * 0.5, 0.16, 0.02, 0, 0.72, L / 2 + 0.005, CHROME),
     ...mirrors(W, 1.12, 0.75), ...wheels([-0.85, 0.85], [-1.45, 1.45], r, 0.26), ...lights(W, 0.82, L / 2 - 0.02, 0.95, -L / 2 + 0.02),
-  ]);
+  ];
+  details(parts, { L, W, H, front: L / 2, rear: -L / 2, plateY: 0.42, sideY: 0.95, wheels: [[-0.85, -1.45, r, 0.26], [0.85, -1.45, r, 0.26], [-0.85, 1.45, r, 0.26], [0.85, 1.45, r, 0.26]], rows: [[0.45, -2, 2], [1.0, -1.4, 1.6]] });
+  return mergeGeometries(parts);
 }
 function pickup() {
   const L = 5.6, W = 2.0, H = 1.88, r = 0.4;
-  return mergeGeometries([
+  const parts = [
     side([[0, 0.22], [0, 0.55], [0.01, 0.58], [0.42, 0.58], [0.43, 0.6], [0.73, 0.6], [0.88, 0.56], [0.99, 0.5], [1, 0.3], [0.98, 0.17], [0.02, 0.17]], L, H, W, 0.08, PAINT),
     side([[0.44, 0.58], [0.46, 0.95], [0.49, 0.99], [0.64, 0.99], [0.75, 0.6]], L, H, W * 0.9, 0.06, GLASS, { rounds: 1 }),
     side([[0.47, 0.97], [0.48, 1.005], [0.63, 1.005], [0.645, 0.97]], L, H, W * 0.88, 0.04, PAINT, { rounds: 0 }),
@@ -72,7 +98,9 @@ function pickup() {
     box(W * 1.0, 0.2, 0.2, 0, 0.42, L / 2 - 0.05, CHROME), box(W * 1.0, 0.18, 0.18, 0, 0.42, -L / 2 + 0.05, CHROME),
     box(W * 0.55, 0.26, 0.02, 0, 0.78, L / 2 + 0.005, CHROME),
     ...mirrors(W, 1.18, 0.55), ...wheels([-0.86, 0.86], [-1.75, 1.6], r, 0.27), ...lights(W, 0.86, L / 2 - 0.02, 0.95, -L / 2 + 0.02, 0.36, 0.14),
-  ]);
+  ];
+  details(parts, { L, W, H, front: L / 2, rear: -L / 2, plateY: 0.42, sideY: 1.0, wheels: [[-0.86, -1.75, r, 0.27], [0.86, -1.75, r, 0.27], [-0.86, 1.6, r, 0.27], [0.86, 1.6, r, 0.27]], rows: [[0.5, -2.4, 2.4], [1.05, -2.6, -0.3]] });
+  return mergeGeometries(parts);
 }
 function semi() {
   // long-nose tractor in front (z 3.6 .. 10.5) and a 14.5 m van trailer behind
@@ -89,6 +117,9 @@ function semi() {
     ...[-1, 1].flatMap(s => [box(0.3, 0.2, 0.05, s * 0.95, 1.25, 10.55, '#ffffff', HL), box(0.28, 0.26, 0.05, s * 1.12, 1.0, -10.98, '#7a0a0a', TL)]),
     ...[0, 1, 2, 3, 4].map(k => box(0.08, 0.06, 0.04, (k - 2) * 0.35, 3.48, 6.0, '#f2a321', [2.2, 1.3, 0.2])),
   ];
+  details(parts, { L: 21.5, W: 2.6, H: 4.1, front: 10.55, rear: -10.98, plateY: 0.9, sideY: 1.6,
+    wheels: [[-1, 9.4, 0.52, 0.32], [1, 9.4, 0.52, 0.32], ...[5.3, 4.0, -8.6, -9.9].flatMap(z => [[-1.05, z, 0.5, 0.55], [1.05, z, 0.5, 0.55]])],
+    rows: [[1.2, -10.8, 3.4], [4.0, -10.8, 3.4], [2.6, -10.8, 3.4]] });
   return mergeGeometries(parts);
 }
 

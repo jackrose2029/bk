@@ -1,6 +1,7 @@
 // Procedural rally car: extruded body profile, livery canvas, flares, wings, detailed wheels.
 import * as THREE from 'three/webgpu';
 import { makeCanvas } from './util.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // profiles: x rear->front (0..1), y bottom->top (0..1 of H)
 export const STYLES = {
@@ -177,11 +178,166 @@ function wheel(st, def, side, mats) {
     sp.rotation.x = k * Math.PI / 3; sp.position.x = side * tw * 0.3; spin.add(sp);
   }
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10), mats.rim); hub.rotation.z = Math.PI / 2; hub.position.x = side * tw * 0.34; spin.add(hub);
+  const hw = [];
+  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5, g = new THREE.CylinderGeometry(0.014, 0.014, 0.03, 6); g.rotateZ(Math.PI / 2); g.translate(side * tw * 0.37, Math.sin(a) * r * 0.22, Math.cos(a) * r * 0.22); hw.push(g.toNonIndexed()); }
+  { const g = new THREE.CylinderGeometry(0.006, 0.006, 0.04, 5); g.rotateZ(Math.PI / 2); g.translate(side * tw * 0.33, r * 0.58, 0); hw.push(g.toNonIndexed()); }
+  { const g = new THREE.CylinderGeometry(0.035, 0.035, 0.02, 12); g.rotateZ(Math.PI / 2); g.translate(side * tw * 0.385, 0, 0); hw.push(g.toNonIndexed()); }
+  spin.add(new THREE.Mesh(mergeGeometries(hw), mats.disc));
   const pivot = new THREE.Group();
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.025, 20), mats.disc); disc.rotation.z = Math.PI / 2; disc.position.x = -side * 0.02;
   const cal = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.2), mats.caliper); cal.position.set(side * 0.02, r * 0.38, -r * 0.18);
   pivot.add(disc, cal, spin);
   return { pivot, spin };
+}
+
+// ---------- detail kit: hundreds of small parts merged into one mesh per material ----------
+const _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3(), _q = new THREE.Quaternion();
+class Kit {
+  constructor() { this.parts = {}; this.count = 0; }
+  put(mat, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    (this.parts[mat] = this.parts[mat] || []).push(g.index ? g.toNonIndexed() : g); this.count++;
+  }
+  box(mat, w, h, d, x, y, z, rx, ry, rz) { this.put(mat, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz); }
+  cyl(mat, r, h, x, y, z, rx, ry, rz, seg = 8) { this.put(mat, new THREE.CylinderGeometry(r, r, h, seg), x, y, z, rx, ry, rz); }
+  bolt(mat, x, y, z, axis = 'x', r = 0.012) { this.cyl(mat, r, 0.012, x, y, z, axis === 'z' ? Math.PI / 2 : 0, 0, axis === 'x' ? Math.PI / 2 : 0, 6); }
+  tube(mat, a, b, r = 0.018) { // a straight tube between two points
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (len < 1e-4) return;
+    const g = new THREE.CylinderGeometry(r, r, len, 6);
+    _q.setFromUnitVectors(_up, _dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()); g.applyQuaternion(_q);
+    this.put(mat, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  }
+  build(model, mats) {
+    for (const [k, list] of Object.entries(this.parts)) {
+      const m = new THREE.Mesh(mergeGeometries(list), mats[k]); m.castShadow = k !== 'glow' && k !== 'tail'; model.add(m);
+    }
+  }
+}
+
+function addDetails(model, st, bw, belt, mats, def) {
+  const { L, W, H, r, tw } = st, K = new Kit();
+  const zOf = u => (u - 0.5) * L, fz = zOf(st.fu), rz = zOf(st.ru), track = W - tw * 0.95, sx = bw / 2 + 0.008;
+  // bolted arch flares: 14 bolts around each arch
+  for (const z of [fz, rz]) for (const s of [-1, 1]) for (let k = 0; k <= 13; k++) {
+    const a = Math.PI * (0.05 + 0.9 * k / 13);
+    K.bolt('chrome', s * (track / 2 + tw / 2 + 0.05), r + 0.02 + Math.sin(a) * r * 1.2, z + Math.cos(a) * r * 1.2);
+  }
+  // sill rivets and roof-edge rivets, both sides
+  for (const s of [-1, 1]) for (let k = 0; k < 36; k++) K.bolt('chrome', s * sx, st.rv ? 0.42 : 0.2, rz + r * 1.3 + (fz - rz - r * 2.6) * k / 35);
+  if (!st.rv) for (const s of [-1, 1]) for (let k = 0; k < 24; k++) K.bolt('chrome', s * bw * 0.36, H * 1.004, zOf(st.roof[0]) + (zOf(st.roof[1]) - zOf(st.roof[0])) * k / 23, 'y', 0.009);
+  // front: fog lights, skid plate, canards, tow strap, washer jets, wipers, brake ducts, bumper bolts
+  const fZ = L / 2;
+  for (const s of [-1, 1]) {
+    K.cyl('trim', 0.075, 0.07, s * W * 0.27, H * 0.2, fZ + 0.02, Math.PI / 2, 0, 0, 14); K.cyl('glow', 0.06, 0.02, s * W * 0.27, H * 0.2, fZ + 0.06, Math.PI / 2, 0, 0, 14);
+    if (!st.rv) { K.box('trim', 0.18, 0.012, 0.16, s * W * 0.44, H * 0.22, fZ - 0.05, 0, 0, s * 0.2); K.box('trim', 0.14, 0.012, 0.12, s * W * 0.45, H * 0.28, fZ - 0.08, 0, 0, s * 0.15); }
+    K.box('trim', 0.12, 0.1, 0.03, s * W * 0.42, H * 0.17, fZ + 0.01);
+    for (let k = 0; k < 4; k++) K.bolt('chrome', s * W * (0.12 + k * 0.08), H * 0.15, fZ + 0.03, 'z');
+  }
+  K.box('trim', W * 0.62, 0.012, 0.55, 0, 0.14, fZ - 0.35);
+  for (let k = 0; k < 8; k++) K.bolt('chrome', (k % 4 - 1.5) * W * 0.18, 0.135, fZ - 0.12 - (k > 3 ? 0.4 : 0), 'y');
+  K.box('accent', 0.04, 0.12, 0.025, -W * 0.18, H * 0.19, fZ + 0.03); K.box('chrome', 0.06, 0.03, 0.03, -W * 0.18, H * 0.13, fZ + 0.03);
+  const wsU = st.rv ? 0.9 : st.cabin[st.cabin.length - 1][0], wsZ = zOf(wsU), wsY = st.rv ? H * 0.64 : belt + 0.02;
+  for (const s of [-1, 1]) {
+    K.cyl('chrome', 0.008, 0.02, s * 0.15, wsY + 0.01, wsZ + 0.05, 0, 0, 0, 5);
+    K.tube('trim', [s * 0.42, wsY, wsZ + 0.02], [s * 0.42 - 0.38, wsY + 0.09, wsZ - 0.08], 0.008);
+    K.box('rubber', 0.5, 0.015, 0.015, s * 0.42 - 0.2, wsY + 0.06, wsZ - 0.05, 0, 0, 0.22 * s);
+  }
+  // bonnet pins and straps, quarter-turn fasteners
+  if (!st.rv) {
+    const bz = zOf((wsU + 1) / 2);
+    for (const s of [-1, 1]) { K.cyl('chrome', 0.02, 0.02, s * W * 0.3, H * 0.55, fZ - 0.25, 0, 0, 0, 10); K.box('accent', 0.03, 0.005, 0.12, s * W * 0.3, H * 0.555, fZ - 0.32); }
+    for (let k = 0; k < 12; k++) K.cyl('chrome', 0.012, 0.006, (k % 2 ? 1 : -1) * W * 0.4, H * 0.58 - (k >> 1) * 0.012, bz + ((k >> 1) - 2.5) * 0.12, 0, 0, 0, 8);
+    // roof vent with louvres, GPS dome, camera pod, third brake light
+    const ru = zOf((st.roof[0] + st.roof[1]) / 2);
+    K.box('trim', 0.34, 0.03, 0.26, 0, H * 1.012, ru - 0.15);
+    for (let k = 0; k < 6; k++) K.box('trim', 0.3, 0.025, 0.012, 0, H * 1.03, ru - 0.25 + k * 0.04, 0.5);
+    K.put('trim', new THREE.SphereGeometry(0.05, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), -bw * 0.2, H * 1.008, zOf(st.roof[0]) + 0.2);
+    K.box('trim', 0.06, 0.06, 0.09, bw * 0.15, H * 1.03, zOf(st.roof[1]) - 0.1);
+    K.box('tail', 0.24, 0.035, 0.02, 0, H * 0.985, zOf(st.cabin[0][0]) - 0.02);
+  }
+  // side indicators, hinges, fuel filler with bolt ring, window frames
+  const dz = st.doors ? st.doors.map(zOf) : [zOf(0.4), zOf(0.62)];
+  for (const s of [-1, 1]) {
+    K.box('glow', 0.012, 0.03, 0.07, s * sx, H * 0.42, fZ - 0.55);
+    for (const hz of [H * 0.3, H * 0.5]) K.box('trim', 0.015, 0.05, 0.03, s * (sx + 0.004), hz, dz[dz.length - 1] - 0.02);
+    if (!st.rv) {
+      const ub = Math.min(...st.cabin.map(p => p[0])), ue = Math.max(...st.cabin.map(p => p[0]));
+      K.box('trim', 0.015, 0.02, (ue - ub) * L * 0.8, s * bw * 0.4, H * 0.965, zOf((ub + ue) / 2));
+    }
+  }
+  K.cyl('trim', 0.05, 0.012, -sx, H * 0.48, zOf(0.12), 0, 0, Math.PI / 2, 14);
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; K.bolt('chrome', -sx - 0.004, H * 0.48 + Math.sin(a) * 0.065, zOf(0.12) + Math.cos(a) * 0.065); }
+  // rear: diffuser fins, tow eye, plate bolts, exhaust hangers, tail LEDs
+  const bZ = -L / 2;
+  for (let k = 0; k < 8; k++) K.box('trim', 0.012, 0.1, 0.3, (k - 3.5) * W * 0.1, 0.17, bZ + 0.12);
+  K.cyl('chrome', 0.03, 0.08, W * 0.2, H * 0.15, bZ - 0.02, Math.PI / 2, 0, 0, 10); K.box('accent', 0.04, 0.12, 0.025, W * 0.2, H * 0.2, bZ - 0.04);
+  for (let k = 0; k < 4; k++) K.bolt('chrome', (k % 2 ? 1 : -1) * 0.23, H * (st.rv ? 0.3 : 0.4) + (k > 1 ? 0.04 : -0.04), bZ - 0.03, 'z', 0.008);
+  for (let k = 0; k < 4; k++) K.bolt('chrome', (k % 2 ? 1 : -1) * 0.23, H * (st.rv ? 0.36 : 0.245) + (k > 1 ? 0.04 : -0.04), fZ + (st.rv ? 0.19 : 0.02), 'z', 0.008);
+  for (let k = 0; k < 3; k++) K.box('rubber', 0.03, 0.08, 0.03, -W * 0.28, 0.24, bZ + 0.3 + k * 0.6);
+  K.tube('chrome', [-W * 0.28, 0.2, bZ + 0.1], [-W * 0.1, 0.18, fZ - 0.9], 0.035);
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) K.box('tail', 0.035, 0.035, 0.01, s * W * 0.34 + (k - 2.5) * 0.045, H * 0.52, bZ - 0.038);
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) K.box('glow', 0.04, 0.012, 0.01, s * W * 0.31 + (k - 2.5) * 0.055, H * 0.42 - 0.085, fZ + 0.012);
+  // suspension: lower and upper arms, coil spring rings, dampers, driveshafts
+  for (const z of [fz, rz]) for (const s of [-1, 1]) {
+    const hx = s * track / 2 * 0.82;
+    K.tube('trim', [hx, r * 0.75, z], [s * 0.3, 0.2, z + 0.28], 0.022); K.tube('trim', [hx, r * 0.75, z], [s * 0.3, 0.2, z - 0.28], 0.022);
+    K.tube('trim', [hx, r * 1.3, z], [s * 0.36, r * 1.25, z + 0.2], 0.018);
+    for (let k = 0; k < 7; k++) K.put('accent', new THREE.TorusGeometry(0.065, 0.011, 4, 12), s * track / 2 * 0.62, r * 0.9 + k * 0.05, z, Math.PI / 2);
+    K.cyl('chrome', 0.022, 0.42, s * track / 2 * 0.62, r * 1.05, z, 0, 0, 0, 8);
+    K.tube('chrome', [s * 0.12, r * 0.95, z], [hx, r, z], 0.025);
+  }
+  // cockpit seen through the glass: roll cage, seats with harnesses, wheel, dash, gear and handbrake levers, pedals, extinguisher
+  if (!st.rv) {
+    const ub = zOf(Math.min(...st.cabin.map(p => p[0]))), ue = zOf(Math.max(...st.cabin.map(p => p[0]))), cx = bw * 0.39, top = H * 0.95, floor = 0.24;
+    const mainZ = ub + (ue - ub) * 0.32, frontZ = ue - 0.12;
+    for (const s of [-1, 1]) {
+      K.tube('cage', [s * cx, floor, mainZ], [s * cx * 0.9, top, mainZ], 0.02);
+      K.tube('cage', [s * cx, belt - 0.05, frontZ + 0.05], [s * cx * 0.88, top, frontZ - 0.35], 0.02);
+      K.tube('cage', [s * cx * 0.9, top, mainZ], [s * cx * 0.88, top, frontZ - 0.35], 0.02);
+      K.tube('cage', [s * cx, floor + 0.1, mainZ], [s * cx, belt - 0.05, frontZ + 0.05], 0.018);
+      K.tube('cage', [s * cx, floor + 0.15, mainZ], [s * cx, belt - 0.1, frontZ], 0.016);
+      K.tube('cage', [s * cx, belt - 0.1, mainZ], [s * cx, floor + 0.15, frontZ], 0.016);
+      K.tube('cage', [s * cx * 0.9, top - 0.02, mainZ], [s * cx * 0.8, floor + 0.1, mainZ - 0.55], 0.018);
+      for (const jz of [mainZ, frontZ - 0.35]) K.put('cage', new THREE.SphereGeometry(0.03, 6, 4), s * cx * 0.9, top, jz);
+      // seat: base, back, two bolsters, headrest, four harness straps
+      const sxp = s * 0.36, sz = mainZ + 0.35;
+      K.box('seat', 0.42, 0.1, 0.45, sxp, 0.36, sz + 0.1); K.box('seat', 0.42, 0.62, 0.1, sxp, 0.72, sz - 0.12, -0.12);
+      for (const b of [-1, 1]) K.box('seat', 0.06, 0.5, 0.14, sxp + b * 0.2, 0.7, sz - 0.08, -0.12);
+      K.box('seat', 0.22, 0.14, 0.1, sxp, 1.08, sz - 0.17);
+      for (const b of [-1, 1]) { K.box('harness', 0.05, 0.5, 0.01, sxp + b * 0.09, 0.78, sz - 0.04, 0.25); K.box('harness', 0.05, 0.3, 0.01, sxp + b * 0.08, 0.5, sz + 0.12, 1.2); }
+    }
+    K.tube('cage', [-cx * 0.9, top, mainZ], [cx * 0.9, top, mainZ], 0.02); K.tube('cage', [-cx * 0.88, top, frontZ - 0.35], [cx * 0.88, top, frontZ - 0.35], 0.02);
+    K.tube('cage', [-cx * 0.9, top, mainZ], [cx * 0.88, top, frontZ - 0.35], 0.018); K.tube('cage', [-cx, belt - 0.05, frontZ + 0.05], [cx, belt - 0.05, frontZ + 0.05], 0.018);
+    // driver on the left (+x): wheel, column, dash, tripmeter, intercom, levers, pedals, extinguisher
+    const wz = frontZ - 0.32;
+    K.put('trim', new THREE.TorusGeometry(0.17, 0.018, 6, 20), 0.36, belt + 0.02, wz, -0.35);
+    K.tube('trim', [0.36, belt + 0.02, wz], [0.36, belt - 0.12, frontZ], 0.025);
+    K.box('trim', bw * 0.82, 0.16, 0.22, 0, belt - 0.06, frontZ - 0.02);
+    K.box('glow', 0.16, 0.06, 0.01, -0.3, belt + 0.05, frontZ - 0.12, -0.5); K.box('trim', 0.18, 0.08, 0.04, -0.3, belt + 0.05, frontZ - 0.1, -0.5);
+    K.box('trim', 0.1, 0.05, 0.08, 0, belt - 0.05, frontZ - 0.16); K.box('accent', 0.04, 0.04, 0.01, -0.05, belt - 0.04, frontZ - 0.205);
+    K.tube('trim', [0.1, 0.32, mainZ + 0.55], [0.12, 0.62, mainZ + 0.48], 0.012); K.put('trim', new THREE.SphereGeometry(0.03, 6, 4), 0.12, 0.62, mainZ + 0.48);
+    K.tube('trim', [0.05, 0.3, mainZ + 0.4], [0.07, 0.6, mainZ + 0.32], 0.014);
+    for (let k = 0; k < 3; k++) K.box('chrome', 0.05, 0.08, 0.015, 0.25 + k * 0.08, 0.3, frontZ - 0.05, -0.4);
+    K.cyl('accent', 0.05, 0.34, -0.05, 0.4, mainZ + 0.62, Math.PI / 2, 0, 0, 10);
+    // spare wheel and tool bag behind the seats
+    K.cyl('rubber', r * 0.9, tw * 0.8, 0, 0.32, mainZ - 0.42, 0, 0, 0, 16); K.box('seat', 0.36, 0.16, 0.22, 0.3, 0.3, mainZ - 0.42);
+  } else {
+    // motorhome: horizontal trim beads along the siding, marker lights, storage hatches with latches, step, hitch
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 8; k++) K.box('trim', 0.01, 0.012, L * 0.92, s * (bw / 2 + 0.006), H * (0.2 + k * 0.08), 0);
+      for (let k = 0; k < 5; k++) K.box('glow', 0.012, 0.04, 0.08, s * (bw / 2 + 0.01), H * 0.96, zOf(0.1 + k * 0.18));
+      for (let k = 0; k < 3; k++) { K.box('trim', 0.01, 0.32, 0.55, s * (bw / 2 + 0.008), H * 0.2, zOf(0.12 + k * 0.24)); K.box('chrome', 0.02, 0.03, 0.06, s * (bw / 2 + 0.014), H * 0.25, zOf(0.12 + k * 0.24) + 0.2); }
+    }
+    K.box('trim', 0.6, 0.06, 0.3, -(bw / 2 - 0.1), 0.38, zOf(0.53)); K.box('chrome', 0.12, 0.12, 0.3, 0, 0.32, -L / 2 - 0.2);
+  }
+  // fill the rest with panel rivets along the belt and the lower door line until there are at least 500 parts
+  for (let k = 0; K.count < 500; k++) {
+    const s = k % 2 ? 1 : -1, row = (k >> 1) % 2, i = k >> 2;
+    K.bolt('chrome', s * (sx + 0.002), st.rv ? H * (0.6 + row * 0.25) : (row ? belt - 0.04 : 0.3), rz + ((i * 0.37) % 1) * (fz - rz), 'x', 0.007);
+  }
+  K.build(model, mats);
+  return K.count;
 }
 
 // an original 1980s motorhome: cab-over windshield, side windows, entry door, roof units, ladder, awning
@@ -226,7 +382,7 @@ export function buildCar(def, opts = {}) {
   const paint = new THREE.MeshPhysicalMaterial({ map: livery, color: '#e6e6e6', roughness: 0.4, metalness: 0.08, clearcoat: 0.7, clearcoatRoughness: 0.1, envMapIntensity: 0.8 });
   const plainPaint = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(def.colors[0]).multiplyScalar(0.9), roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.14, envMapIntensity: 0.75, side: THREE.DoubleSide });
   const accent = new THREE.MeshPhysicalMaterial({ color: def.colors[1], roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.14, envMapIntensity: 0.75 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#0b0f14', roughness: 0.08, metalness: 0.1, envMapIntensity: 1.0, clearcoat: 0.6 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#16202a', roughness: 0.06, metalness: 0.1, envMapIntensity: 1.0, clearcoat: 0.6, transparent: true, opacity: 0.62 });
   const trim = new THREE.MeshStandardMaterial({ color: '#16171a', roughness: 0.55, metalness: 0.2 });
   const wellMat = new THREE.MeshStandardMaterial({ color: '#070708', roughness: 1 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: '#d4d7db', roughness: 0.18, metalness: 1 });
@@ -328,6 +484,11 @@ export function buildCar(def, opts = {}) {
   const rp = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.115), pm); rp.rotation.y = Math.PI; rp.position.set(0, H * (st.rv ? 0.3 : 0.4), -L / 2 - 0.026); model.add(rp);
   const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.22, 14, 1, true), chromeMat); ex.rotation.x = Math.PI / 2; ex.position.set(-W * 0.28, 0.2, -L / 2 - 0.04); model.add(ex);
   model.add(box(0.06, 0.05, 0.06, accent, -W * 0.3, H * 0.17, -L / 2 - 0.02));
+  const detailMats = { chrome: chromeMat, trim, rubber: mats.tire, accent, glow: headMat, tail: tailMat,
+    cage: new THREE.MeshStandardMaterial({ color: '#c8cbd0', roughness: 0.35, metalness: 0.7 }),
+    seat: new THREE.MeshStandardMaterial({ color: '#1d1e22', roughness: 0.9 }),
+    harness: new THREE.MeshStandardMaterial({ color: def.colors[1], roughness: 0.8 }) };
+  const details = addDetails(model, st, bw, belt, detailMats, def) + 28; // + wheel hardware
   // roof light pod (night stages)
   const pod = new THREE.Group();
   const podBar = box(W * 0.7, 0.08, 0.1, trim, 0, 0, 0); pod.add(podBar);
@@ -346,7 +507,7 @@ export function buildCar(def, opts = {}) {
     root.traverse(o => { if (o.isMesh) { o.material = gm; o.castShadow = false; } });
   }
   return {
-    root, model, wheels, pod, headMat, tailMat,
+    root, model, wheels, pod, headMat, tailMat, details,
     dims: { L, W, H, r, tw, track, wb: fz - rz, cogH, frontZ: frontZ - (fz + rz) / 2, frontY: frontY - cogH },
   };
 }

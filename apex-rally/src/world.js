@@ -778,14 +778,14 @@ export class World {
       const lat = p.dir > 0 ? (slowLane ? 1.85 : -1.85) : opp + (slowLane ? -1.85 : 1.85);
       const v = M.truck ? 23 + rng() * 4 : slowLane ? 26 + rng() * 4 : 30 + rng() * 5;
       const s = p.dir > 0 ? this.startS + 300 + rng() * (L - this.startS - 400) : rng() * L;
-      fleet.push({ im: slot.im, k, kind: p.kind, dir: p.dir, lat, v, cur: v, s, r: M.r, rad: M.rad, truck: !!M.truck, x: 0, z: 0, h: 0 });
+      fleet.push({ im: slot.im, k, kind: p.kind, dir: p.dir, lat, v, cur: v, s, r: M.r, rad: M.rad, truck: !!M.truck, x: 0, z: 0, h: 0, color: c.clone() });
     }
     this.traffic = { fleet, L, m4: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), Y: new THREE.Vector3(0, 1, 0) };
-    this.updateTraffic(0, this.startS, 0, 0);
+    this.updateTraffic(0, this.startS, 0, 0, this.X[this.startIdx], this.Z[this.startIdx]);
   }
 
   // ps, plat, pv: the player's distance along the run, lateral offset and speed
-  updateTraffic(dt, ps = 0, plat = 0, pv = 0) {
+  updateTraffic(dt, ps = 0, plat = 0, pv = 0, px = 0, pz = 0) {
     const T = this.traffic; if (!T) return;
     // keep a safe gap to whatever is ahead in the same lane, including the player
     const lanes = new Map();
@@ -799,7 +799,7 @@ export class World {
         v.cur += (Math.max(0, cap) - v.cur) * Math.min(1, dt * 2.5);
       }
     }
-    const touched = new Set();
+    const slots = new Map();
     for (const v of T.fleet) {
       v.s += v.dir * v.cur * dt;
       if (v.dir < 0 && v.s < 2) v.s += T.L - 4;
@@ -811,11 +811,16 @@ export class World {
       const h = this.HD[i] + (this.HD[i + 1] - this.HD[i]) * t;
       v.x = lerp(this.X[i], this.X[i + 1], t) - Math.cos(h) * v.lat; v.z = lerp(this.Z[i], this.Z[i + 1], t) + Math.sin(h) * v.lat;
       v.h = v.dir > 0 ? h : h + Math.PI;
+      if ((v.x - px) ** 2 + (v.z - pz) ** 2 > 1100 * 1100) continue; // far away: not drawn this frame
       T.q.setFromAxisAngle(T.Y, v.h);
       T.m4.compose(T.p.set(v.x, lerp(this.Y[i], this.Y[i + 1], t) + 0.03, v.z), T.q, T.one);
-      v.im.setMatrixAt(v.k, T.m4); touched.add(v.im);
+      const n = slots.get(v.im) || 0; slots.set(v.im, n + 1);
+      v.im.setMatrixAt(n, T.m4); v.im.setColorAt(n, v.color);
     }
-    for (const im of touched) im.instanceMatrix.needsUpdate = true;
+    for (const im of new Set(T.fleet.map(v => v.im))) {
+      im.count = slots.get(im) || 0;
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
   }
 
   // the player bounces off traffic; returns impact speed
