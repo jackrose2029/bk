@@ -679,7 +679,7 @@ const rig = {
 // ---------------- game state ----------------
 let testLook = null; // test hook: point the camera along a direction
 let state = 'boot', booted = false, paused = false, photo = false, hudOff = false;
-let flyT = 0, lastFly = '', race = null, rec = [], recT = 0, ghost = null, replay = null, cdT = 0, noteIdx = 0, finT = 0, flipT = 0, lastBeep = 0;
+let oobT = 0, flyT = 0, lastFly = '', race = null, rec = [], recT = 0, ghost = null, replay = null, cdT = 0, noteIdx = 0, finT = 0, flipT = 0, lastBeep = 0;
 const DT = 1 / 240;
 let acc = 0, clockT = 0;
 // render interpolation: physics runs at a fixed 240 Hz, the screen at whatever the display does (60, 120, 144...).
@@ -1221,6 +1221,8 @@ function tick(dt, draw) {
       // stuck, flipped or drowned
       const up = tmpV.set(0, 1, 0).applyQuaternion(veh.q).y;
       if ((up < 0.35 && sp < 2) || (world.wl > -1e8 && veh.pos.y < world.wl - 0.3)) { flipT += dt; if (flipT > 2.2) resetCar(5); } else flipT = 0;
+      // out of bounds: well off the stage for a moment (or far off at once) puts the car back on the road, with the usual penalty
+      { const off = Math.abs(world.lateral(veh.pos.x, veh.pos.z, carIdx)) - world.hw; if (off > 30 || (off > 14 && (oobT += dt) > 1.5)) { oobT = 0; resetCar(5); showMsg('<small>OFF THE STAGE · BACK ON THE ROAD +5 s</small>', 1600); } else if (off <= 14) oobT = 0; }
       if (ghost) {
         if (samplePose(ghost.g, ghost.rate || 10, race.t, pose)) {
           ghostMesh.root.visible = true; ghostMesh.root.position.copy(pose.p); ghostMesh.root.quaternion.copy(pose.q);

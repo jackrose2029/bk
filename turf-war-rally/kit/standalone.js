@@ -66,8 +66,13 @@
         if ((hud.t -= dt) < 0) { hud.t = 5; const txt = (D.body.textContent || '').slice(0, 4000); /* textContent: no layout, so no hitch */ hud.wet = /rain|wet|storm|shower|drizzle/i.test(txt); hud.storm = /storm|thunder/i.test(txt); hud.night = /night/i.test(txt) ? 1 : 0; let sf = ''; try { sf = String(X.surf ? X.surf() : ''); } catch (e) { /* no surface */ }hud.surface = /tarmac|asphalt|paved|concrete|street/i.test(sf) ? "tarmac" : "gravel"; hud.region = /snow|ice/i.test(sf + txt.slice(0, 200)) ? 'snow' : /sand|desert|dune/i.test(sf) ? 'desert' : 'farm'; }
         if (!st.paused) life.update(dt, { x: st.x, y: Number.isFinite(st.y) ? st.y : X.ground(st.x, st.z), z: st.z, yaw: st.yaw, v: st.v || 0, air: !!st.air, L: st.L > 2.2 ? st.L : 4, W: st.W > 1.3 ? st.W : 1.8 },
           { hw: r.hw, wet: hud.wet, storm: hud.storm, night: hud.night, region: hud.region, surface: hud.surface, roadLift: 0.1, camera: X.camera(), sunDir: sunDir(sc), rearLights: A.engine !== 'w', forest: hud.region === 'farm', lite: weak });
+        // out of bounds: well off the stage for a moment, or far off at once, and the game's own Recover puts the car back
+        if (st.live && !st.paused && !st.air) { const ss = r.sync(st.x, st.z), p = r.at(ss, 0), off = Math.hypot(st.x - p[0], st.z - p[2]) - (r.hw || 3.6);
+          if (off > 32 || (off > 15 && (oob += dt) > 1.6)) { oob = -2; for (const t of ['keydown', 'keyup']) D.dispatchEvent(new KeyboardEvent(t, { code: 'KeyR', key: 'r', bubbles: true })); say2('Off the stage: back on the road'); }
+          else if (off <= 15 && oob > 0) oob = 0; else if (oob < 0) oob += dt; }
       } catch (e) { if (life) life.visible = false; }
     };
+    let oob = 0, sayEl = null; const say2 = (t) => { if (!sayEl) { sayEl = D.createElement('div'); sayEl.style.cssText = 'position:fixed;left:50%;top:30%;transform:translateX(-50%);background:#0d1b2ee6;color:#fff;font:700 18px Archivo,system-ui,sans-serif;padding:9px 16px;z-index:61;pointer-events:none;transition:opacity .3s;opacity:0'; D.body.appendChild(sayEl); } sayEl.textContent = t; sayEl.style.opacity = 1; clearTimeout(sayEl._t); sayEl._t = setTimeout(() => { sayEl.style.opacity = 0; }, 1600); };
     const b2 = A.before; A.before = (t) => { if (b2) b2(t); life2(t); };
 
     // ---------------- back to the first view: 0 or Home, or hold Y on a controller
