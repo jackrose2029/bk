@@ -125,10 +125,10 @@ LOCATIONS.push({ id: 'wvi', name: 'WV Interstates', title: '20 real runs · no s
 export const WV_TARMAC = { surface: 'tarmac', road: { base: '#3f4043', dark: '#26272a', light: '#58595c', lines: 'center' }, dust: '#a0a0a0', mu: 1.08, B: 11, rough: 0.014, bankK: 3 };
 
 export const TIMES = {
-  morning: { label: 'Morning', el: 13, az: 105, sun: '#ffd8ae', sunI: 2.7, hemi: '#bcd3ee', hemiI: 0.5, fog: '#c9d4dc', exp: 0.95, mie: 0.78 },
+  morning: { label: 'Morning', el: 13, az: 105, sun: '#ffd8ae', sunI: 2.7, hemi: '#bcd3ee', hemiI: 0.5, fog: '#c9d4dc', exp: 0.95, mie: 0.78, moonSky: { el: 24, az: 282 } },
   noon: { label: 'Midday', el: 58, az: 195, sun: '#fff5e6', sunI: 3.2, hemi: '#c8dcf2', hemiI: 0.55, fog: '#bdd0e2', exp: 0.82, mie: 0.8 },
-  sunset: { label: 'Sunset', el: 4.5, az: 252, sun: '#ffa868', sunI: 2.4, hemi: '#c7a89a', hemiI: 0.42, fog: '#e2b598', exp: 1.05, mie: 0.72 },
-  night: { label: 'Night', el: -14, az: 230, sun: '#9db4ff', sunI: 0.32, hemi: '#1b2438', hemiI: 0.1, fog: '#0a0e17', exp: 1.25, mie: 0.8, moon: { el: 32, az: 210 } },
+  sunset: { label: 'Sunset', el: 4.5, az: 252, sun: '#ffa868', sunI: 2.4, hemi: '#c7a89a', hemiI: 0.42, fog: '#e2b598', exp: 1.05, mie: 0.72, moonSky: { el: 9, az: 76 } },
+  night: { label: 'Night', el: -14, az: 230, sun: '#9db4ff', sunI: 0.32, hemi: '#1b2438', hemiI: 0.1, fog: '#0a0e17', exp: 1.25, mie: 0.8, moon: { el: 32, az: 120 } },
 };
 
 export const CLASSES = {
@@ -138,8 +138,20 @@ export const CLASSES = {
   ga: { name: 'Group A', era: '1990s icons', drive: 'AWD', mass: 1230, kw: 225, grip: 0.98, top: 53, aero: 0.12, steer: 1.0, antilag: true, gears: 6, sound: 'racing' },
   cl: { name: 'Classic', era: '1970s RWD', drive: 'RWD', mass: 980, kw: 175, grip: 0.92, top: 50, aero: 0, steer: 1.05, antilag: false, gears: 5, sound: 'drag' },
   r4: { name: 'Rally4', era: 'Front-drive', drive: 'FWD', mass: 1080, kw: 155, grip: 0.98, top: 48, aero: 0.05, steer: 1.05, antilag: false, gears: 5, sound: 'hatch' },
-  rv: { name: 'Motorhome', era: '1980s camper', drive: 'RWD', mass: 4600, kw: 165, grip: 0.82, top: 36, aero: 0, steer: 0.8, antilag: false, gears: 4, sound: 'drag', pitch: 0.62 },
+  rv: { name: 'Motorhome', era: '1980s camper', drive: 'RWD', mass: 4600, kw: 165, grip: 0.82, top: 36, aero: 0, steer: 0.8, antilag: false, gears: 4, sound: 'drag', pitch: 0.62, engine: 'i6d' },
+  // ten more categories
+  tt: { name: 'Trophy Truck', era: 'Desert racers', drive: 'RWD', mass: 2050, kw: 520, grip: 0.96, top: 52, aero: 0.04, steer: 0.95, antilag: false, gears: 6, sound: 'drag', pitch: 0.85, engine: 'v8' },
+  pk: { name: 'Pickup', era: 'Work trucks', drive: 'AWD', mass: 2150, kw: 260, grip: 0.9, top: 44, aero: 0.03, steer: 0.9, antilag: false, gears: 6, sound: 'drag', pitch: 0.72, engine: 'v6t' },
+  sv: { name: 'SUV', era: 'Off-roaders', drive: 'AWD', mass: 1950, kw: 235, grip: 0.9, top: 46, aero: 0.04, steer: 0.92, antilag: false, gears: 6, sound: 'racing', pitch: 0.8, engine: 'v6t' },
+  wg: { name: 'Estate', era: 'Wagon legends', drive: 'AWD', mass: 1500, kw: 245, grip: 0.97, top: 53, aero: 0.1, steer: 1.0, antilag: true, gears: 6, sound: 'racing', engine: 'i5t' },
+  sc: { name: 'Supercar', era: 'Road rockets', drive: 'AWD', mass: 1550, kw: 560, grip: 1.1, top: 80, aero: 0.5, steer: 0.95, antilag: false, gears: 7, sound: 'race', pitch: 1.1, engine: 'v10' },
+  mc: { name: 'Muscle', era: 'V8 thunder', drive: 'RWD', mass: 1700, kw: 330, grip: 0.9, top: 62, aero: 0.02, steer: 1.0, antilag: false, gears: 5, sound: 'drag', engine: 'v8' },
+  kc: { name: 'Kei Car', era: 'Tiny tearaways', drive: 'FWD', mass: 780, kw: 64, grip: 0.95, top: 38, aero: 0, steer: 1.1, antilag: false, gears: 5, sound: 'hatch', pitch: 1.3, engine: 'i3' },
+  bg: { name: 'Buggy', era: 'Dune & desert', drive: 'RWD', mass: 900, kw: 190, grip: 1.0, top: 50, aero: 0.02, steer: 1.05, antilag: false, gears: 5, sound: 'fast', pitch: 1.1, engine: 'f4' },
+  vn: { name: 'Van', era: 'Delivery heroes', drive: 'FWD', mass: 2300, kw: 140, grip: 0.86, top: 40, aero: 0, steer: 0.85, antilag: false, gears: 5, sound: 'hatch', pitch: 0.75, engine: 'i4d' },
+  ev: { name: 'Electric', era: 'Silent rockets', drive: 'AWD', mass: 1850, kw: 480, grip: 1.04, top: 66, aero: 0.2, steer: 1.0, antilag: false, gears: 1, sound: 'fast', pitch: 1.9, redline: 12000, engine: 'ev' },
 };
+for (const [k, c] of Object.entries(CLASSES)) { c.key = k; c.engine = c.engine || ({ r1: 'i4t', r2: 'i4t', gb: 'i5t', ga: 'i4t', cl: 'i4', r4: 'i4' })[k] || 'i4'; }
 
 // name, class, body style, livery colours, livery pattern, number, rim colour, small stat tweaks
 const C = (name, cls, style, colors, pattern, num, rim, tweak = {}) => ({ name, cls, style, colors, pattern, num, rim, ...tweak });
@@ -175,6 +187,66 @@ export const CARS = [
   C('Tango R4', 'r4', 'smallhatch', ['#6a2fc9', '#ffffff', '#ffb800'], 'stripes', 44, '#ffffff'),
   C('Brisa R4', 'r4', 'hatch', ['#e9eef2', '#e2231a', '#1d1d1d'], 'classic', 45, '#d0d0d0', { mass: 1.02, grip: 1.02 }),
   C('Roamhaus 84', 'rv', 'motorhome', ['#f1efe8', '#1f4e8c', '#2bb3a3'], 'rv', 84, '#c9ccd1'),
+  // Trophy Trucks
+  C('Baja Brute', 'tt', 'trophy', ['#f2f2f2', '#e2231a', '#111111'], 'swoosh', 101, '#111111'),
+  C('Mesa Hammer', 'tt', 'trophy', ['#1b1b1b', '#ffb000', '#ffffff'], 'stripes', 102, '#ffb000', { kw: 1.04, mass: 1.02 }),
+  C('Dune Ranger', 'tt', 'trophy', ['#e8d9b5', '#8a3b12', '#1e1e1e'], 'split', 103, '#1e1e1e', { grip: 1.02 }),
+  C('Sidewinder TT', 'tt', 'trophy', ['#0f5a9c', '#f2f2f2', '#f5c400'], 'chevron', 104, '#f2f2f2', { mass: 0.97, kw: 0.96 }),
+  C('Coyote Six', 'tt', 'trophy', ['#5b6b2f', '#f2f2f2', '#d64b1f'], 'classic', 105, '#c9c9c9'),
+  // Pickups
+  C('Ridgeback T1', 'pk', 'pickup', ['#c0392b', '#f2f2f2', '#1b1b1b'], 'stripes', 111, '#d0d0d0'),
+  C('Haulmark 250', 'pk', 'pickup', ['#f2f2f2', '#1d4fd8', '#111111'], 'swoosh', 112, '#1d1d1d', { kw: 1.05, mass: 1.03 }),
+  C('Prairie Dog', 'pk', 'pickup', ['#d9b13b', '#3b2a14', '#ffffff'], 'classic', 113, '#3b2a14', { drive: 'RWD', mass: 0.95 }),
+  C('Granite HD', 'pk', 'pickup', ['#4a4f55', '#ff6a13', '#ffffff'], 'split', 114, '#ff6a13', { mass: 1.08, kw: 1.08 }),
+  C('Tundra Fox', 'pk', 'pickup', ['#2c5e3f', '#f2f2f2', '#e8c547'], 'chevron', 115, '#e8c547', { grip: 1.02 }),
+  // SUVs
+  C('Atlas Trek', 'sv', 'suv', ['#2b2f36', '#e0263f', '#ffffff'], 'swoosh', 121, '#e8e8e8'),
+  C('Summit XR', 'sv', 'suv', ['#f2f2f2', '#16784a', '#111111'], 'split', 122, '#111111', { kw: 1.05 }),
+  C('Nomad 4x4', 'sv', 'suv', ['#c8b48a', '#5a4632', '#ffffff'], 'stripes', 123, '#5a4632', { mass: 1.04, grip: 1.02 }),
+  C('Glacier Sport', 'sv', 'suv', ['#cfe3f2', '#1b3a6b', '#ff5a1f'], 'chevron', 124, '#1b3a6b', { mass: 0.96, kw: 1.03 }),
+  C('Canyon RS', 'sv', 'suv', ['#a0281e', '#1b1b1b', '#f5c400'], 'classic', 125, '#1b1b1b'),
+  // Estates
+  C('Longroof 850', 'wg', 'wagon', ['#f2f2f2', '#1d4fd8', '#f5c400'], 'stripes', 131, '#d0d0d0'),
+  C('Avant Quattro', 'wg', 'wagon', ['#1b1b1b', '#e2231a', '#ffffff'], 'swoosh', 132, '#e8e8e8', { kw: 1.05 }),
+  C('Touring RS', 'wg', 'wagon', ['#0d1f3c', '#ffd22e', '#ffffff'], 'chevron', 133, '#ffd22e', { grip: 1.02, mass: 0.98 }),
+  C('Kombi GT', 'wg', 'wagon', ['#8be04e', '#141414', '#ffffff'], 'split', 134, '#141414', { mass: 0.97 }),
+  C('Shootbrake 5', 'wg', 'wagon', ['#7a1d2b', '#f2f2f2', '#c9a24a'], 'classic', 135, '#c9a24a', { kw: 1.03, grip: 0.99 }),
+  // Supercars
+  C('Vortice V10', 'sc', 'super', ['#f5c400', '#111111', '#ffffff'], 'stripes', 141, '#111111'),
+  C('Scorpio GT', 'sc', 'super', ['#d3121b', '#f2f2f2', '#111111'], 'swoosh', 142, '#d9d9d9', { drive: 'RWD', grip: 1.02 }),
+  C('Aurelia Zero', 'sc', 'super', ['#f2f2f2', '#00418f', '#ff5a1f'], 'chevron', 143, '#00418f', { kw: 1.05, mass: 1.02 }),
+  C('Nightjar R', 'sc', 'super', ['#121212', '#2dd4bf', '#ffffff'], 'split', 144, '#2dd4bf', { mass: 0.96 }),
+  C('Tempesta S', 'sc', 'super', ['#ff6a13', '#141414', '#ffffff'], 'classic', 145, '#141414', { kw: 0.95, grip: 1.04 }),
+  // Muscle
+  C('Stallion 428', 'mc', 'coupe', ['#1d4fd8', '#ffffff', '#111111'], 'stripes', 151, '#cfcfcf'),
+  C('Charger Max', 'mc', 'coupe', ['#ff6a13', '#111111', '#ffffff'], 'classic', 152, '#111111', { kw: 1.06, mass: 1.03 }),
+  C('Barracuda Six', 'mc', 'coupe', ['#6a2fc9', '#f5c400', '#ffffff'], 'swoosh', 153, '#f5c400', { mass: 0.97 }),
+  C('Thunderbolt', 'mc', 'coupe', ['#111111', '#e2231a', '#ffffff'], 'split', 154, '#e2231a', { kw: 1.03, grip: 1.02 }),
+  C('Roadhog 69', 'mc', 'coupe', ['#16784a', '#f2f2f2', '#d6b24c'], 'chevron', 155, '#d6b24c'),
+  // Kei cars
+  C('Mochi K', 'kc', 'kei', ['#ff9ec7', '#ffffff', '#1e1e1e'], 'classic', 161, '#ffffff'),
+  C('Tanuki Turbo', 'kc', 'kei', ['#ffd800', '#141414', '#ffffff'], 'stripes', 162, '#141414', { kw: 1.25, mass: 1.02 }),
+  C('Hoppa 660', 'kc', 'kei', ['#00a19a', '#f7f7f7', '#141414'], 'swoosh', 163, '#f7f7f7'),
+  C('Zippy Box', 'kc', 'kei', ['#e8e8e8', '#e2231a', '#1d1d1d'], 'split', 164, '#1d1d1d', { mass: 0.95 }),
+  C('Kappa Rally', 'kc', 'kei', ['#1b5fd1', '#ffffff', '#f5c400'], 'chevron', 165, '#ffffff', { drive: 'AWD', kw: 1.1, mass: 1.05 }),
+  // Buggies
+  C('Sandviper', 'bg', 'buggy', ['#ff2a6d', '#1e1e1e', '#ffffff'], 'swoosh', 171, '#1e1e1e'),
+  C('Dustdevil', 'bg', 'buggy', ['#f5c400', '#1e1e1e', '#ffffff'], 'stripes', 172, '#1e1e1e', { kw: 1.05 }),
+  C('Scarab 4', 'bg', 'buggy', ['#3a6bd6', '#ffffff', '#ffd22e'], 'chevron', 173, '#ffffff', { drive: 'AWD', mass: 1.06 }),
+  C('Jackrabbit', 'bg', 'buggy', ['#8a8a5c', '#111111', '#ff6a13'], 'split', 174, '#111111', { mass: 0.94, kw: 0.94 }),
+  C('Mojave Spec', 'bg', 'buggy', ['#e9e4d6', '#d64b1f', '#26323f'], 'classic', 175, '#26323f', { grip: 1.03 }),
+  // Vans
+  C('Courier Max', 'vn', 'van', ['#f2f2f2', '#e2231a', '#1b1b1b'], 'stripes', 181, '#cfcfcf'),
+  C('Transit Rocket', 'vn', 'van', ['#1d4fd8', '#ffffff', '#f5c400'], 'swoosh', 182, '#ffffff', { kw: 1.15, drive: 'RWD' }),
+  C('Parcel Pro', 'vn', 'van', ['#6b3e1f', '#f5c400', '#ffffff'], 'classic', 183, '#f5c400', { mass: 1.05 }),
+  C('Sprinter 4M', 'vn', 'van', ['#3a3f45', '#8be04e', '#ffffff'], 'chevron', 184, '#8be04e', { drive: 'AWD', mass: 1.04 }),
+  C('Hippie Bus', 'vn', 'van', ['#ff8c1a', '#f7f2e6', '#2bb3a3'], 'split', 185, '#f7f2e6', { mass: 0.92, kw: 0.8, drive: 'RWD' }),
+  // Electric
+  C('Volta E1', 'ev', 'hatch', ['#f2f2f2', '#2dd4bf', '#111111'], 'swoosh', 191, '#111111'),
+  C('Ampere GT', 'ev', 'coupe', ['#0d1f3c', '#2dd4bf', '#ffffff'], 'chevron', 192, '#2dd4bf', { kw: 1.08, mass: 1.03 }),
+  C('Ion Storm', 'ev', 'super', ['#e8e8e8', '#6a2fc9', '#ffd22e'], 'split', 193, '#6a2fc9', { kw: 1.12, mass: 0.98 }),
+  C('Watt Wagon', 'ev', 'wagon', ['#2b2f36', '#8be04e', '#ffffff'], 'stripes', 194, '#8be04e', { mass: 1.05 }),
+  C('Spark Coil', 'ev', 'smallhatch', ['#ff2a6d', '#141414', '#ffffff'], 'classic', 195, '#141414', { mass: 0.92, kw: 0.85 }),
 ];
 
 export const QUALITY = {

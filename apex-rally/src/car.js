@@ -20,6 +20,33 @@ export const STYLES = {
   motorhome: { L: 7.4, W: 2.36, H: 3.05, r: 0.42, tw: 0.28, fu: 0.8, ru: 0.3, wing: 'none', scoop: false, rv: true, cogH: 1.0, bevel: 0.05,
     body: [[0, 0.13], [0, 0.95], [0.015, 0.99], [0.79, 0.99], [0.86, 0.9], [0.95, 0.62], [1, 0.5], [1, 0.17], [0.975, 0.11], [0.03, 0.11]],
     cabin: [[0.862, 0.87], [0.872, 0.885], [0.952, 0.645], [0.94, 0.635]], roof: [0.05, 0.75] },
+  pickup: { L: 5.3, W: 2.0, H: 1.9, r: 0.4, tw: 0.27, fu: 0.82, ru: 0.2, wing: 'none', scoop: false, bevel: 0.05, doors: [0.48, 0.7], bed: [0.03, 0.45],
+    body: [[0, 0.2], [0, 0.55], [0.02, 0.57], [0.45, 0.57], [0.47, 0.6], [0.76, 0.6], [0.82, 0.57], [0.97, 0.5], [1, 0.4], [1, 0.19], [0.96, 0.1], [0.04, 0.1]],
+    cabin: [[0.47, 0.58], [0.5, 0.95], [0.54, 0.975], [0.68, 0.975], [0.77, 0.6]], roof: [0.52, 0.7] },
+  trophy: { L: 5.0, W: 2.35, H: 1.85, r: 0.5, tw: 0.34, fu: 0.83, ru: 0.19, wing: 'none', scoop: true, bevel: 0.05, doors: [0.48, 0.7], bed: [0.03, 0.44], cogH: 0.62,
+    body: [[0, 0.3], [0, 0.56], [0.03, 0.6], [0.44, 0.6], [0.46, 0.62], [0.76, 0.62], [0.84, 0.58], [0.97, 0.5], [1, 0.42], [1, 0.3], [0.95, 0.24], [0.05, 0.24]],
+    cabin: [[0.46, 0.6], [0.5, 0.95], [0.54, 0.98], [0.67, 0.98], [0.77, 0.62]], roof: [0.52, 0.69] },
+  suv: { L: 4.6, W: 1.95, H: 1.78, r: 0.38, tw: 0.26, fu: 0.8, ru: 0.2, wing: 'small', scoop: false, bevel: 0.05, doors: [0.3, 0.5, 0.72], cogH: 0.58,
+    body: [[0, 0.2], [0, 0.6], [0.02, 0.64], [0.7, 0.64], [0.86, 0.58], [0.98, 0.5], [1, 0.4], [1, 0.2], [0.96, 0.1], [0.04, 0.1]],
+    cabin: [[0.03, 0.62], [0.07, 0.95], [0.12, 0.98], [0.6, 0.98], [0.74, 0.63]], roof: [0.1, 0.58] },
+  wagon: { L: 4.75, W: 1.82, H: 1.43, r: 0.335, tw: 0.24, fu: 0.81, ru: 0.19, wing: 'small', scoop: true, doors: [0.28, 0.48, 0.7],
+    body: [[0, 0.24], [0, 0.56], [0.02, 0.62], [0.7, 0.63], [0.86, 0.59], [0.98, 0.52], [1, 0.4], [1, 0.22], [0.96, 0.12], [0.04, 0.12]],
+    cabin: [[0.03, 0.6], [0.06, 0.94], [0.12, 0.98], [0.58, 0.98], [0.72, 0.62]], roof: [0.1, 0.55] },
+  coupe: { L: 4.55, W: 1.9, H: 1.3, r: 0.345, tw: 0.26, fu: 0.79, ru: 0.19, wing: 'lip', scoop: true, doors: [0.42, 0.66],
+    body: [[0, 0.22], [0, 0.58], [0.03, 0.64], [0.3, 0.66], [0.64, 0.64], [0.84, 0.58], [0.97, 0.48], [1, 0.36], [1, 0.2], [0.96, 0.11], [0.04, 0.11]],
+    cabin: [[0.2, 0.63], [0.38, 0.95], [0.46, 0.98], [0.58, 0.97], [0.7, 0.63]], roof: [0.41, 0.56] },
+  super: { L: 4.5, W: 2.0, H: 1.14, r: 0.35, tw: 0.3, fu: 0.79, ru: 0.2, wing: 'big', scoop: true, doors: [0.38, 0.62], cogH: 0.42,
+    body: [[0, 0.2], [0, 0.64], [0.04, 0.72], [0.32, 0.74], [0.5, 0.7], [0.74, 0.54], [0.96, 0.36], [1, 0.28], [1, 0.18], [0.96, 0.1], [0.04, 0.1]],
+    cabin: [[0.32, 0.7], [0.42, 0.98], [0.5, 1.0], [0.58, 0.98], [0.74, 0.56], [0.58, 0.64]], roof: [0.43, 0.56] },
+  kei: { L: 3.35, W: 1.5, H: 1.6, r: 0.28, tw: 0.18, fu: 0.84, ru: 0.15, wing: 'none', scoop: false, bevel: 0.035, doors: [0.34, 0.62], cogH: 0.5,
+    body: [[0, 0.18], [0, 0.56], [0.02, 0.6], [0.72, 0.6], [0.82, 0.56], [0.97, 0.48], [1, 0.36], [1, 0.18], [0.96, 0.09], [0.04, 0.09]],
+    cabin: [[0.02, 0.58], [0.05, 0.95], [0.09, 0.99], [0.62, 0.99], [0.76, 0.6]], roof: [0.07, 0.62] },
+  buggy: { L: 3.9, W: 2.0, H: 1.4, r: 0.42, tw: 0.3, fu: 0.84, ru: 0.17, wing: 'big', scoop: true, doors: [0.4, 0.62], cogH: 0.55,
+    body: [[0, 0.3], [0, 0.52], [0.05, 0.57], [0.42, 0.57], [0.7, 0.52], [0.92, 0.44], [1, 0.36], [1, 0.28], [0.95, 0.22], [0.05, 0.22]],
+    cabin: [[0.3, 0.55], [0.36, 0.95], [0.44, 0.98], [0.58, 0.95], [0.68, 0.54]], roof: [0.38, 0.6] },
+  van: { L: 5.1, W: 2.0, H: 2.15, r: 0.36, tw: 0.24, fu: 0.83, ru: 0.18, wing: 'none', scoop: false, bevel: 0.05, doors: [0.62, 0.84], van: true, cogH: 0.7,
+    body: [[0, 0.15], [0, 0.93], [0.02, 0.96], [0.7, 0.96], [0.8, 0.9], [0.94, 0.62], [1, 0.48], [1, 0.17], [0.96, 0.09], [0.04, 0.09]],
+    cabin: [[0.62, 0.62], [0.63, 0.88], [0.79, 0.89], [0.92, 0.63]], roof: [0.02, 0.74] },
   boxy: { L: 4.1, W: 1.8, H: 1.36, r: 0.32, tw: 0.23, fu: 0.8, ru: 0.19, wing: 'none', scoop: false, bevel: 0.035, doors: [0.38, 0.66],
     body: [[0, 0.22], [0, 0.58], [0.02, 0.62], [0.25, 0.63], [0.66, 0.63], [0.7, 0.62], [0.98, 0.58], [1, 0.5], [1, 0.2], [0.97, 0.12], [0.03, 0.12]],
     cabin: [[0.12, 0.6], [0.22, 0.96], [0.26, 0.98], [0.56, 0.98], [0.68, 0.62]], roof: [0.24, 0.58] },
@@ -331,13 +358,78 @@ function addDetails(model, st, bw, belt, mats, def) {
     }
     K.box('trim', 0.6, 0.06, 0.3, -(bw / 2 - 0.1), 0.38, zOf(0.53)); K.box('chrome', 0.12, 0.12, 0.3, 0, 0.32, -L / 2 - 0.2);
   }
+  const rear = rearDetails(K, st, bw, belt);
   // fill the rest with panel rivets along the belt and the lower door line until there are at least 500 parts
   for (let k = 0; K.count < 500; k++) {
     const s = k % 2 ? 1 : -1, row = (k >> 1) % 2, i = k >> 2;
     K.bolt('chrome', s * (sx + 0.002), st.rv ? H * (0.6 + row * 0.25) : (row ? belt - 0.04 : 0.3), rz + ((i * 0.37) % 1) * (fz - rz), 'x', 0.007);
   }
   K.build(model, mats);
-  return K.count;
+  return { count: K.count, rear };
+}
+
+// 100+ extra parts on the back of every vehicle: lamp internals, reverse and fog lamps, reflectors, number-plate frame,
+// bumper bolts and vents, towing gear, exhaust tips and heat shield, diffuser strakes, mud-flap hardware, hatch seams,
+// hinges, struts, washer and wiper, demister lines, camera, aerials, stickers and lifting points.
+function rearDetails(K, st, bw, belt) {
+  const { L, W, H, r } = st, bZ = -L / 2, n0 = K.count, rv = !!st.rv, tall = H > 1.7;
+  const ty = H * 0.52, z0 = bZ - 0.046; // tail-lamp centre height and the lamp face
+  for (const s of [-1, 1]) {
+    const cx = s * W * 0.34;
+    // lamp internals: 3 reflector cups, 4 lens ribs, an LED light-guide ring, an indicator segment
+    for (let k = 0; k < 3; k++) K.cyl('tail', 0.028, 0.012, cx + (k - 1) * 0.09, ty + 0.012, z0 - 0.002, Math.PI / 2, 0, 0, 10);
+    for (let k = 0; k < 4; k++) K.box('trim', 0.004, 0.09, 0.006, cx + (k - 1.5) * 0.065, ty, z0 - 0.004);
+    for (let k = 0; k < 3; k++) K.put('trim', new THREE.TorusGeometry(0.034, 0.005, 4, 14), cx + (k - 1) * 0.09, ty + 0.012, z0 - 0.006);
+    K.box('accent', 0.08, 0.022, 0.006, cx + s * 0.1, ty - 0.04, z0 - 0.004);
+    // reverse lamp, rear fog lamp, bumper reflector
+    K.box('glow', 0.07, 0.035, 0.012, cx - s * 0.1, ty - 0.04, z0 - 0.004);
+    K.cyl('tail', 0.032, 0.02, s * W * 0.22, H * 0.16, bZ - 0.03, Math.PI / 2, 0, 0, 12);
+    K.box('tail', 0.12, 0.025, 0.01, s * W * 0.4, H * 0.24, bZ - 0.035);
+    // bumper: 5 fixing bolts each side, a vent with 4 slats, a corner rubbing strip
+    for (let k = 0; k < 5; k++) K.bolt('chrome', s * W * (0.08 + k * 0.075), H * 0.12, bZ - 0.03, 'z', 0.007);
+    K.box('trim', 0.14, 0.06, 0.012, s * W * 0.32, H * 0.2, bZ - 0.03);
+    for (let k = 0; k < 4; k++) K.box('trim', 0.13, 0.006, 0.02, s * W * 0.32, H * 0.18 + k * 0.013, bZ - 0.036);
+    K.box('rubber', 0.05, 0.12, 0.04, s * W * 0.46, H * 0.2, bZ + 0.02);
+    // mud-flap bracket with 3 bolts, a jacking point, a lashing loop
+    K.box('trim', 0.2, 0.025, 0.06, s * (W / 2 - 0.2), r * 1.1, bZ + 0.35 + r * 0.2);
+    for (let k = 0; k < 3; k++) K.bolt('chrome', s * (W / 2 - 0.28 + k * 0.08), r * 1.1 - 0.015, bZ + 0.35 + r * 0.2, 'y', 0.007);
+    K.box('trim', 0.08, 0.04, 0.08, s * W * 0.36, 0.17, bZ + 0.45);
+    K.put('chrome', new THREE.TorusGeometry(0.025, 0.006, 4, 10), s * W * 0.18, 0.2, bZ - 0.02, 0, Math.PI / 2, 0);
+    // hatch / tailgate hinges and gas strut ends
+    K.box('trim', 0.05, 0.02, 0.05, s * bw * 0.3, H * (rv ? 0.9 : tall ? 0.94 : 0.9), bZ + 0.04);
+    K.tube('chrome', [s * bw * 0.36, H * 0.6, bZ + 0.08], [s * bw * 0.34, H * 0.85, bZ + 0.2], 0.008);
+    // sticker panel (scrutineering, tyre-pressure, fire-extinguisher arrow)
+    K.box('accent', 0.07, 0.07, 0.004, s * W * 0.14, H * 0.66, bZ - 0.012);
+  }
+  // number-plate frame (4 edges), 4 screws, plate lamp pair
+  const py = H * (rv ? 0.3 : 0.4), pz = bZ - 0.03;
+  K.box('trim', 0.56, 0.012, 0.012, 0, py + 0.064, pz); K.box('trim', 0.56, 0.012, 0.012, 0, py - 0.064, pz);
+  K.box('trim', 0.012, 0.14, 0.012, -0.28, py, pz); K.box('trim', 0.012, 0.14, 0.012, 0.28, py, pz);
+  for (const x of [-0.2, 0.2]) for (const y of [-0.04, 0.04]) K.bolt('chrome', x, py + y, pz - 0.006, 'z', 0.006);
+  for (const x of [-0.12, 0.12]) K.box('glow', 0.05, 0.012, 0.02, x, py + 0.078, pz + 0.006);
+  // exhaust: twin tips, heat shield with 6 louvres, 2 rubber hangers, a clamp
+  for (const o of [-0.06, 0.06]) { K.cyl('chrome', 0.036, 0.12, -W * 0.28 + o, 0.2, bZ - 0.05, Math.PI / 2, 0, 0, 12); K.cyl('trim', 0.028, 0.125, -W * 0.28 + o, 0.2, bZ - 0.052, Math.PI / 2, 0, 0, 10); }
+  K.box('chrome', 0.26, 0.008, 0.3, -W * 0.28, 0.27, bZ + 0.2);
+  for (let k = 0; k < 6; k++) K.box('trim', 0.24, 0.004, 0.012, -W * 0.28, 0.276, bZ + 0.08 + k * 0.045);
+  for (const z of [0.25, 0.5]) K.box('rubber', 0.025, 0.06, 0.025, -W * 0.28, 0.25, bZ + z);
+  K.put('chrome', new THREE.TorusGeometry(0.042, 0.008, 4, 12), -W * 0.28, 0.2, bZ + 0.02);
+  // diffuser: 6 more strakes and their 12 rivets
+  for (let k = 0; k < 6; k++) { const x = (k - 2.5) * W * 0.07; K.box('trim', 0.008, 0.08, 0.22, x, 0.14, bZ + 0.1); K.bolt('chrome', x, 0.18, bZ + 0.04, 'x', 0.005); K.bolt('chrome', x, 0.18, bZ + 0.16, 'x', 0.005); }
+  // tow strap and recovery hook
+  K.box('accent', 0.04, 0.16, 0.012, W * 0.1, H * 0.16, bZ - 0.036); K.cyl('chrome', 0.012, 0.08, W * 0.1, H * 0.1, bZ - 0.06, Math.PI / 2, 0, 0, 8);
+  // rear window: wiper arm and blade, washer jet, 8 demister lines, a rear-view camera, a shark-fin aerial
+  const gy = rv ? H * 0.75 : Math.min(H * 0.92, belt + (H - belt) * 0.45), gz = rv ? bZ - 0.01 : (Math.min(...st.cabin.map(p => p[0])) - 0.5) * L + 0.03;
+  K.tube('trim', [0, gy - 0.1, gz - 0.02], [0.32, gy + 0.05, gz - 0.02], 0.008); K.box('rubber', 0.36, 0.014, 0.014, 0.2, gy, gz - 0.03, 0, 0, 0.45);
+  K.cyl('chrome', 0.008, 0.02, 0, gy - 0.12, gz - 0.02, Math.PI / 2, 0, 0, 6);
+  for (let k = 0; k < 8; k++) K.box('trim', bw * 0.5, 0.003, 0.003, 0, gy - 0.06 + k * 0.022, gz - 0.012);
+  K.box('trim', 0.05, 0.03, 0.03, 0, py + 0.11, pz + 0.01); K.cyl('glow', 0.008, 0.01, 0, py + 0.11, pz - 0.006, Math.PI / 2, 0, 0, 8);
+  K.box('trim', 0.05, 0.05, 0.16, 0, H * 1.02, bZ + 0.6 + (rv ? 0.3 : 0));
+  // third brake light bar segments and a tailgate seam
+  for (let k = 0; k < 8; k++) K.box('tail', 0.024, 0.016, 0.008, (k - 3.5) * 0.032, gy + 0.18, gz - 0.016);
+  K.box('trim', bw * 0.8, 0.005, 0.005, 0, H * 0.3, bZ - 0.012);
+  // pickup / trophy truck bed: tie-down hooks and spare-wheel cradle
+  if (st.bed) { const [b0, b1] = st.bed; for (let k = 0; k < 4; k++) K.put('chrome', new THREE.TorusGeometry(0.03, 0.007, 4, 10), (k % 2 ? 1 : -1) * bw * 0.4, H * 0.58, (b0 + (b1 - b0) * (k > 1 ? 0.85 : 0.15) - 0.5) * L, 0, Math.PI / 2, 0); K.cyl('rubber', r * 0.95, st.tw * 0.9, 0, H * 0.58 + st.tw * 0.45, ((b0 + b1) / 2 - 0.5) * L, 0, 0, 0, 18); }
+  return K.count - n0;
 }
 
 // an original 1980s motorhome: cab-over windshield, side windows, entry door, roof units, ladder, awning
@@ -488,7 +580,7 @@ export function buildCar(def, opts = {}) {
     cage: new THREE.MeshStandardMaterial({ color: '#c8cbd0', roughness: 0.35, metalness: 0.7 }),
     seat: new THREE.MeshStandardMaterial({ color: '#1d1e22', roughness: 0.9 }),
     harness: new THREE.MeshStandardMaterial({ color: def.colors[1], roughness: 0.8 }) };
-  const details = addDetails(model, st, bw, belt, detailMats, def) + 28; // + wheel hardware
+  const dres = addDetails(model, st, bw, belt, detailMats, def), details = dres.count + 28; // + wheel hardware
   // roof light pod (night stages)
   const pod = new THREE.Group();
   const podBar = box(W * 0.7, 0.08, 0.1, trim, 0, 0, 0); pod.add(podBar);
@@ -499,7 +591,9 @@ export function buildCar(def, opts = {}) {
   const cogH = st.cogH || 0.47;
   // gravel-spec ride height: the body sits higher on its wheels; wheel centres stay where the physics puts them
   const lift = 0.07;
-  model.position.set(0, -cogH + lift, -(fz + rz) / 2);
+  // weight distribution: the centre of gravity sits nearer the heavier axle, so the body moves back or forward over it
+  const shift = ((opts.fwdBias ?? 0.5) - 0.5) * (fz - rz);
+  model.position.set(0, -cogH + lift, -(fz + rz) / 2 - shift);
   for (const w of wheels) { w.pivot.position.y -= lift; w.baseY -= lift; }
 
   if (opts.ghost) {
@@ -507,7 +601,7 @@ export function buildCar(def, opts = {}) {
     root.traverse(o => { if (o.isMesh) { o.material = gm; o.castShadow = false; } });
   }
   return {
-    root, model, wheels, pod, headMat, tailMat, details,
-    dims: { L, W, H, r, tw, track, wb: fz - rz, cogH, frontZ: frontZ - (fz + rz) / 2, frontY: frontY - cogH },
+    root, model, wheels, pod, headMat, tailMat, details, rearDetails: dres.rear,
+    dims: { L, W, H, r, tw, track, wb: fz - rz, cogH, shift, frontZ: frontZ - (fz + rz) / 2 - shift, frontY: frontY - cogH },
   };
 }

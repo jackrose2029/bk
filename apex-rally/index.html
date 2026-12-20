@@ -6,7 +6,7 @@
 <script src="../hub/back.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Apex Rally</title>
-<meta name="claude:search" content="A 3D browser rally racing game in the style of modern world rally championship games. Drive physically simulated rally cars flat out through procedurally generated special stages on gravel, snow, tarmac and sand, with co-driver pace notes, ghost cars, replays and day-to-night lighting. Thirty cars across six classes and ten rallies with endless seeded stages.">
+<meta name="claude:search" content="A 3D browser rally racing game in the style of modern world rally championship games. Drive physically simulated rally cars flat out through procedurally generated special stages on gravel, snow, tarmac and sand, with co-driver pace notes, ghost cars, replays and day-to-night lighting. Eighty-one vehicles across seventeen categories, from Rally1 cars to trophy trucks, kei cars and electric rockets, and ten rallies with endless seeded stages. Full controller support in the menus.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,700;1,800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -88,6 +88,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 #selInfo b{display:block;color:var(--ink);font:700 18px "Barlow Condensed",sans-serif}
 .go{background:var(--acc);color:#fff;font:italic 800 22px "Barlow Condensed",sans-serif;padding:12px 24px;border-radius:10px;text-transform:uppercase;letter-spacing:.5px;min-height:50px;box-shadow:0 8px 24px rgba(255,90,31,.35)}
 .go:disabled{opacity:.5}
+.padf{outline:3px solid var(--acc)!important;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,90,31,.25)}
+.padhint{color:var(--ink)!important;font-size:13px!important;background:rgba(255,90,31,.16);border:1px solid rgba(255,90,31,.4);border-radius:8px;padding:6px 10px;margin-top:8px!important}
+@media (max-width:700px){#menu header .padhint{display:block}}
 .ghostbtn{border:1px solid var(--line);border-radius:10px;padding:11px 18px;font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;min-height:48px}
 @media (max-width:700px){
   #menu{top:auto;height:62vh;width:100vw;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}
@@ -95,7 +98,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 }
 </style>
 <div id="menu" hidden>
-  <header><h1>APEX <span>RALLY</span></h1><p>Endless stages · 31 vehicles · 220 real West Virginia roads · 20 interstate runs</p></header>
+  <header><h1>APEX <span>RALLY</span></h1><p>Endless stages · 81 vehicles · 220 real West Virginia roads · 20 interstate runs</p><p id="padHint" class="padhint" hidden>Controller: D-pad or stick to move · A select · B back · LB / RB tabs · Y random stage · Start to drive</p></header>
   <nav id="tabs"><button data-tab="stage" class="on">Stage</button><button data-tab="car">Car</button><button data-tab="opts">Settings</button></nav>
   <section class="pane" id="tab-stage">
     <div class="lbl">Rally</div><div class="locs" id="locList"></div>
@@ -122,18 +125,21 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <p id="rendInfo" style="color:var(--dim);font-size:13px;margin:6px 0 0"></p>
     <p style="color:var(--dim);font-size:13px;margin:4px 0 0">Changing the renderer reloads the page. Press F while driving to see the frame rate.</p>
     <div class="lbl">Camera</div>
-    <p style="color:var(--dim);font-size:13px;margin:0 0 8px">Now: <b id="camNow" style="color:var(--ink)"></b>. In a stage, C or the CAM button cycles through all of them, Shift+C goes back.</p>
+    <p style="color:var(--dim);font-size:13px;margin:0 0 8px">Now: <b id="camNow" style="color:var(--ink)"></b>. In a stage, V, C, the CAM button or Select on a controller cycles through all of them, Shift+V goes back.</p>
     <div class="chips" id="camGroups"></div>
     <div class="chips counties" id="camList" style="margin-top:8px"></div>
     <div class="lbl">Stage generation</div>
     <p id="gpuInfo" style="color:var(--dim);font-size:13px;margin:0">Checking for WebGPU…</p>
     <div class="lbl">Co-driver &amp; sound</div>
     <div class="chips"><button class="chip" id="optVoice">Co-driver voice</button><button class="chip" id="optSound">Sound</button><button class="chip" id="optUnits">km/h</button></div>
+    <div class="lbl">Driving model</div>
+    <p id="modelInfo" style="color:var(--dim);font-size:13px;margin:0"></p>
+    <p style="color:var(--dim);font-size:13px;margin:8px 0 0">Sound: every category has its own engine, synthesised cylinder by cylinder (inline 3, 4, 5 and 6, flat-4, V6, V8, V10, diesels and electric), mixed with the recorded engine loops. Gravel, stones, snow, tyres, brakes, suspension and gear changes are modelled too.</p>
     <div class="lbl">Controls</div>
     <div class="keys">
       <kbd>W / ↑</kbd><span>Throttle</span><kbd>S / ↓</kbd><span>Brake, hold to reverse</span><kbd>A D / ← →</kbd><span>Steer</span>
-      <kbd>Space</kbd><span>Handbrake</span><kbd>C / Shift+C</kbd><span>Next / previous camera (224 views)</span><kbd>R</kbd><span>Reset to road (+5 s)</span>
-      <kbd>Esc / P</kbd><span>Pause</span><kbd>H</kbd><span>Hide the HUD</span><kbd>F</kbd><span>Show the frame rate</span><kbd>Gamepad</kbd><span>RT/LT, stick, A handbrake, Y camera</span>
+      <kbd>Space</kbd><span>Handbrake</span><kbd>V or C / Shift</kbd><span>Next / previous camera (324 views)</span><kbd>R</kbd><span>Reset to road (+5 s)</span>
+      <kbd>Esc / P</kbd><span>Pause</span><kbd>H</kbd><span>Hide the HUD</span><kbd>F</kbd><span>Show the frame rate</span><kbd>Gamepad</kbd><span>RT/LT, stick, A handbrake, Select or Y camera, X reset, Start pause</span><kbd>Gamepad menus</kbd><span>D-pad/stick move, A select, B back, LB/RB tabs, Start drive</span>
     </div>
   </section>
   <footer><div id="selInfo"></div><button class="go" id="goBtn">Start stage</button></footer>
@@ -177,6 +183,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 #hMsg{position:absolute;left:0;right:0;top:34%;text-align:center;font:italic 800 clamp(48px,10vw,120px)/1 "Barlow Condensed",sans-serif;text-shadow:0 6px 30px rgba(0,0,0,.6)}
 #hMsg small{display:block;font-size:.3em;color:var(--dim)}
 #hHint{position:absolute;left:18px;bottom:18px;font:600 13px Barlow,sans-serif;color:rgba(255,255,255,.72);padding:6px 10px;max-width:300px}
+#hCar{position:absolute;right:200px;bottom:76px;display:flex;gap:8px;align-items:center;padding:6px 10px 6px 6px;font:600 12px Barlow,sans-serif;color:var(--dim)}
+#hCar svg{width:28px;height:44px}#hCar b{display:block;font:700 12px 'Barlow Condensed',sans-serif;color:var(--ink);letter-spacing:.6px}#hCar span{display:block;line-height:1.25}
 #hBtns{position:absolute;right:200px;bottom:22px;display:flex;gap:8px;pointer-events:auto}
 #hBtns button{width:44px;height:44px;border-radius:10px;background:rgba(10,11,14,.62);font:800 16px "Barlow Condensed",sans-serif}
 @media (max-width:700px){
@@ -185,7 +193,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   #hSpeedo{width:120px;height:120px;right:auto;left:50%;transform:translateX(-50%);bottom:12px}
   #hSpd{top:32px;font-size:42px}#hUnit{top:74px}#hGear{width:32px;height:32px;font-size:22px}
   #hNotes{top:96px;transform:none;left:8px}.note svg{width:40px;height:40px}.note b{font-size:30px}
-  #hHint{display:none}#hBtns{right:8px;bottom:auto;top:112px;flex-direction:column}
+  #hHint{display:none}#hBtns{right:8px;bottom:auto;top:112px;flex-direction:column}#hCar{display:none}
 }
 </style>
 <div id="hud" hidden>
@@ -197,6 +205,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <svg id="hRpm" viewBox="0 0 120 120"><path d="M24 96 A48 48 0 1 1 96 96" stroke="rgba(255,255,255,.16)"/><path id="hRpmArc" d="M24 96 A48 48 0 1 1 96 96" stroke="#fff" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg>
     <div id="hSpd">0</div><div id="hUnit">KM/H</div><div id="hGear">1</div>
   </div>
+  <div id="hCar" class="hbox"><svg viewBox="0 0 40 64" aria-hidden="true"><rect x="9" y="6" width="22" height="52" rx="7" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"/><rect id="hT0" x="2" y="10" width="6" height="12" rx="2"/><rect id="hT1" x="32" y="10" width="6" height="12" rx="2"/><rect id="hT2" x="2" y="42" width="6" height="12" rx="2"/><rect id="hT3" x="32" y="42" width="6" height="12" rx="2"/></svg><div><b>TYRES</b><span id="hBrk">Brakes OK</span><span id="hDmg">No damage</span></div></div>
   <div id="hMsg"></div>
   <div id="hFps" class="hbox" hidden style="position:absolute;right:16px;top:172px;padding:4px 8px;font:600 12px Barlow,sans-serif"></div>
   <div id="hHint" class="hbox"></div>

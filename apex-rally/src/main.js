@@ -7,7 +7,9 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { LOCATIONS, TIMES, CLASSES, CARS, QUALITY, WV_TARMAC } from './data.js';
 import { World } from './world.js';
-import { buildCar } from './car.js';
+import { buildCar, STYLES } from './car.js';
+import { SunMoon } from './sky.js';
+import { classModel, estimateTop, countParameters } from './realism.js';
 import { Vehicle } from './physics.js';
 import { Particles, Skids, Snowfall, makeStars } from './fx.js';
 import { AudioFX } from './audio.js';
@@ -52,7 +54,9 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('apexrally.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('apexrally.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
-const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 30, quality: 'auto', voice: true, sound: true, units: 'kmh', cam: 0 }, store.get('settings', {}));
+const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', cam: 0 }, store.get('settings', {}));
+// new defaults (v2): a rally car rather than the motorhome, co-driver voice off, Low graphics. Applied once to saved settings too.
+if ((S.defv || 0) < 2) { S.defv = 2; S.voice = false; S.quality = 'low'; if (CARS[S.car]?.cls === 'rv' || !CARS[S.car]) S.car = 0; store.set('settings', S); }
 const saveSettings = () => store.set('settings', S);
 const isTouch = matchMedia('(pointer:coarse)').matches;
 const timeKey = () => S.time === 'auto' ? LOCATIONS[S.loc].time : S.time;
@@ -66,7 +70,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
 scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
 
-let qKey = S.quality === 'auto' ? (isTouch ? 'low' : 'medium') : S.quality;
+let qKey = S.quality === 'auto' ? (isTouch ? 'low' : 'medium') : (QUALITY[S.quality] ? S.quality : 'low');
 let Q = { ...QUALITY[qKey] };
 let prMax = Math.min(devicePixelRatio || 1, Q.pr), pr = prMax;
 
@@ -114,6 +118,8 @@ const sky = new SkyMesh(); sky.scale.setScalar(12000); scene.add(sky);
 const envScene = new THREE.Scene(); const envSky = new SkyMesh(); envSky.scale.setScalar(1000); envScene.add(envSky);
 const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;
 const stars = makeStars(); stars.visible = false; scene.add(stars);
+sky.showSunDisc.value = 0; // the sky shader's sun is twice the real size: sky.js draws a true-size, limb-darkened one
+const sunMoon = new SunMoon(scene);
 const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xbcd3ee, 0x4a4030, 0.5); scene.add(hemi);
 const lightDir = new THREE.Vector3(0, 1, 0);
@@ -141,8 +147,10 @@ function applyAtmosphere() {
     s.cloudCoverage.value = loc.overcast ? 0.85 : tk === 'night' ? 0.15 : loc.clouds ?? 0.38;
     s.cloudDensity.value = loc.overcast ? 0.75 : 0.45;
   }
-  if (T.moon) { const me = T.moon.el * D, ma = T.moon.az * D; lightDir.set(Math.cos(me) * Math.sin(ma), Math.sin(me), Math.cos(me) * Math.cos(ma)); }
+  const mspec = T.moon || T.moonSky, mdir = mspec ? new THREE.Vector3(Math.cos(mspec.el * D) * Math.sin((mspec.az + ((loc.id.charCodeAt(2) * 7) % 20) - 10) * D), Math.sin(mspec.el * D), Math.cos(mspec.el * D) * Math.cos((mspec.az + ((loc.id.charCodeAt(2) * 7) % 20) - 10) * D)) : null;
+  if (T.moon) lightDir.copy(mdir);
   else lightDir.copy(sdir);
+  sunMoon.set(sdir, mdir, tk === 'night', !!loc.overcast, tk === 'sunset' || tk === 'morning');
   world.grassSun.value.copy(sun.color).multiplyScalar(sun.intensity * 0.3 * Math.max(0.15, lightDir.y + 0.35)); world.grassAmbC.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.55).addScalar(tk === 'night' ? 0 : 0.04);
   sun.color.set(T.sun); sun.intensity = T.sunI * (loc.overcast ? 0.4 : 1);
   hemi.color.set(T.hemi); hemi.groundColor.set(loc.col.g1).multiplyScalar(0.45); hemi.intensity = T.hemiI * (loc.overcast ? 2.2 : 1);
@@ -197,11 +205,11 @@ function updateHeadlights() {
 function spawnCar() {
   if (carMesh) { scene.remove(carMesh.root); disposeObj(carMesh.root); }
   carDef = CARS[S.car]; carCls = CLASSES[carDef.cls];
-  carMesh = buildCar(carDef);
+  carMesh = buildCar(carDef, { fwdBias: classModel(carCls.key).fwdBias });
   scene.add(carMesh.root);
   veh = new Vehicle(carDef, carCls, carMesh.dims);
   veh.pitchMul = carCls.pitch || 1;
-  if (audio.ctx) audio.setEngine(carCls.sound);
+  if (audio.ctx) audio.setEngine(carCls.sound, carCls);
   const d = carMesh.dims;
   headL.forEach((l, k) => {
     const x = k === 2 ? 0 : (k ? -1 : 1) * d.W * 0.32;
@@ -310,14 +318,23 @@ const input = {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
       if (!p || !p.connected) continue;
-      const ax = p.axes[0] || 0; gs = Math.abs(ax) > 0.1 ? -Math.sign(ax) * (Math.abs(ax) - 0.1) / 0.9 : 0;
-      gt = p.buttons[7]?.value || 0; gb = p.buttons[6]?.value || 0;
-      if (p.buttons[0]?.pressed || p.buttons[1]?.pressed) hb = true;
-      const pressed = i => p.buttons[i]?.pressed && !this.gpPrev[i];
-      if (pressed(3)) onKey('KeyC'); if (pressed(2)) onKey('KeyR'); if (pressed(9)) onKey('Escape');
-      if (pressed(12) || pressed(13)) onKey('KeyH');
+      const pressed = i => p.buttons[i]?.pressed && !this.gpPrev[i], released = i => !p.buttons[i]?.pressed && this.gpPrev[i];
+      if (!padSeen) { padSeen = true; $('padHint').hidden = false; }
+      // Select / View: a tap changes the camera view (a long hold stays with the library's controller menu)
+      if (pressed(8)) this.selT = performance.now();
+      if (released(8) && performance.now() - (this.selT || 0) < 600) onKey('KeyV');
+      const ui = padUI();
+      if (ui) padMenu(p, ui, pressed, dt);
+      else {
+        const ax = p.axes[0] || 0; gs = Math.abs(ax) > 0.1 ? -Math.sign(ax) * (Math.abs(ax) - 0.1) / 0.9 : 0;
+        gt = p.buttons[7]?.value || 0; gb = p.buttons[6]?.value || 0;
+        if (gt < 0.04) gt = 0; if (gb < 0.04) gb = 0; // resting triggers on some pads report a little pressure
+        if (p.buttons[0]?.pressed || p.buttons[1]?.pressed) hb = true;
+        if (pressed(3)) onKey('KeyC'); if (pressed(2)) onKey('KeyR'); if (pressed(9)) onKey('Escape');
+        if (pressed(12) || pressed(13)) onKey('KeyH');
+        if (Math.abs(gs) > 0.01 || gt > 0.02 || gb > 0.02) this.analog = true;
+      }
       this.gpPrev = p.buttons.map(b => b.pressed);
-      if (Math.abs(gs) > 0.01 || gt > 0.02 || gb > 0.02) this.analog = true;
       break;
     }
     const digital = (left ? 1 : 0) - (right ? 1 : 0);
@@ -348,8 +365,86 @@ for (const b of document.querySelectorAll('#touch button')) {
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
 }
 
+// ---------------- controller in the menus: D-pad or stick to move, A select, B back, LB/RB tabs, Start go ----------------
+let padSeen = false, padFocus = null;
+const padNav = { dir: null, t: 0 };
+function padUI() {
+  if (!$('results').hidden) return $('results');
+  if (!$('pause').hidden) return $('pause');
+  if (state === 'menu' && !$('menu').hidden) return $('menu');
+  return null;
+}
+function padItems(root) {
+  return [...root.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent !== null && b.getClientRects().length);
+}
+function padSetFocus(el) {
+  if (padFocus && padFocus !== el) padFocus.classList.remove('padf');
+  padFocus = el; if (!el) return;
+  el.classList.add('padf'); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function padStart(root) {
+  const items = padItems(root);
+  if (root.id === 'menu') return $('goBtn');
+  return items.find(b => b.classList.contains('go')) || items[0];
+}
+function padMove(root, dx, dy) {
+  const items = padItems(root);
+  if (!padFocus || !root.contains(padFocus) || padFocus.offsetParent === null) { padSetFocus(padStart(root)); return; }
+  const a = padFocus.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bs = Infinity;
+  for (const b of items) {
+    if (b === padFocus) continue;
+    const r = b.getBoundingClientRect(), bx = r.left + r.width / 2, by = r.top + r.height / 2;
+    const along = (bx - ax) * dx + (by - ay) * dy, across = Math.abs((bx - ax) * dy - (by - ay) * dx);
+    if (along < 6) continue;
+    const sc = along + across * 2.4;
+    if (sc < bs) { bs = sc; best = b; }
+  }
+  if (best) padSetFocus(best);
+}
+function padTab(step) {
+  const tabs = [...$('tabs').children], i = tabs.findIndex(t => t.classList.contains('on'));
+  const t = tabs[(i + step + tabs.length) % tabs.length]; t.click();
+  const pane = $('tab-' + t.dataset.tab);
+  padSetFocus(pane.querySelector('button.on') || padItems(pane)[0] || t);
+}
+function padPress(el) {
+  const parent = el.parentElement, data = { ...el.dataset }, keys = Object.keys(data);
+  el.click();
+  if (!document.contains(el) && parent && keys.length) { // the list was redrawn: find the same choice again
+    const again = [...parent.querySelectorAll('button')].find(b => keys.every(k => b.dataset[k] === data[k]));
+    if (again) padSetFocus(again);
+  }
+}
+function padMenu(p, root, pressed, dt) {
+  const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+  let dir = null;
+  if (p.buttons[12]?.pressed || ay < -0.55) dir = 'u'; else if (p.buttons[13]?.pressed || ay > 0.55) dir = 'd';
+  else if (p.buttons[14]?.pressed || ax < -0.55) dir = 'l'; else if (p.buttons[15]?.pressed || ax > 0.55) dir = 'r';
+  if (dir !== padNav.dir) { padNav.dir = dir; padNav.t = 0.38; if (dir) step(dir); }
+  else if (dir) { padNav.t -= dt; if (padNav.t <= 0) { padNav.t = 0.11; step(dir); } }
+  function step(d) { padMove(root, d === 'l' ? -1 : d === 'r' ? 1 : 0, d === 'u' ? -1 : d === 'd' ? 1 : 0); }
+  // right stick scrolls long lists
+  const ry = p.axes[3] || 0;
+  if (Math.abs(ry) > 0.2) { const pane = root.querySelector('.pane:not([hidden])') || root.querySelector('.card'); if (pane) pane.scrollTop += ry * dt * 900; }
+  const fresh = !padFocus || !root.contains(padFocus) || padFocus.offsetParent === null;
+  if (fresh && (pressed(0) || pressed(1))) { padSetFocus(padStart(root)); return; } // the first press only shows where you are
+  if (pressed(0) && !fresh) padPress(padFocus);
+  if (root.id === 'menu') {
+    if (pressed(4)) padTab(-1); if (pressed(5)) padTab(1);
+    if (pressed(9) && !building) { padSetFocus(null); startRace(); }
+    if (pressed(1)) padSetFocus([...$('tabs').children].find(t => t.classList.contains('on')));
+    if (pressed(3)) $('randBtn').click();
+  } else if (root.id === 'pause') {
+    if (pressed(1) || pressed(9)) { padSetFocus(null); setPaused(false); }
+  } else if (root.id === 'results') {
+    if (pressed(9)) { padSetFocus(null); $('rRetry').click(); }
+    if (pressed(1)) { padSetFocus(null); $('rMenu').click(); }
+  }
+}
+
 // ---------------- camera rig ----------------
-// ---------------- camera rig: 224 views from cameras.js ----------------
+// ---------------- camera rig: 324 views from cameras.js ----------------
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _m1 = new THREE.Matrix4(), _o = new THREE.Vector3(), _upY = new THREE.Vector3(0, 1, 0);
 const rig = {
   pos: new THREE.Vector3(), yaw: 0, shake: 0, init: false, orbit: 0, mountQ: new Map(), trk: null,
@@ -377,20 +472,21 @@ const rig = {
     };
     switch (spec.t) {
       case 'chase':
-        follow(_v2.set(p.x - dx * spec.d * sk, p.y + spec.h * sk, p.z - dz * spec.d * sk), spec.k);
+        follow(_v2.set(p.x - dx * spec.d * sk - dz * (spec.side || 0) * sk, p.y + spec.h * sk, p.z - dz * spec.d * sk + dx * (spec.side || 0) * sk), spec.k);
         camera.position.x += jx * 0.05; camera.position.y += jy * 0.05;
         camera.lookAt(p.x + dx * 3 * sk, p.y + 0.85 * sk * Math.min(1, spec.h / 1.5), p.z + dz * 3 * sk);
+        if (spec.fov) fov = spec.fov + clamp(sp / 55, 0, 1) * 6;
         break;
       case 'orbit': {
         const yw = this.yaw + spec.yaw;
         follow(_v2.set(p.x - Math.sin(yw) * spec.d * sk, p.y + spec.h * sk, p.z - Math.cos(yw) * spec.d * sk), 9);
-        camera.lookAt(p.x, p.y + 0.35, p.z); fov = 52;
+        camera.lookAt(p.x, p.y + (spec.lookH ?? 0.35), p.z); fov = spec.fov || 52;
         break;
       }
       case 'heli': {
         const rx = -dz, rz = dx; // right of travel
         follow(_v2.set(p.x - dx * spec.back + rx * spec.side, p.y + spec.h, p.z - dz * spec.back + rz * spec.side), 2.5, 1.5);
-        camera.lookAt(p.x, p.y, p.z); fov = 45;
+        camera.lookAt(p.x, p.y, p.z); fov = spec.fov || 45;
         break;
       }
       case 'top':
@@ -430,6 +526,7 @@ const rig = {
 };
 
 // ---------------- game state ----------------
+let testLook = null; // test hook: point the camera along a direction
 let state = 'boot', booted = false, paused = false, photo = false, hudOff = false;
 let race = null, rec = [], recT = 0, ghost = null, replay = null, cdT = 0, noteIdx = 0, finT = 0, flipT = 0, lastBeep = 0;
 const DT = 1 / 240;
@@ -448,7 +545,7 @@ function saveBest(key, data) {
 }
 
 function startRace() {
-  audio.init(); audio.setMuted(!S.sound); audio.voice = S.voice; audio.setEngine(carCls.sound);
+  audio.init(); audio.setMuted(!S.sound); audio.voice = S.voice; audio.setEngine(carCls.sound, carCls);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('replayBar').hidden = true;
   $('hud').hidden = false; $('touch').hidden = !isTouch;
   camera.clearViewOffset();
@@ -461,7 +558,7 @@ function startRace() {
   if (ghost) {
     if (ghostDefIdx !== ghost.car || !ghostMesh) {
       if (ghostMesh) { scene.remove(ghostMesh.root); disposeObj(ghostMesh.root); }
-      ghostMesh = buildCar(CARS[ghost.car] || CARS[0], { ghost: true }); ghostDefIdx = ghost.car; scene.add(ghostMesh.root);
+      { const gd = CARS[ghost.car] || CARS[0]; ghostMesh = buildCar(gd, { ghost: true, fwdBias: classModel(gd.cls).fwdBias }); } ghostDefIdx = ghost.car; scene.add(ghostMesh.root);
     }
     ghostMesh.root.visible = true;
   } else if (ghostMesh) ghostMesh.root.visible = false;
@@ -470,7 +567,7 @@ function startRace() {
   $('hDelta').textContent = ''; $('hNotes').innerHTML = ''; lastNotesKey = '';
   for (const u of $('hProg').querySelectorAll('u')) u.remove();
   for (const s of world.splits) { const u = document.createElement('u'); u.style.left = ((s - world.startS) / (world.finishS - world.startS) * 100) + '%'; $('hProg').appendChild(u); }
-  $('hHint').textContent = isTouch ? '' : 'Space handbrake · C camera · R reset · Esc pause';
+  $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · R reset · Esc pause';
   rig.init = false; state = 'countdown'; cdT = 3.6; lastBeep = 4; paused = false;
   if (world.notes[0]) setTimeout(() => state === 'countdown' && audio.say('Stage ' + stageName() + '. ' + world.notes[0].text), 300);
 }
@@ -500,6 +597,7 @@ function showResults() {
   const rows = [];
   r.splits.forEach((t, k) => rows.push([`Split ${k + 1}`, fmt(t) + (b && b.splits && b.splits[k] ? ` <span class="${t <= b.splits[k] ? 'good' : 'bad'}">${fmtD(t - b.splits[k])}</span>` : '')]));
   rows.push(['Top speed', spdText(r.top)]); rows.push(['Penalties', r.pen ? `+${r.pen} s (${r.resets} reset${r.resets > 1 ? 's' : ''})` : 'None']);
+  rows.push(['Damage', veh.damage > 0.005 ? Math.round(veh.damage * 100) + '%' : 'None']);
   rows.push(['Stage length', (world.finishS - world.startS > 0 ? ((world.finishS - world.startS) / 1000).toFixed(2) : '0') + ' km']);
   $('resRows').innerHTML = rows.map(([a, c]) => `<div><span>${a}</span><span>${c}</span></div>`).join('');
   $('results').hidden = false; $('touch').hidden = true;
@@ -510,7 +608,7 @@ const spdText = v => S.units === 'mph' ? Math.round(v * 2.237) + ' mph' : Math.r
 function resetCar(pen = 5) {
   const i = clamp(world.nearestIdx(veh.pos.x, veh.pos.z, carIdx, 60), 2, world.n - 3);
   const h = world.HD[i];
-  veh.place(world.X[i], world.Y[i] + veh.dims.cogH + 0.35, world.Z[i], h);
+  veh.place(world.X[i], world.Y[i] + veh.dims.cogH + 0.35, world.Z[i], h, true);
   carIdx = i; flipT = 0;
   for (let w = 0; w < 4; w++) skids.lift(w);
   if (race && state === 'race' && pen) { race.pen += pen; race.resets++; showMsg(`+${pen}s<small>RESET</small>`, 1200); }
@@ -544,7 +642,7 @@ function onKey(code) {
     if (['race', 'countdown', 'finished'].includes(state)) setPaused(!paused);
     return;
   }
-  if (code === 'KeyC' && !paused) setCam(S.cam + (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1));
+  if ((code === 'KeyC' || code === 'KeyV') && !paused) setCam(S.cam + (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1));
   if (code === 'KeyR' && state === 'race' && !paused) resetCar(5);
   if (code === 'KeyH') { hudOff = !hudOff; $('hud').classList.toggle('off', hudOff); }
   if (code === 'KeyF') { const f = $('hFps'); f.hidden = !f.hidden; }
@@ -787,6 +885,7 @@ function tick(dt, draw) {
       rig.orbit += dt * 0.1;
       const p = veh.pos; camera.position.set(p.x + Math.sin(rig.orbit) * 9, p.y + 2.5, p.z + Math.cos(rig.orbit) * 9); camera.lookAt(p); rig.setFov(45);
     } else rig.update(dt, S.cam);
+    if (testLook) { camera.lookAt(camera.position.x + testLook[0], camera.position.y + testLook[1], camera.position.z + testLook[2]); rig.setFov(testLook[3] || camera.fov); }
   } else if (photo) {
     const p = veh.pos, o = photoCam;
     camera.position.set(p.x + Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist, p.y + Math.sin(o.pitch) * o.dist + 0.4, p.z + Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist);
@@ -815,7 +914,7 @@ function tick(dt, draw) {
     world.updateTraffic(state === 'replay' ? 0 : dt, ps, world.T ? world.lateral(veh.pos.x, veh.pos.z, carIdx) : 0, veh ? veh.speed : 0, veh.pos.x, veh.pos.z);
   }
   sky.position.copy(camera.position);
-  stars.position.copy(camera.position);
+  stars.position.copy(camera.position); sunMoon.update(camera);
   audio.update(veh, dt, state === 'race' || state === 'countdown' || state === 'finished' || state === 'replay');
 
   // HUD
@@ -828,6 +927,15 @@ function tick(dt, draw) {
     const arc = $('hRpmArc'); arc.style.strokeDashoffset = 100 - rp * 100; arc.style.stroke = rp > 0.92 ? '#ff5a1f' : '#fff';
     if (race) $('hBar').style.width = clamp((race.s - world.startS) / (world.finishS - world.startS) * 100, 0, 100) + '%';
     hudT += dt;
+    if (hudT > 0.1) {
+      const col = t => t < 0.45 ? '#5aa9ff' : t < 0.55 ? '#8fd0ff' : t <= 0.9 ? '#3fd07a' : t < 1.05 ? '#ffb000' : '#ff4b4b';
+      for (let k = 0; k < 4; k++) $('hT' + k).setAttribute('fill', col(veh.wheels[k].temp - veh.wheels[k].tempOff));
+      const bt = Math.max(veh.brakeT[0], veh.brakeT[1]);
+      $('hBrk').textContent = veh.fade < 0.97 ? 'Brakes fading' : bt > 0.45 ? 'Brakes hot' : 'Brakes OK';
+      $('hBrk').style.color = veh.fade < 0.97 ? 'var(--bad)' : bt > 0.45 ? '#ffb000' : '';
+      $('hDmg').textContent = veh.damage > 0.005 ? `Damage ${Math.round(veh.damage * 100)}%` : 'No damage';
+      $('hDmg').style.color = veh.damage > 0.1 ? 'var(--bad)' : '';
+    }
     if (hudT > 0.1 && mini) { hudT = 0; const [a, b] = mini.f(veh.pos.x, veh.pos.z); const c = $('hMiniC'); c.setAttribute('cx', a); c.setAttribute('cy', b); if (ghost && ghostMesh.root.visible) { const [ga, gb] = mini.f(ghostMesh.root.position.x, ghostMesh.root.position.z); $('hMiniG').setAttribute('cx', ga); $('hMiniG').setAttribute('cy', gb); } else $('hMiniG').setAttribute('cx', -20); }
   }
 
@@ -919,8 +1027,8 @@ function renderCars() {
 }
 function renderStats() {
   const c = CARS[S.car], k = CLASSES[c.cls], kw = k.kw * (c.kw || 1), mass = k.mass * (c.mass || 1), grip = k.grip * (c.grip || 1);
-  const rows = [['Power', kw / 400, Math.round(kw * 1.341) + ' hp'], ['Weight', mass / 1300, Math.round(mass) + ' kg'], ['Power/weight', (kw / mass) / 0.36, (kw / mass * 1000 / 1000).toFixed(2)], ['Grip', (grip - 0.8) / 0.3, Math.round(grip * 100)], ['Top speed', k.top / 60, Math.round(k.top * 3.6) + ' km/h']];
-  $('carStats').innerHTML = rows.map(([a, v, t]) => `<div class="stat"><span>${a}</span><i><s style="width:${clamp(v, 0.05, 1) * 100}%"></s></i><em>${t}</em></div>`).join('') + `<div class="stat"><span>Drive</span><span style="grid-column:span 2">${c.drive || k.drive} · ${k.gears}-speed sequential</span></div>`;
+  const rows = [['Power', kw / 400, Math.round(kw * 1.341) + ' hp'], ['Weight', mass / 1300, Math.round(mass) + ' kg'], ['Power/weight', (kw / mass) / 0.36, (kw / mass * 1000 / 1000).toFixed(2)], ['Grip', (grip - 0.8) / 0.3, Math.round(grip * 100)], ['Top speed', estimateTop(c, k, c.cls) / 60, '≈' + Math.round(estimateTop(c, k, c.cls) * 3.6) + ' km/h']];
+  $('carStats').innerHTML = rows.map(([a, v, t]) => `<div class="stat"><span>${a}</span><i><s style="width:${clamp(v, 0.05, 1) * 100}%"></s></i><em>${t}</em></div>`).join('') + `<div class="stat"><span>Drive</span><span style="grid-column:span 2">${c.drive || k.drive} · ${k.gears === 1 ? 'single-speed electric' : k.gears + '-speed sequential'} · ${Math.round(classModel(c.cls).fwdBias * 100)}% front weight</span></div>`;
 }
 let camGroup = null;
 function renderCams() {
@@ -995,8 +1103,8 @@ window.claude?.hot?.snapshot?.(() => ({ ...S }));
 
 async function start(data) {
   if (data && typeof data === 'object') for (const k of Object.keys(S)) if (k in data) S[k] = data[k];
-  if (!S.camperDefault) { S.car = CARS.findIndex(c => c.cls === 'rv'); S.camperDefault = 1; saveSettings(); }
   if (!CARS[S.car]) S.car = 0; if (!LOCATIONS[S.loc]) S.loc = 0; if (!CAMS[S.cam]) S.cam = 0;
+  $('modelInfo').textContent = `${countParameters(Object.keys(CLASSES), Object.keys(STYLES))} tuned values drive the physics: air density by altitude, quadratic and sideways aero drag, rolling resistance and loose-surface plowing, engine braking, turbo lag, active centre and limited-slip differentials, weight distribution, progressive springs, bump and rebound damping, anti-roll bars, Ackermann steering, toe and camber, tyre load sensitivity, relaxation, temperature and wear, loose road edges and ice or mud patches, brake bias, heat and fade, damage, and hill hold.`;
   bootProg(0.03, 'Loading West Virginia roads');
   await loadWVIndex();
   if (!WV && LOCATIONS[S.loc].real) S.loc = 0;
@@ -1028,6 +1136,6 @@ async function start(data) {
   $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500);
   window.__apex = { world, get veh() { return veh; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
     advance(sec, draw = true) { manual = true; const n = Math.round(sec * 60); for (let i = 0; i < n; i++) tick(1 / 60, false); if (draw) tick(1 / 60, true); },
-    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; spawnCar(); }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, get race() { return race; }, initGPU };
+    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, get race() { return race; }, initGPU };
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
