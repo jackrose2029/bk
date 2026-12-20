@@ -162,6 +162,36 @@ LOCATIONS.push({ id: 'wy', name: 'Wyoming', title: 'Real roads · 23 counties', 
   road: { base: '#a49278', dark: '#6e604e', light: '#c6b498' }, dust: '#baa88c',
   mu: 0.75, B: 6, offMu: 0.52, rough: 0.06, bankK: 0, snowBank: 0, mountains: 1200, fog: 0.7,
   sky: { t: 2.4, r: 1.1 }, time: 'morning', stages: [] });
+// Hawaii: real county roads from OpenStreetMap; volcanic slopes, red earth and lush green, the ocean all round
+LOCATIONS.push({ id: 'hi', name: 'Hawaii', title: 'Real roads · 5 counties', real: true, dir: 'hi', surface: 'gravel', roadW: 5.8, len: [0, 0],
+  amp: 120, scale: 900, ridgeAmp: 55, detail: 2.8, smoothM: 22, maxGrade: 0.13, crests: 1.1, crestH: 1.1,
+  curves: { rmin: 22, rmax: 180, straight: 0.25, slen: 1, hairpin: 0.08 }, water: 0.3,
+  trees: { types: ['eucalyptus', 'acacia', 'bush', 'eucalyptus'], density: 0.9, far: 0.7 }, rocks: 0.7,
+  grass: { density: 1.1, base: '#2c5a1c', tip: '#9ac650' },
+  col: { g1: '#3f7a2a', g2: '#6a8c3a', rock: '#3a3632', verge: '#8a4e32', bed: '#5a3428' },
+  road: { base: '#8e5a3e', dark: '#5e3a28', light: '#b2765a' }, dust: '#a86a4a',
+  mu: 0.77, B: 6, offMu: 0.52, rough: 0.06, bankK: 0, snowBank: 0, mountains: 1400, fog: 0.8,
+  sky: { t: 3, r: 1.4 }, time: 'morning', stages: [] });
+// Delaware: real county roads from OpenStreetMap; flat farmland, woods and marsh along the bay
+LOCATIONS.push({ id: 'de', name: 'Delaware', title: 'Real roads · 3 counties', real: true, dir: 'de', surface: 'gravel', roadW: 6.2, len: [0, 0],
+  amp: 14, scale: 1100, ridgeAmp: 5, detail: 1.4, smoothM: 30, maxGrade: 0.06, crests: 0.6, crestH: 0.8,
+  curves: { rmin: 40, rmax: 300, straight: 0.4, slen: 1.3, hairpin: 0 }, water: 0.2,
+  trees: { types: ['oak', 'pine', 'oak', 'birch'], density: 0.8, far: 0.6 }, rocks: 0.05,
+  grass: { density: 1.0, base: '#3a5420', tip: '#a8b25a' },
+  col: { g1: '#5a7a30', g2: '#7a8a40', rock: '#7a7266', verge: '#8a7e58', bed: '#5c5446' },
+  road: { base: '#968268', dark: '#655544', light: '#b9a68c' }, dust: '#ac9a80',
+  mu: 0.78, B: 6, offMu: 0.55, rough: 0.04, bankK: 0, snowBank: 0, mountains: 60, fog: 0.85,
+  sky: { t: 3.5, r: 1.35 }, time: 'noon', stages: [] });
+// Washington, D.C.: real streets from OpenStreetMap, by ward; city avenues, Rock Creek's woods and the river
+LOCATIONS.push({ id: 'dc', name: 'Washington, D.C.', title: 'Real streets · 8 wards', real: true, dir: 'dc', unit: 'Ward', surface: 'gravel', roadW: 7.0, len: [0, 0],
+  amp: 22, scale: 900, ridgeAmp: 8, detail: 1.6, smoothM: 24, maxGrade: 0.08, crests: 0.6, crestH: 0.8,
+  curves: { rmin: 30, rmax: 240, straight: 0.4, slen: 1.2, hairpin: 0 }, water: 0.08,
+  trees: { types: ['oak', 'oak', 'birch'], density: 0.7, far: 0.5 }, rocks: 0.05,
+  grass: { density: 0.8, base: '#2e4c1e', tip: '#8aa84a' },
+  col: { g1: '#4e742e', g2: '#6a843a', rock: '#7a7468', verge: '#8a8a84', bed: '#5c5850' },
+  road: { base: '#968268', dark: '#655544', light: '#b9a68c' }, dust: '#a09888',
+  mu: 0.8, B: 6, offMu: 0.55, rough: 0.03, bankK: 0, snowBank: 0, mountains: 40, fog: 0.85,
+  sky: { t: 3.5, r: 1.35 }, time: 'noon', stages: [] });
 // Greenland: the roads in and around its towns, by municipality; rocky tundra, no trees, snow on the hills
 LOCATIONS.push({ id: 'gl', name: 'Greenland', title: 'Real roads · 6 municipalities', real: true, dir: 'gl', unit: 'Municipality', surface: 'gravel', roadW: 5.6, len: [0, 0],
   amp: 60, scale: 600, ridgeAmp: 34, detail: 3.0, smoothM: 20, maxGrade: 0.14, crests: 1.0, crestH: 1.0,
