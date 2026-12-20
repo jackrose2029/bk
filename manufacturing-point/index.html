@@ -9,7 +9,7 @@
 <!-- Manufacturing Point Plant Simulator — Release 1.0 (official). Produced by Jack Orville Rose Jr. -->
 <meta charset="utf-8">
 <script>/* build stamp: if a newer build is on the server than this (possibly cached) page, reload once with a cache-busting query */
-window.MP_BUILD='2026-12-20-r43';window.MP_RELEASE='1.1.0';window.MP_UPDATED='2026-12-20T04:15:00Z';(function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||!j.build||j.build===window.MP_BUILD)return;var k='mp.reloadFor';if(sessionStorage.getItem(k)===j.build)return;sessionStorage.setItem(k,j.build);var u=new URL(location.href);u.searchParams.set('b',j.build);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+window.MP_BUILD='2026-12-20-r44';window.MP_RELEASE='1.1.0';window.MP_UPDATED='2026-12-20T05:20:00Z';(function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||!j.build||j.build===window.MP_BUILD)return;var k='mp.reloadFor';if(sessionStorage.getItem(k)===j.build)return;sessionStorage.setItem(k,j.build);var u=new URL(location.href);u.searchParams.set('b',j.build);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Manufacturing Point Plant Simulator</title>
 <meta name="description" content="Manufacturing Point: a 3D industrial campus simulator. Run production lines, answer alarms, explore over 2,000 stations and learn quality and safety with practice games and courses.">
@@ -187,13 +187,13 @@ var q=new URLSearchParams(location.search).get('gpu');if(q&&!/^(auto|webgpu|webg
 var pref=q||LS.p||'auto',has=!!(navigator.gpu&&window.isSecureContext),bad=LS.b===navigator.userAgent;
 var use=has&&!bad&&pref!=='webgl';
 window.MP_GPU={pref:pref,want:use,api:use?'webgpu':'webgl',has:has,bad:bad};
-var B='./vendor/three/build/',A='./vendor/three/addons/',L='./vendor/libs/';
+var B='./vendor/three-r187/build/',A='./vendor/three-r187/addons/',L='./vendor/libs/';
 var im={"three/webgpu":B+"three.webgpu.min.js","three/tsl":B+"three.tsl.min.js","three/addons/":A,"three/examples/jsm/":A,
  "three-mesh-bvh":L+"three-mesh-bvh.js","three-mesh-bvh/webgpu":L+"three-mesh-bvh-webgpu.js","three-gpu-pathtracer/webgpu":L+"pathtracer-webgpu.js",
  "postprocessing":L+"postprocessing.js","n8ao":L+"n8ao.js","stats-gl":L+"stats-gl.js","camera-controls":L+"camera-controls.js","meshoptimizer/decoder":L+"meshopt-decoder.js"};
-if(use){var post='./gpu/post.js?v=2';im["three"]="./gpu/three.js?v=2";
+if(use){var post='./gpu/post.js?v=3';im["three"]="./gpu/three.js?v=3";
  ["EffectComposer","RenderPass","UnrealBloomPass","OutputPass","ShaderPass","GTAOPass"].forEach(function(n){im["three/addons/postprocessing/"+n+".js"]=post;});
- im["three/addons/objects/Sky.js"]="./gpu/sky.js?v=2";}
+ im["three/addons/objects/Sky.js"]="./gpu/sky.js?v=3";}
 else im["three"]=B+"three.module.min.js";
 document.write('<script type="importmap">'+JSON.stringify({imports:im})+'<\/script>');
 document.addEventListener('DOMContentLoaded',function(){var sel=document.getElementById('gpuSel');if(!sel)return;var G=window.MP_GPU;
