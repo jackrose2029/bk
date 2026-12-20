@@ -6,49 +6,72 @@
   if (G.RallyDrone) return;
   const cl = (v, a, b) => v < a ? a : v > b ? b : v, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-  function build(T) {
-    const g = new T.Group(); g.name = 'camera-drone';
-    const M = (c, o = {}) => new (T.MeshStandardMaterial || T.MeshLambertMaterial)(Object.assign({ color: c, roughness: 0.55, metalness: 0.25 }, o));
-    const glow = (c) => new T.MeshBasicMaterial({ color: c });
-    const body = M(0x23272d), trim = M(0xff6a13), dark = M(0x111316, { roughness: 0.8 }), metal = M(0x9aa1a8, { metalness: 0.7, roughness: 0.35 });
-    const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
-    const cyl = (r1, r2, h, m, n = 14) => new T.Mesh(new T.CylinderGeometry(r1, r2, h, n), m);
-    box(0.46, 0.14, 0.62, body);                       // main body
-    box(0.34, 0.08, 0.4, trim, 0, 0.1, -0.02);         // orange top shell
-    box(0.2, 0.06, 0.12, dark, 0, 0.12, 0.2);          // GPS puck
-    box(0.3, 0.1, 0.18, dark, 0, -0.02, -0.36);        // battery
+  // what the drone is built from. Engines that bundle a trimmed three.js only hand over a few classes, so the rest is
+  // found through the scene itself, and the shapes are made here
+  function kit(T, scene) {
+    const proto = (o) => Object.getPrototypeOf(o.constructor.prototype).constructor;
+    const Group = T.Group || T.Object3D || (scene && proto(scene));
+    const V3 = T.Vector3 || (scene && scene.position.constructor);
+    let Lit = T.MeshStandardMaterial || T.MeshLambertMaterial || T.MeshPhongMaterial;
+    if (!Lit && scene) scene.traverse((o) => { if (!Lit && o.isMesh && o.material && (o.material.isMeshStandardMaterial || o.material.isMeshLambertMaterial || o.material.isMeshPhongMaterial)) Lit = o.material.constructor; });
+    const std = !!(Lit && Lit.prototype && Lit.prototype.isMeshStandardMaterial);
+    const mat = (c, o = {}) => Lit ? new Lit(Object.assign({ color: c }, std ? { roughness: o.roughness ?? 0.55, metalness: o.metalness ?? 0.25 } : {})) : new T.MeshBasicMaterial({ color: c });
+    const geo = (pos, nor, idx) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); return g; };
+    const box = (w, h, d) => { const P = [], N = [], I = []; const F = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], S = [w / 2, h / 2, d / 2];
+      for (const n of F) { const a = n[0] ? 1 : 0, u = [n[1] || n[2] ? 1 : 0, 0, 0], v = [0, 0, 0]; const ax = n.findIndex((x) => x), o1 = (ax + 1) % 3, o2 = (ax + 2) % 3; const b = P.length / 3;
+        for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const c = [0, 0, 0]; c[ax] = n[ax] * S[ax]; c[o1] = p * S[o1]; c[o2] = q * S[o2]; P.push(...c); N.push(...n); }
+        if (n[ax] > 0) I.push(b, b + 1, b + 2, b, b + 2, b + 3); else I.push(b, b + 2, b + 1, b, b + 3, b + 2); void a; void u; void v; }
+      return geo(P, N, I); };
+    const cyl = (r1, r2, h, n = 14) => { const P = [], N = [], I = [];
+      for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); P.push(c * r1, h / 2, s * r1, c * r2, -h / 2, s * r2); N.push(c, 0, s, c, 0, s); }
+      for (let i = 0; i < n; i++) { const k = i * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      for (const [y, r, ny] of [[h / 2, r1, 1], [-h / 2, r2, -1]]) { const c0 = P.length / 3; P.push(0, y, 0); N.push(0, ny, 0); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; P.push(Math.cos(a) * r, y, Math.sin(a) * r); N.push(0, ny, 0); } for (let i = 0; i < n; i++) ny > 0 ? I.push(c0, c0 + i + 2, c0 + i + 1) : I.push(c0, c0 + i + 1, c0 + i + 2); }
+      return geo(P, N, I); };
+    const ball = (r, n = 8) => { const P = [], N = [], I = [];
+      for (let j = 0; j <= n; j++) { const t = j / n * Math.PI; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, x = Math.sin(t) * Math.cos(a), y = Math.cos(t), z = Math.sin(t) * Math.sin(a); P.push(x * r, y * r, z * r); N.push(x, y, z); } }
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; I.push(a, a + 1, b, b, a + 1, b + 1); }
+      return geo(P, N, I); };
+    return { Group, V3, mat, basic: (c, o = {}) => new T.MeshBasicMaterial(Object.assign({ color: c }, o)), box, cyl, ball, Mesh: T.Mesh };
+  }
+
+  function build(T, scene) {
+    const K = kit(T, scene), g = new K.Group(); g.name = 'camera-drone';
+    const body = K.mat(0x23272d), trim = K.mat(0xff6a13), dark = K.mat(0x111316, { roughness: 0.8 }), metal = K.mat(0x9aa1a8, { metalness: 0.7, roughness: 0.35 });
+    const mesh = (geo, m, x = 0, y = 0, z = 0, parent = g) => { const o = new K.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
+    mesh(K.box(0.46, 0.14, 0.62), body);                     // main body
+    mesh(K.box(0.34, 0.08, 0.4), trim, 0, 0.1, -0.02);       // orange top shell
+    mesh(K.box(0.2, 0.06, 0.12), dark, 0, 0.12, 0.2);        // GPS puck
+    mesh(K.box(0.3, 0.1, 0.18), dark, 0, -0.02, -0.36);      // battery
     const rotors = [];
     for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const ax = sx * 0.62, az = sz * 0.58, len = Math.hypot(ax, az);
-      const arm = cyl(0.03, 0.035, len, body, 8); arm.rotation.z = Math.PI / 2; arm.rotation.y = -Math.atan2(az, ax);
-      arm.position.set(ax / 2, 0, az / 2); g.add(arm);
-      const motor = cyl(0.06, 0.07, 0.1, metal); motor.position.set(ax, 0.05, az); g.add(motor);
-      const hub = new T.Group(); hub.position.set(ax, 0.11, az); g.add(hub);
-      for (const r of [0, Math.PI / 2]) { const b = new T.Mesh(new T.BoxGeometry(0.62, 0.008, 0.05), dark); b.rotation.y = r; hub.add(b); }
-      const disc = new T.Mesh(new T.CylinderGeometry(0.33, 0.33, 0.004, 28), new T.MeshBasicMaterial({ color: 0x1a1d21, transparent: true, opacity: 0.22, depthWrite: false }));
-      hub.add(disc); rotors.push({ hub, dir: sx * sz });
-      const leg = cyl(0.015, 0.015, 0.26, dark, 6); leg.position.set(ax * 0.45, -0.18, az * 0.45); g.add(leg);
+      const arm = mesh(K.cyl(0.03, 0.035, len, 8), body, ax / 2, 0, az / 2); arm.rotation.order = 'YXZ'; arm.rotation.y = -Math.atan2(az, ax); arm.rotation.z = Math.PI / 2;
+      mesh(K.cyl(0.06, 0.07, 0.1), metal, ax, 0.05, az);      // motor
+      const hub = new K.Group(); hub.position.set(ax, 0.11, az); g.add(hub);
+      for (const r of [0, Math.PI / 2]) { const b = mesh(K.box(0.62, 0.008, 0.05), dark, 0, 0, 0, hub); b.rotation.y = r; }
+      mesh(K.cyl(0.33, 0.33, 0.004, 28), K.basic(0x1a1d21, { transparent: true, opacity: 0.22, depthWrite: false }), 0, 0, 0, hub);
+      rotors.push({ hub, dir: sx * sz });
+      mesh(K.cyl(0.015, 0.015, 0.26, 6), dark, ax * 0.45, -0.18, az * 0.45); // leg
     }
-    box(0.04, 0.03, 0.9, dark, 0.2, -0.31, 0); box(0.04, 0.03, 0.9, dark, -0.2, -0.31, 0); // landing skids
+    mesh(K.box(0.04, 0.03, 0.9), dark, 0.2, -0.31, 0); mesh(K.box(0.04, 0.03, 0.9), dark, -0.2, -0.31, 0); // landing skids
     // gimbal and camera under the nose
-    const gim = new T.Group(); gim.position.set(0, -0.16, 0.18); g.add(gim);
-    const yoke = cyl(0.05, 0.05, 0.08, metal, 10); yoke.position.y = 0.02; gim.add(yoke);
-    const cam = new T.Group(); cam.position.y = -0.07; gim.add(cam);
-    const camBody = new T.Mesh(new T.BoxGeometry(0.14, 0.12, 0.16), dark); cam.add(camBody);
-    const lens = cyl(0.045, 0.05, 0.08, metal, 16); lens.rotation.x = Math.PI / 2; lens.position.z = 0.11; cam.add(lens);
-    const glass = cyl(0.035, 0.035, 0.01, new T.MeshBasicMaterial({ color: 0x3a6bd6 }), 16); glass.rotation.x = Math.PI / 2; glass.position.z = 0.155; cam.add(glass);
+    const gim = new K.Group(); gim.position.set(0, -0.16, 0.18); g.add(gim);
+    mesh(K.cyl(0.05, 0.05, 0.08, 10), metal, 0, 0.02, 0, gim);
+    const cam = new K.Group(); cam.position.y = -0.07; gim.add(cam);
+    mesh(K.box(0.14, 0.12, 0.16), dark, 0, 0, 0, cam);
+    const lens = mesh(K.cyl(0.045, 0.05, 0.08, 16), metal, 0, 0, 0.11, cam); lens.rotation.x = Math.PI / 2;
+    const glass = mesh(K.cyl(0.035, 0.035, 0.01, 16), K.basic(0x3a6bd6), 0, 0, 0.155, cam); glass.rotation.x = Math.PI / 2;
     // navigation lights: red on the left, green on the right, a white strobe at the back
-    const red = new T.Mesh(new T.SphereGeometry(0.035, 8, 6), glow(0xff2a2a)); red.position.set(0.62, -0.02, 0.58); g.add(red);
-    const green = new T.Mesh(new T.SphereGeometry(0.035, 8, 6), glow(0x2aff5a)); green.position.set(-0.62, -0.02, 0.58); g.add(green);
-    const strobe = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), glow(0xffffff)); strobe.position.set(0, 0.02, -0.46); g.add(strobe);
+    mesh(K.ball(0.035), K.basic(0xff2a2a), 0.62, -0.02, 0.58); mesh(K.ball(0.035), K.basic(0x2aff5a), -0.62, -0.02, 0.58);
+    const strobe = mesh(K.ball(0.04), K.basic(0xffffff), 0, 0.02, -0.46);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     g.scale.setScalar(1.6); // a big cinema drone, so it reads from the chase cameras
-    return { g, rotors, gim, cam, strobe };
+    return { g, rotors, gim, cam, strobe, V3: K.V3 };
   }
 
   // one drone per scene. s: {x, y, z, yaw} of the car (yaw: 0 = facing +z), ground(x, z) -> height
-  function create(T) {
-    const parts = build(T), g = parts.g;
+  function create(T, scene) {
+    const parts = build(T, scene), g = parts.g;
     const st = { p: null, v: [0, 0, 0], car: null, cv: [0, 0, 0], t: 0, yaw: 0, tilt: [0, 0], scene: null };
     const self = {
       group: g,
@@ -88,7 +111,7 @@
       // puts a camera at the drone's lens, looking at the car; gives back a lens angle
       view(camera, s) {
         if (!st.p) return 55;
-        const lens = new T.Vector3(); parts.cam.getWorldPosition(lens);
+        const lens = new parts.V3(); parts.cam.getWorldPosition(lens);
         camera.position.copy(lens); camera.up.set(0, 1, 0);
         const y0 = Number.isFinite(s.y) ? s.y : st.car ? st.car[1] : 0;
         camera.lookAt(s.x + Math.sin(s.yaw) * 2, y0 + 0.5, s.z + Math.cos(s.yaw) * 2);

@@ -38,7 +38,11 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 
 ### Games
 
-- [AllTurfRally](all-turf-rally/): Two games in one: All Turf Rally has 525 maps from three rally games, and Wild & Wonderful! races 196 real West Virginia roads, in all 55 counties and on the interstates. 334 vehicles, from a canoe-topped camper and golf carts and 1900s cars to tanks and hoverboards.
+- [StreetIllegalRally](street-illegal-rally/): 400 vehicles on 145 maps in 25 places, 20 off-road and 20 fantasy.
+- [TurfWarRally](turf-war-rally/): 400 vehicles through 190 maps in 20 countries and off-road.
+- [OffCourseRally](off-course-rally/): 400 vehicles on 190 maps in 15 countries, off-road and fantasy.
+- [Wild & Wonderful!](wild-and-wonderful/): real West Virginia roads in all 55 counties and on the interstates.
+- [AllTurfRally](all-turf-rally/): the four games above under one menu (kept for old links).
 - [OffCourseRally](turfburner/): Rally 253 vehicles, from golf carts and 1900s cars to tanks and hoverboards, on 170 maps in 15 countries and off-road.
 - [TurfWarRally](world-rough-championship/): Rally 255 vehicles, from golf carts and 1900s cars to tanks and hoverboards, through 170 maps in 20 countries and off-road.
 - [StreetIllegalRally](turf-rally/): Race 291 vehicles, from golf carts and 1900s cars to tanks and hoverboards, on 125 maps.

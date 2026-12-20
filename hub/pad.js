@@ -17,7 +17,7 @@
   window.HUB_PIN = async s => { s = String(s).replace(/\D/g, ''); if (s.length !== 10 || s.slice(4) !== today()) return false; try { return await sha(s.slice(0, 4)) === H; } catch (e) { return false; } };
   const HOME = new URL('../', me.src).href; if (location.href.split(/[?#]/)[0].replace(/index\.html$/, '') === HOME) return; // the library asks with its Key button
   // Free apps (marked "free" in apps.js): every page in these folders opens without the PIN.
-  const FREE = ['play-something', 'biosim-3d', 'hollowbrook-library', 'omni-race', 'all-turf-rally', 'splitline-rally', 'apex-rally', 'fretlab', 'music-toolkit', 'easymix', 'tabforge', 'localtube', 'bible-verses', 'pocket-ref', 'polyglot', 'gran-study'];
+  const FREE = ['play-something', 'biosim-3d', 'hollowbrook-library', 'omni-race', 'all-turf-rally', 'street-illegal-rally', 'turf-war-rally', 'off-course-rally', 'wild-and-wonderful', 'splitline-rally', 'apex-rally', 'fretlab', 'music-toolkit', 'easymix', 'tabforge', 'localtube', 'bible-verses', 'pocket-ref', 'polyglot', 'gran-study'];
   const here = location.href.split(/[?#]/)[0]; if (here.startsWith(HOME) && FREE.some(f => here.slice(HOME.length).split('/')[0] === f)) return;
   try { if (window.top !== window.self && window.top.location.href) return; } catch (e) { } // inside one of the site's own pages: that page asked
   try { if (sessionStorage.getItem(OPEN) === '1') return; } catch (e) { }
