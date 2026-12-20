@@ -1,6 +1,6 @@
 // Procedural special stage: route, elevation, terrain, road, forest, props, grass.
 import * as THREE from 'three/webgpu';
-import { texture, textureLoad, uv, vec2, vec3, vec4, cameraViewMatrix, normalize, float, ivec2, uniform, attribute, positionLocal, positionGeometry, instancedBufferAttribute, instanceIndex, hash, sin, cos, mod, floor, clamp as tclamp, mix, smoothstep, step, fract, length, max } from 'three/tsl';
+import { texture, textureLoad, uv, vec2, vec3, vec4, cameraViewMatrix, normalize, normalMap, positionView, positionWorld, cameraPosition, dot, float, ivec2, uniform, attribute, positionLocal, positionGeometry, instancedBufferAttribute, instanceIndex, hash, sin, cos, mod, floor, clamp as tclamp, mix, smoothstep, step, fract, length, max } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, wrapAngle, mulberry32, makeNoise, fbm, ridge, makeCanvas, hexRgb } from './util.js';
 import { gpuHeightfield } from './gpu.js';
@@ -400,10 +400,20 @@ export class World {
   terrainMaterial() {
     const { map, normal } = makeDetailTextures(this.seed, this.loc);
     map.anisotropy = normal.anisotropy = Math.min(8, this.aniso);
-    const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, normalMap: normal, normalScale: new THREE.Vector2(0.7, 0.7), roughness: this.loc.surface === 'snow' ? 0.7 : 0.95, metalness: 0, envMapIntensity: 0.55 });
+    const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: this.loc.surface === 'snow' ? 0.7 : 0.95, metalness: 0, envMapIntensity: 0.55 });
     // two scales of the same detail texture multiplied together hide the tiling
     const tA = texture(map, uv()), tB = texture(map, uv().mul(0.131).add(vec2(0.37, 0.71)));
-    m.colorNode = vec4(tA.rgb.mul(tB.rgb).mul(1.55), 1);
+    // a third, much broader sample breaks the ground into patches (drier, mossier) a few tens of metres across, so open
+    // hillsides read as land and not as one repeated texture; on the light settings with no grass this carries the look
+    const tC = texture(map, uv().mul(0.0173).add(vec2(0.11, 0.53))).r;
+    const patch = smoothstep(0.62, 0.9, tC);
+    const dryTint = this.loc.surface === 'snow' ? vec3(1.02, 1.02, 1.04) : vec3(1.13, 1.06, 0.9), mossTint = this.loc.surface === 'snow' ? vec3(0.95, 0.97, 1) : vec3(0.84, 0.92, 0.8);
+    m.colorNode = vec4(mix(vec3(1), tA.rgb.mul(tB.rgb).mul(1.55), 0.72).mul(mix(mossTint, dryTint, patch)), 1);
+    // the bump detail fades out with distance: up close it shows stones and ruts, further off it only sparkled and,
+    // with the sun low, turned whole hillsides into a scaly pattern
+    const dist = positionView.z.negate();
+    const nS = float(0.46).mul(float(1).sub(smoothstep(14, 70, dist))).add(0.06);
+    m.normalNode = normalMap(texture(normal, uv()), vec2(nS, nS));
     m.userData.extra = [map];
     return m;
   }
@@ -565,8 +575,13 @@ export class World {
     if (types.length && loc.trees.density > 0) {
       const target = Math.round(this.Q.trees * loc.trees.density);
       let placed = 0;
+      // with a small tree budget (Lowest and Low), most candidates are drawn within 160 m of the road, where you see them,
+      // so the forest you drive through looks as full as on Medium; the far hills keep a lighter scatter
+      const nearShare = this.Q.trees < 10000 ? 0.7 : 0;
       for (let a = 0; a < target * 5 && placed < target; a++) {
-        const x = lerp(T.x0 + 30, T.x1 - 30, rng()), z = lerp(T.z0 + 30, T.z1 - 30, rng());
+        let x, z;
+        if (rng() < nearShare) { const i = (rng() * this.n) | 0, side = rng() < 0.5 ? -1 : 1, lat = side * (hw + 4 + Math.pow(rng(), 1.5) * 156), h = this.HD[i]; x = this.X[i] - Math.cos(h) * lat; z = this.Z[i] + Math.sin(h) * lat; if (x < T.x0 + 30 || x > T.x1 - 30 || z < T.z0 + 30 || z > T.z1 - 30) continue; }
+        else { x = lerp(T.x0 + 30, T.x1 - 30, rng()); z = lerp(T.z0 + 30, T.z1 - 30, rng()); }
         const d = okSpot(x, z, (loc.dual ? hw + 9 : hw + 4.5) + rng() * 5); if (d < 0) continue;
         if (loc.dual) { const q = this.roadNearest(x, z); if (q && q.lat < hw + 9 && q.lat > -(3 * hw + loc.dual + 9)) continue; }
         const dens = clamp(fbm(nT, x / 260, z / 260, 3) * 0.9 + 0.55, 0, 1);
@@ -1010,7 +1025,8 @@ export class World {
     const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
     mat.positionNode = vec3(w.x, m.x.sub(0.04), w.y).add(lp);
     const gcol = mix(vec3(col(this.loc.grass.base)), vec3(col(this.loc.grass.tip)), p.y).mul(fract(rnd.mul(11.7)).mul(0.44).add(0.78));
-    mat.colorNode = gcol.mul(this.grassAmbC.add(this.grassSun.mul(p.y.mul(0.55).add(0.45))));
+    const toBlade = normalize(vec3(w.x, m.x, w.y).sub(cameraPosition)), back = max(float(0), dot(toBlade, this.grassLight)).pow(3);
+    mat.colorNode = gcol.mul(this.grassAmbC.add(this.grassSun.mul(p.y.mul(0.55).add(0.45).add(back.mul(p.y).mul(1.6)))));
     mat.userData.extra = [tex];
     const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false;
     this.grass = mesh; this.group.add(mesh);
