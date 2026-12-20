@@ -142,6 +142,26 @@ LOCATIONS.push({ id: 'vt', name: 'Vermont', title: 'Real roads · 14 counties', 
   road: { base: '#94806a', dark: '#635444', light: '#b7a48a' }, dust: '#aa9880',
   mu: 0.76, B: 6, offMu: 0.52, rough: 0.06, bankK: 0, snowBank: 0, mountains: 700, fog: 0.85,
   sky: { t: 3, r: 1.3 }, time: 'morning', stages: [] });
+// South Dakota: real county roads from OpenStreetMap; open prairie, the Badlands and the pine-covered Black Hills, mostly gravel
+LOCATIONS.push({ id: 'sd', name: 'South Dakota', title: 'Real roads · 66 counties', real: true, dir: 'sd', surface: 'gravel', roadW: 6.2, len: [0, 0],
+  amp: 45, scale: 1400, ridgeAmp: 18, detail: 1.8, smoothM: 28, maxGrade: 0.1, crests: 1.4, crestH: 1.2,
+  curves: { rmin: 40, rmax: 300, straight: 0.4, slen: 1.3, hairpin: 0 }, water: 0.05,
+  trees: { types: ['pine', 'oak', 'pine'], density: 0.22, far: 0.25 }, rocks: 0.35,
+  grass: { density: 1.0, base: '#5a5a2c', tip: '#c8b86a' },
+  col: { g1: '#8a8a4a', g2: '#a89a5a', rock: '#a08a6a', verge: '#9a8a62', bed: '#6a5c48' },
+  road: { base: '#a08a6c', dark: '#6c5c48', light: '#c4ae8e' }, dust: '#b8a284',
+  mu: 0.76, B: 6, offMu: 0.55, rough: 0.05, bankK: 0, snowBank: 0, mountains: 300, fog: 0.75,
+  sky: { t: 3, r: 1.2 }, time: 'noon', stages: [] });
+// Wyoming: real county roads from OpenStreetMap; high plains, sagebrush and the Rockies, almost all gravel
+LOCATIONS.push({ id: 'wy', name: 'Wyoming', title: 'Real roads · 23 counties', real: true, dir: 'wy', surface: 'gravel', roadW: 6.0, len: [0, 0],
+  amp: 110, scale: 1300, ridgeAmp: 50, detail: 2.6, smoothM: 26, maxGrade: 0.12, crests: 1.2, crestH: 1.2,
+  curves: { rmin: 30, rmax: 260, straight: 0.35, slen: 1.2, hairpin: 0.04 }, water: 0.04,
+  trees: { types: ['pine', 'spruce', 'pine'], density: 0.3, far: 0.35 }, rocks: 0.9,
+  grass: { density: 0.75, base: '#4e5434', tip: '#a8a878' },
+  col: { g1: '#7c7e56', g2: '#9a946c', rock: '#8e7e6a', verge: '#958a6a', bed: '#6a5e4c', snow: '#eef2f5' }, snowLine: 160,
+  road: { base: '#a49278', dark: '#6e604e', light: '#c6b498' }, dust: '#baa88c',
+  mu: 0.75, B: 6, offMu: 0.52, rough: 0.06, bankK: 0, snowBank: 0, mountains: 1200, fog: 0.7,
+  sky: { t: 2.4, r: 1.1 }, time: 'morning', stages: [] });
 // Greenland: the roads in and around its towns, by municipality; rocky tundra, no trees, snow on the hills
 LOCATIONS.push({ id: 'gl', name: 'Greenland', title: 'Real roads · 6 municipalities', real: true, dir: 'gl', unit: 'Municipality', surface: 'gravel', roadW: 5.6, len: [0, 0],
   amp: 60, scale: 600, ridgeAmp: 34, detail: 3.0, smoothM: 20, maxGrade: 0.14, crests: 1.0, crestH: 1.0,
