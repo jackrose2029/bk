@@ -116,7 +116,7 @@ class RoadProc extends AudioWorkletProcessor {
       const sf = 950 + Math.sin(this.pn += 0.00031) * 120 + sT * 160 + lk * 220;
       this.sq += sf * 6.2832 / SR; if (this.sq > 6.2832) this.sq -= 6.2832;
       const sqA = Math.min(1, sT * 1.2 + lk * tar);
-      y += (Math.sin(this.sq) + Math.sin(this.sq * 2.01) * 0.3) * sqA * 0.22 * (0.8 + 0.2 * w);
+      y += this.h1 * sqA * 0.25;
       // brakes: pad rub growing with speed, a faint high squeal as the car slows to a stop
       this.q1 += 0.25 * (w - this.q1); y += (w - this.q1) * br * v * 0.12;
       const squeal = br * Math.max(0, 1 - sp / 9) * (sp > 0.6 ? 1 : 0);
@@ -242,11 +242,11 @@ export class AudioFX {
       const frac = Math.min(1.05, Math.max(0, (rpm - 900) / ((car.redline || 7800) - 900)));
       smp.src.playbackRate.setTargetAtTime((car.pitchMul || 1) * (0.55 + 0.95 * frac), t, 0.02);
       smp.lp.frequency.setTargetAtTime(900 + thr * 5200 + frac * 2500, t, k);
-      smp.g.gain.setTargetAtTime((active ? 0.2 + thr * 0.42 : 0.08) * (syn ? (ev ? 0.15 : 0.45) : 1), t, k);
+      smp.g.gain.setTargetAtTime(syn ? 0 : (active ? 0.2 + thr * 0.42 : 0.08), t, k);
     }
     const turbo = !!car.R?.turbo;
     this.turbo.o.frequency.setTargetAtTime(1700 + rpm * 0.42, t, k);
-    this.turboG.gain.setTargetAtTime(active && turbo ? (car.boost ?? thr) * (rpm / (car.redline || 7800)) ** 2 * 0.035 : 0, t, 0.08);
+    this.turboG.gain.setTargetAtTime(0, t, 0.08);
     const sp = Math.abs(car.speed);
     let loose = 0, tarmac = 0, snow = 0, grass = 0, slip = 0, slipT = 0, slipL = 0, lock = 0, bump = 0;
     for (const w of car.wheels) {

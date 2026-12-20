@@ -5045,7 +5045,7 @@ class AudioFX {
     // turbo rises with boost (it used to whistle up to 6,000 Hz)
     const bst = P.turbo ? car.boost : 0;
     e.tw.frequency.setTargetAtTime(320 + bst * 380, t, 0.05);
-    e.twG.gain.setTargetAtTime(bst * car.thr * 0.03, t, 0.05);
+    e.twG.gain.setTargetAtTime(0, t, 0.05);
     // loose-panel rattles and flat-tyre flapping grow with damage
     const D = car.damage, flats = D.tires.filter((x) => x > 0.9).length;
     e.rattle.g.gain.setTargetAtTime(car.N > 0 ? clamp((D.body * 0.5 + D.susp * 0.4) * rough * spd / 20 + flats * clamp(spd / 15, 0, 1) * 0.12, 0, 0.3) : 0, t, 0.05);
