@@ -122,6 +122,16 @@ LOCATIONS.push({ id: 'oh', name: 'Ohio', title: 'Real roads · 88 counties', rea
   road: { base: '#968268', dark: '#655544', light: '#b9a68c' }, dust: '#ac9a80',
   mu: 0.78, B: 6, offMu: 0.55, rough: 0.05, bankK: 0, snowBank: 0, mountains: 260, fog: 0.85,
   sky: { t: 4, r: 1.35 }, time: 'noon', stages: [] });
+// Rhode Island: real county roads from OpenStreetMap; low wooded hills, stone walls and the bay
+LOCATIONS.push({ id: 'ri', name: 'Rhode Island', title: 'Real roads · 5 counties', real: true, dir: 'ri', surface: 'gravel', roadW: 6.0, len: [0, 0],
+  amp: 30, scale: 800, ridgeAmp: 12, detail: 2.0, smoothM: 24, maxGrade: 0.1, crests: 1.0, crestH: 1.0,
+  curves: { rmin: 30, rmax: 220, straight: 0.3, slen: 1, hairpin: 0 }, water: 0.15,
+  trees: { types: ['oak', 'oak', 'birch', 'pine', 'oak'], density: 0.95, far: 0.65 }, rocks: 0.3,
+  grass: { density: 0.9, base: '#2c4a1c', tip: '#8aa84a' },
+  col: { g1: '#4a742c', g2: '#6a8638', rock: '#7a756a', verge: '#7a7052', bed: '#5c5446' },
+  road: { base: '#968268', dark: '#655544', light: '#b9a68c' }, dust: '#ac9a80',
+  mu: 0.78, B: 6, offMu: 0.55, rough: 0.05, bankK: 0, snowBank: 0, mountains: 180, fog: 0.9,
+  sky: { t: 4, r: 1.35 }, time: 'morning', stages: [] });
 // Greenland: the roads in and around its towns, by municipality; rocky tundra, no trees, snow on the hills
 LOCATIONS.push({ id: 'gl', name: 'Greenland', title: 'Real roads · 6 municipalities', real: true, dir: 'gl', unit: 'Municipality', surface: 'gravel', roadW: 5.6, len: [0, 0],
   amp: 60, scale: 600, ridgeAmp: 34, detail: 3.0, smoothM: 20, maxGrade: 0.14, crests: 1.0, crestH: 1.0,
