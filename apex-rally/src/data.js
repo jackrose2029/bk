@@ -133,7 +133,7 @@ LOCATIONS.push({ id: 'gl', name: 'Greenland', title: 'Real roads · 6 municipali
   mu: 0.74, B: 5.8, offMu: 0.5, rough: 0.07, bankK: 0, snowBank: 0, mountains: 900, fog: 0.7,
   sky: { t: 2, r: 1.1 }, time: 'morning', stages: [] });
 // Antarctica: ice roads and the long traverses, grouped by the nearest research station; snow and ice all the way
-LOCATIONS.push({ id: 'aq', name: 'Antarctica', title: 'Real ice roads · 25 stations', real: true, dir: 'aq', unit: 'Station', surface: 'snow', roadW: 7.0, len: [0, 0],
+LOCATIONS.push({ id: 'aq', name: 'Antarctica', title: 'Real ice roads · 26 stations', real: true, dir: 'aq', unit: 'Station', surface: 'snow', roadW: 7.0, len: [0, 0],
   amp: 30, scale: 900, ridgeAmp: 12, detail: 1.4, smoothM: 26, maxGrade: 0.08, crests: 0.8, crestH: 1.0,
   curves: { rmin: 50, rmax: 400, straight: 0.4, slen: 1.2, hairpin: 0 }, water: 0, ice: true,
   trees: { types: [], density: 0, far: 0 }, rocks: 0.1,
