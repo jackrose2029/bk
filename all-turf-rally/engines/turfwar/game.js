@@ -3204,8 +3204,8 @@ class StageView {
         void main(){ vec3 d = normalize(vDir); float h = d.y;
           vec3 col = mix(horizon, top, smoothstep(0.0, 0.5, h)); col = mix(col, bottom, smoothstep(0.0, -0.2, h));
           float sd = max(dot(d, normalize(sunDir)), 0.0);
-          col += sunColor * (pow(sd, 900.0) * 6.0 + pow(sd, 18.0) * 0.18 * (1.0 - night) + pow(sd, 3.0) * 0.06 * (1.0 - night));
-          if (night > 0.5) { vec3 q = floor(d * 280.0); float s = hash(q); if (s > 0.9965 && h > 0.02) col += vec3(0.9) * (s - 0.9965) * 220.0; col += sunColor * pow(sd, 400.0) * 3.0; }
+          col += sunColor * (pow(sd, 5000.0) * 1.2 + pow(sd, 18.0) * 0.18 * (1.0 - night) + pow(sd, 3.0) * 0.06 * (1.0 - night));
+          if (night > 0.5) { vec3 q = floor(d * 280.0); float s = hash(q); if (s > 0.9965 && h > 0.02) col += vec3(0.9) * (s - 0.9965) * 220.0; col += sunColor * pow(sd, 1500.0) * 0.35; }
           if (h > 0.0 && clouds > 0.0) {
             vec2 p = d.xz / (h + 0.12) * 1.25 + vec2(time * 0.006, time * 0.002);
             float n = cfbm(p);

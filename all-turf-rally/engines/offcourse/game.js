@@ -4007,8 +4007,8 @@ float tbn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mi
       void main(){ vec3 d = normalize(vDir); float t = clamp(d.y*1.6+0.05,0.0,1.0);
         vec3 c = mix(hor, top, pow(t,0.7));
         vec3 sd = normalize(sunDir); float s = max(dot(d, sd),0.0);
-        c += sunCol * (pow(s, 900.0)*2.4 + pow(s, 14.0)*0.3 + pow(s,3.0)*0.08) * (1.0-night*0.6);
-        if(night>0.5){ vec2 g = floor(d.xz/(d.y+0.3)*300.0); float st = step(0.997, h(g)) * smoothstep(0.05,0.4,d.y); c += vec3(st); float mo = smoothstep(0.99955, 0.99975, s); c = mix(c, vec3(0.92,0.93,0.98) * (0.85 + 0.15*vn(d.xz*400.0)), mo); c += vec3(0.25,0.28,0.4)*pow(s,60.0); }
+        c += sunCol * (pow(s, 5000.0)*0.9 + pow(s, 14.0)*0.3 + pow(s,3.0)*0.08) * (1.0-night*0.6);
+        if(night>0.5){ vec2 g = floor(d.xz/(d.y+0.3)*300.0); float st = step(0.997, h(g)) * smoothstep(0.05,0.4,d.y); c += vec3(st); float mo = 0.0; c = mix(c, vec3(0.92,0.93,0.98) * (0.85 + 0.15*vn(d.xz*400.0)), mo); c += vec3(0.25,0.28,0.4)*pow(s,60.0); }
         if (d.y > 0.0) {
           vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(time*0.012, time*0.004) * wspeed;
           float n = fbm(cp);
