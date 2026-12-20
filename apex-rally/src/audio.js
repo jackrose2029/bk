@@ -4,9 +4,8 @@
 // throttle. Inline 3/4/5/6, flat-4, V6, cross-plane V8, V10, diesels and electric motors each have their own timing,
 // pipe and muffler. On and off the throttle sound different, the way real engines do: load hardens the note, overrun
 // softens it.
-// Road: dark, low tyre roar on tarmac; gravel built from individual stones, each a small damped knock; soft snow
-// compression; grass swish; tyre squeal only in a real slide; wind that grows with speed. Everything is low-passed:
-// nothing hisses. Thuds, gear changes and impacts are short pitched knocks, not bursts of noise.
+// Road: dark, low tyre roar, deeper and rougher on gravel and snow (no simulated stones); grass swish; a thicker roar in a slide; wind that grows with speed. Everything is low-passed:
+// nothing hisses. Thuds, gear changes and impacts are short, dark, unpitched thumps.
 // Six channels (engine, road and tyres, wind, effects, beeps, co-driver) each with its own level, set in Settings > Sound.
 // Produced by Jack Orville Rose Jr
 
@@ -99,7 +98,6 @@ class RoadProc extends AudioWorkletProcessor {
   constructor() {
     super();
     this.br = 0; this.br2 = 0; this.tl = 0; this.wl = 0; this.wl2 = 0; this.gl = 0;
-    this.grains = []; // little damped knocks: stones and snow
     this.sq = 0; this.sqF = 0; this.sqB = new Biquad(); this.scrub = 0; this.outLP = 0; this.hp = 0;
   }
   process(_, outputs, P) {
@@ -108,9 +106,6 @@ class RoadProc extends AudioWorkletProcessor {
     // tyre roar: brown noise, kept low and dark
     const kT = onePole(90 + Math.min(sp, 60) * 4), kW = onePole(160 + Math.min(sp, 70) * 6), kG = onePole(500);
     const roar = tar * Math.min(1, sp / 25) * (0.55 + Math.min(sp, 60) / 120), wind = Math.min(1, (sp / 60) ** 2) * 0.9;
-    // stones per second: more with speed and wheelspin
-    const stones = loose * (sp * 5 + sL * 260) + grass * sp * 0.6, flakes = snow * (sp * 2.5 + sL * 120);
-    if (sT > 0.35) this.sqB.bp(760 + (sT - 0.35) * 260 + Math.sin(currentTime * 7) * 30, 9);
     for (let i = 0; i < L.length; i++) {
       const wn = rnd() * 2 - 1;
       this.br = this.br * 0.985 + wn * 0.12; // brown noise
@@ -118,18 +113,9 @@ class RoadProc extends AudioWorkletProcessor {
       this.wl += (this.br - this.wl) * kW; this.wl2 += (this.wl - this.wl2) * kW;
       this.gl += (this.br - this.gl) * kG;
       let road = this.tl * roar * 1.6 + this.gl * grass * Math.min(1, sp / 20) * 0.5;
-      // spawn stones and snow
-      if (rnd() < stones / SR && this.grains.length < 48) { const f = 240 + rnd() * 900, d = 0.004 + rnd() * 0.01; this.grains.push({ a: (0.25 + rnd() * 0.75) * 0.5, r: Math.exp(-1 / (d * SR)), c: 2 * Math.cos(2 * Math.PI * f / SR), y1: 0, y2: 0, kick: 1 }); }
-      if (rnd() < flakes / SR && this.grains.length < 48) { const f = 140 + rnd() * 320, d = 0.012 + rnd() * 0.02; this.grains.push({ a: (0.2 + rnd() * 0.5) * 0.35, r: Math.exp(-1 / (d * SR)), c: 2 * Math.cos(2 * Math.PI * f / SR), y1: 0, y2: 0, kick: 1 }); }
-      let gs = 0;
-      for (let k = this.grains.length - 1; k >= 0; k--) {
-        const q = this.grains[k], x = q.kick ? q.a : 0; q.kick = 0;
-        const y = x + q.r * q.c * q.y1 - q.r * q.r * q.y2; q.y2 = q.y1; q.y1 = y; gs += y * 0.08;
-        if (Math.abs(y) < 1e-4 && Math.abs(q.y2) < 1e-4) this.grains.splice(k, 1);
-      }
-      road += gs + this.gl * (loose * 0.6 + snow * 0.4) * Math.min(1, sp / 25) * 0.7; // and the bed of it, low down
+      road += this.tl * (loose * 0.9 + snow * 0.6) * Math.min(1, sp / 25) * 1.2; // loose surfaces: a deeper, rougher rumble, nothing pitched
       // a real tyre squeal: a narrow band of tyre noise, only when the tyres let go on tarmac
-      if (sT > 0.35) road += this.sqB.run(wn) * (sT - 0.35) * tar * 0.9;
+      road += this.tl * sT * tar * 0.8; // a slide on tarmac: the roar thickens, no squeal
       // locked wheels scrubbing
       this.scrub += (this.br - this.scrub) * 0.08; road += this.scrub * lk * (tar + loose) * 0.25;
       this.outLP += (road - this.outLP) * 0.55; // one more gentle top cut: no fizz
@@ -251,12 +237,7 @@ export class AudioFX {
   }
 
   // a pitched knock: a sine that drops in pitch as it dies away (thumps, clunks, the body of an impact)
-  thud(freq, gain, dur, bus = this.bus.fx) {
-    if (!this.ctx) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(freq * 1.6, t); o.frequency.exponentialRampToValueAtTime(freq, t + dur * 0.35);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.001, gain), t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-    o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.02);
-  }
+  thud(freq, gain, dur) { this.crunch(gain * 1.4, dur, Math.min(260, freq * 1.6)); }
   // a short, dark crunch (impacts only): filtered and very brief, so it never reads as hiss
   crunch(gain, dur, freq = 700) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, n = Math.ceil(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
@@ -264,10 +245,10 @@ export class AudioFX {
     const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = c.createGain(); g.gain.value = gain;
     s.connect(f); f.connect(g); g.connect(this.bus.fx); s.start(t);
   }
-  clunk() { this.thud(140, 0.22, 0.07); this.thud(420, 0.06, 0.03); }
+  clunk() { this.crunch(0.3, 0.06, 180); }
   pops(n) { if (!this.ctx) return; for (let i = 0; i < n; i++) setTimeout(() => { this.thud(70 + Math.random() * 40, 0.5, 0.09); this.crunch(0.25, 0.05, 900); }, 30 + i * (60 + Math.random() * 90)); }
   blowoff() { /* removed: no whistles or hisses */ }
-  impact(s) { this.thud(70, Math.min(1, s * 0.12), 0.35); this.thud(180, Math.min(0.5, s * 0.06), 0.15); this.crunch(Math.min(0.6, s * 0.08), 0.18, 1200); }
+  impact(s) { this.crunch(Math.min(1.2, s * 0.18), 0.3, 220); this.crunch(Math.min(0.4, s * 0.05), 0.15, 600); }
   beep(freq = 880, dur = 0.18) {
     if (!this.ctx) return; const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
     o.type = 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
