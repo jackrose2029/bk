@@ -1,6 +1,6 @@
 // Apex Rally: renderer, atmosphere, menus, race flow, pace notes, ghosts, replays, adaptive quality.
 import * as THREE from 'three/webgpu';
-import { pass, mrt, output, normalView, screenUV, vec2, vec3, vec4, float, uniform, luminance, mix, dot, min, max, select, renderOutput } from 'three/tsl';
+import { pass, mrt, output, normalView, screenUV, vec2, vec3, vec4, float, uniform, luminance, mix, dot, min, max, select, renderOutput, rtt, sqrt, clamp as tclamp } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
@@ -139,12 +139,33 @@ function clean(tex) {
 // the sky is much brighter at midday: keep image-based light and the bloom threshold in proportion
 const TOD_ENV = { morning: 0.45, noon: 0.22, sunset: 0.6, night: 1.0 }, TOD_BLOOM = { morning: 4.5, noon: 7, sunset: 3.5, night: 1.8 };
 function bloomThreshold() { const tk = timeKey(); return (TOD_BLOOM[tk] ?? 2) * (LOCATIONS[S.loc].overcast ? 1.4 : 1); }
+// below the screen's own resolution the picture is drawn small and scaled up. The browser's own stretch is a plain blur, so
+// instead the scene is drawn at the lower resolution, smoothed with FXAA there, and scaled up in the last pass with
+// contrast-adaptive sharpening (AMD's CAS, in its scaling form): edges and gravel stay crisp at 70 to 80% for the cost of five taps.
+const outPR = () => Math.min(devicePixelRatio || 1, 1);
+const upscaling = () => pr < outPR() - 0.01;
+let lowRTs = [], scenePassNode = null, pipeUp = false;
+const casSharp = uniform(0.55); // 0 soft, 1 sharpest
+function casUpscale(tex) {
+  // tex: the anti-aliased picture at the lower resolution; texelU is one of its pixels
+  const t = o => tex.sample(screenUV.add(texelU.mul(vec2(o[0], o[1])))).rgb;
+  const c = t([0, 0]), n = t([0, -1]), s = t([0, 1]), e = t([1, 0]), w = t([-1, 0]);
+  const mn = min(min(min(n, s), min(e, w)), c), mx = max(max(max(n, s), max(e, w)), c);
+  const amp = sqrt(tclamp(min(mn, vec3(1).sub(mx)).div(max(mx, vec3(1e-4))), 0, 1));
+  const wgt = amp.mul(float(-1).div(mix(float(8), float(5), casSharp)));
+  const r = c.add(n.add(s).add(e).add(w).mul(wgt)).div(wgt.mul(4).add(1));
+  return vec4(tclamp(r, 0, 1), 1);
+}
 function makePipeline() {
   if (pipeline) pipeline.dispose();
-  renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
+  for (const r of lowRTs) r.dispose(); lowRTs = [];
+  pipeUp = upscaling();
+  const scale = pipeUp ? pr / outPR() : 1;
+  renderer.setPixelRatio(pipeUp ? outPR() : pr); renderer.setSize(innerWidth, innerHeight);
   texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr));
   const useAO = Q.ao && !is2D(); // ambient occlusion is for the 3D picture
-  const scenePass = pass(scene, viewCam(), { samples: useAO ? 0 : Q.ao ? 4 : Q.msaa });
+  const scenePass = scenePassNode = pass(scene, viewCam(), { samples: useAO ? 0 : Q.ao ? 4 : Q.msaa });
+  if (pipeUp) scenePass.setResolutionScale(scale);
   if (useAO) scenePass.setMRT(mrt({ output, normal: normalView }));
   const col = scenePass.getTextureNode('output');
   let c = col.rgb;
@@ -158,13 +179,25 @@ function makePipeline() {
   const d = screenUV.sub(0.5);
   c = c.mul(float(1).sub(dot(d, d).mul(2.2).mul(vigU)));
   let out = renderOutput(vec4(c, 1));
-  if (Q.fxaa) out = fxaa(out);
+  if (pipeUp) {
+    // grade and FXAA at the low resolution, then one full-size pass that scales up and sharpens
+    const graded = rtt(out, null, null, { resolutionScale: scale }); lowRTs.push(graded);
+    let aa = graded;
+    if (Q.fxaa || Q.msaa === 0) { aa = rtt(fxaa(graded), null, null, { resolutionScale: scale }); lowRTs.push(aa); }
+    out = casUpscale(aa);
+  } else if (Q.fxaa) out = fxaa(out);
   pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
   pipeline.outputNode = out;
 }
 makePipeline();
-function applyPR() { renderer.setPixelRatio(pr); texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); }
+function applyPR() {
+  // a change of resolution between stages: inside the scaled-up picture only the low-resolution targets change size
+  if (upscaling() !== pipeUp) { makePipeline(); return; }
+  const scale = pipeUp ? pr / outPR() : 1;
+  if (pipeUp) { scenePassNode.setResolutionScale(scale); for (const r of lowRTs) r.setResolutionScale(scale); } else renderer.setPixelRatio(pr);
+  texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr));
+}
 
 // ---------------- sky, lights, environment ----------------
 const sky = new SkyMesh(); sky.scale.setScalar(12000); scene.add(sky);
@@ -188,6 +221,7 @@ function setupShadow() {
 setupShadow();
 let nightLevel = 0;
 
+const _gAmb = new THREE.Color();
 function applyAtmosphere() {
   const wx = wxNow(), loc0 = LOCATIONS[S.loc], tk = timeKey(), T = TIMES[timeId()], D = Math.PI / 180;
   const loc = { ...loc0, overcast: loc0.overcast || !!wx.overcast, fog: loc0.fog * (wx.fog || 1), clouds: wx.clouds ?? loc0.clouds };
@@ -211,7 +245,7 @@ function applyAtmosphere() {
   const flatLight = isFlat() ? { morning: [38, 1.15, 1.8], noon: [58, 0.95, 1.1], sunset: [36, 1.9, 3.6], night: [48, 3, 9] }[tk] : null;
   if (flatLight) { const y = Math.max(lightDir.y, Math.sin(flatLight[0] * D)), m = Math.sqrt(1 - y * y) / Math.max(1e-3, Math.hypot(lightDir.x, lightDir.z)); lightDir.set(lightDir.x * m, y, lightDir.z * m); }
   sunMoon.set(sdir, mdir, tk === 'night', !!loc.overcast, tk === 'sunset' || tk === 'morning');
-  world.grassSun.value.copy(sun.color).multiplyScalar(sun.intensity * 0.3 * Math.max(0.15, lightDir.y + 0.35)); world.grassAmbC.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.55).addScalar(tk === 'night' ? 0 : 0.04);
+  world.grassLight.value.copy(lightDir);
   sun.color.set(T.sun); sun.intensity = T.sunI * (loc.overcast ? 0.4 : 1);
   hemi.color.set(T.hemi); hemi.groundColor.set(loc.col.g1).multiplyScalar(0.45); hemi.intensity = T.hemiI * (loc.overcast ? 2.2 : 1);
   if (flatLight) { const soft = loc.overcast && tk !== 'night'; sun.intensity *= soft ? 1 : flatLight[1]; hemi.intensity *= soft ? 0.6 + flatLight[2] * 0.1 : flatLight[2]; }
@@ -228,6 +262,9 @@ function applyAtmosphere() {
   envRT = pmrem.fromScene(envScene, 0.04, 1, 3000);
   scene.environment = envRT.texture;
   scene.environmentIntensity = (TOD_ENV[tk] ?? 0.5) * (loc.overcast ? 1.5 : 1) * (loc.surface === 'snow' && tk !== 'night' ? 0.8 : 1);
+  // grass is unlit (cheap): give it the same share of sky light the ground gets from the environment, or at dusk and in
+  // the shade it went almost black against the ground it grows from
+  world.grassSun.value.copy(sun.color).multiplyScalar(sun.intensity * 0.3 * Math.max(0.15, lightDir.y + 0.35)); world.grassAmbC.value.copy(hemi.color).multiplyScalar(hemi.intensity * 1.05).add(_gAmb.copy(fogc).multiplyScalar(scene.environmentIntensity * 0.4)).addScalar(tk === 'night' ? 0 : 0.03);
   if (bloomNode) bloomNode.threshold.value = bloomThreshold();
   scene.background = null;
   const tint = { morning: [1.02, 1, 0.97], noon: [1, 1, 1], sunset: [1.05, 0.99, 0.92], night: [0.9, 0.97, 1.1] }[tk];
@@ -995,15 +1032,32 @@ function onKey(code) {
 }
 
 // ---------------- ghost & replay ----------------
+// replays and ghosts are kept at 20 and 10 samples a second. Straight lines between samples showed as small kinks at
+// every sample, most of all through corners and on the 10 Hz ghost; a Catmull-Rom curve through the four nearest
+// samples gives the car a smooth path and smooth turning, and passes exactly through every recorded point.
+const cr = (p0, p1, p2, p3, u) => { const u2 = u * u, u3 = u2 * u; return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (3 * p1 - p0 - 3 * p2 + p3) * u3); };
+const _q4 = [0, 0, 0, 0];
 function samplePose(data, rate, t, out) {
   const stride = 11, n = Math.floor(data.length / stride);
   if (!n) return false;
   const f = t * rate, i = Math.floor(f);
   if (i >= n - 1) return false;
   const a = i * stride, b = a + stride, u = f - i;
-  out.p.set(lerp(data[a + 1], data[b + 1], u), lerp(data[a + 2], data[b + 2], u), lerp(data[a + 3], data[b + 3], u));
-  out.q.set(data[a + 4], data[a + 5], data[a + 6], data[a + 7]); out.q2.set(data[b + 4], data[b + 5], data[b + 6], data[b + 7]);
-  out.q.slerp(out.q2, u).normalize();
+  const a0 = Math.max(0, i - 1) * stride, b1 = Math.min(n - 1, i + 2) * stride;
+  // a sample far from its neighbours is a reset or a recovery: no curve across it
+  const jump = (x, y) => Math.abs(data[x + 1] - data[y + 1]) + Math.abs(data[x + 3] - data[y + 3]) > 40;
+  if (jump(a, b) || jump(a0, a) || jump(b, b1)) {
+    out.p.set(lerp(data[a + 1], data[b + 1], u), lerp(data[a + 2], data[b + 2], u), lerp(data[a + 3], data[b + 3], u));
+    out.q.set(data[a + 4], data[a + 5], data[a + 6], data[a + 7]); out.q2.set(data[b + 4], data[b + 5], data[b + 6], data[b + 7]);
+    out.q.slerp(out.q2, u).normalize();
+  } else {
+    out.p.set(cr(data[a0 + 1], data[a + 1], data[b + 1], data[b1 + 1], u), cr(data[a0 + 2], data[a + 2], data[b + 2], data[b1 + 2], u), cr(data[a0 + 3], data[a + 3], data[b + 3], data[b1 + 3], u));
+    // the four rotations on the same side as the current one (q and -q are the same turn), then the same curve
+    const sg = (k) => (data[k + 4] * data[a + 4] + data[k + 5] * data[a + 5] + data[k + 6] * data[a + 6] + data[k + 7] * data[a + 7]) < 0 ? -1 : 1;
+    const s0 = sg(a0), s2 = sg(b), s3 = sg(b1);
+    for (let j = 0; j < 4; j++) _q4[j] = cr(s0 * data[a0 + 4 + j], data[a + 4 + j], s2 * data[b + 4 + j], s3 * data[b1 + 4 + j], u);
+    out.q.set(_q4[0], _q4[1], _q4[2], _q4[3]).normalize();
+  }
   out.steer = lerp(data[a + 8], data[b + 8], u); out.speed = lerp(data[a + 9], data[b + 9], u); out.s = lerp(data[a + 10], data[b + 10], u);
   return true;
 }
@@ -1153,8 +1207,29 @@ function drawCars() {
 }
 
 let manual = false;
+const hudCache = {}, hudEl = {};
+const hudGet = id => hudEl[id] || (hudEl[id] = $(id));
+function hudSet(id, v) { v = String(v); if (hudCache[id] !== v) { hudCache[id] = v; hudGet(id).textContent = v; } }
+function hudStyle(id, k, v) { const c = id + '.' + k; if (hudCache[c] !== v) { hudCache[c] = v; hudGet(id).style[k] = v; } }
+// frame pacing: the browser's frame times wobble by a millisecond or two around the display's real refresh. Feeding the
+// wobble straight into the game makes the car and camera move a slightly different distance each frame (a fine judder,
+// most visible on long straights). Each frame's time is snapped to a whole number of refresh periods, and whatever is
+// left over is paid back a little at a time, so the game clock never drifts from real time.
+const pace = { hist: new Float32Array(48), n: 0, k: 0, period: 1 / 60, debt: 0 };
+function paced(raw) {
+  if (raw > 0.0035 && raw < 0.05) { pace.hist[pace.k] = raw; pace.k = (pace.k + 1) % pace.hist.length; if (pace.n < pace.hist.length) pace.n++; }
+  if (pace.k === 0 && pace.n >= 24) { const a = Array.from(pace.hist.subarray(0, pace.n)).sort((x, y) => x - y); pace.period = a[Math.floor(a.length * 0.3)]; }
+  const P = pace.period, m = Math.round(raw / P);
+  let dt = raw;
+  if (m >= 1 && m <= 4 && Math.abs(raw - m * P) < P * 0.22) dt = m * P;
+  pace.debt += raw - dt;
+  if (Math.abs(pace.debt) > Math.max(P * 2, 0.03)) { dt += pace.debt; pace.debt = 0; } // a real hitch: catch up at once
+  else { const pay = pace.debt * 0.03; dt += pay; pace.debt -= pay; } // a few hundredths of the difference per frame: invisible
+  return dt;
+}
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const raw = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  const dt = Math.min(0.1, paced(raw));
   // one frame at a time on the graphics card: while the last one is still being drawn, this one only moves the game on.
   // Without this a slow graphics chip queues frames up until the browser stops for about a second to catch up.
   if (gpuBusy && now - gpuBusy > 400) gpuBusy = 0;
@@ -1193,11 +1268,13 @@ function tick(dt, draw) {
     if (!Number.isFinite(veh.pos.y + veh.vel.y + veh.ang.y) || veh.pos.y < gy - 3 || veh.pos.y > gy + 80) {
       if (state === 'menu') placeAtStart(); else resetCar(state === 'race' ? 5 : 0);
     }
-    veh.prepare(dt, steerIn, world, carIdx);
     acc += dt;
     let steps = 0;
     if (!ip.started) { ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); ip.started = true; }
-    while (acc >= DT && steps < 40) { ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); veh.step(DT, world); acc -= DT; steps++; }
+    // engine, gearbox, steering rack, pedals and the surface under each tyre are worked out before every 240 Hz step,
+    // not once per frame: the car then drives the same at 30, 60 or 144 frames a second
+    while (acc >= DT && steps < 40) { ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); veh.prepare(DT, steerIn, world, carIdx); veh.step(DT, world); acc -= DT; steps++; }
+    if (steps === 0) veh.prepare(0, steerIn, world, carIdx); // keeps speed and the dials current on a very fast display
     if (steps >= 40) acc = 0;
     const hit = Math.max(world.collide(veh), world.trafficHit(veh));
     showInterpolated();
@@ -1216,20 +1293,22 @@ function tick(dt, draw) {
     } else if (state === 'race') {
       race.t += dt;
       const sp = Math.abs(veh.speed); race.top = Math.max(race.top, sp);
-      const s = world.along(veh.pos.x, veh.pos.z, carIdx);
+      const s = world.along(veh.pos.x, veh.pos.z, carIdx), s0 = race.s;
       if (Math.abs(s - race.s) < 30) race.s = Math.max(race.s, s);
+      // the moment a line was crossed, to the millisecond: back from the end of this frame by the share of it past the line
+      const crossT = (line) => race.s > s0 && line > s0 ? race.t - dt * clamp((race.s - line) / (race.s - s0), 0, 1) : race.t;
       recT += dt;
       while (recT >= 0.05) { recT -= 0.05; rec.push(race.t, veh.pos.x, veh.pos.y, veh.pos.z, veh.q.x, veh.q.y, veh.q.z, veh.q.w, veh.steerAngle, veh.speed, race.s); }
       for (let k = race.splits.length; k < world.splits.length; k++) {
         if (race.s >= world.splits[k]) {
-          const t = race.t + race.pen; race.splits.push(t);
+          const t = crossT(world.splits[k]) + race.pen; race.splits.push(t);
           const b = race.best || bestFor(stageKey());
           if (b && b.splits && b.splits[k] != null) { const d = t - b.splits[k]; $('hDelta').innerHTML = `<span class="${d <= 0 ? 'good' : 'bad'}">${fmtD(d)}</span>`; showMsg(`<span class="${d <= 0 ? 'good' : 'bad'}">${fmtD(d)}</span><small>SPLIT ${k + 1}</small>`, 1600); }
           else showMsg(`${fmt(t)}<small>SPLIT ${k + 1}</small>`, 1600);
         } else break;
       }
       updateNotes(race.s, sp);
-      if (race.s >= world.finishS) finishRace();
+      if (race.s >= world.finishS) { race.t = crossT(world.finishS); finishRace(); }
       // stuck, flipped or drowned
       const up = tmpV.set(0, 1, 0).applyQuaternion(veh.q).y;
       if ((up < 0.35 && sp < 2) || (world.wl > -1e8 && veh.pos.y < world.wl - 0.3)) { flipT += dt; if (flipT > 2.2) resetCar(5); } else flipT = 0;
@@ -1312,15 +1391,17 @@ function tick(dt, draw) {
   // HUD
   if (!$('hud').hidden) {
     const sp = Math.abs(veh.speed), t = race ? race.t + race.pen : 0;
-    $('hTime').textContent = fmt(t);
-    $('hSpd').textContent = S.units === 'mph' ? Math.round(sp * 2.237) : Math.round(sp * 3.6);
-    $('hGear').textContent = veh.gear === -1 ? 'R' : veh.gear;
+    // only what changed is written to the page: every write makes the browser restyle the dashboard, and doing that
+    // for every dial on every frame cost a millisecond or more on slow machines
+    hudSet('hTime', fmt(t));
+    hudSet('hSpd', S.units === 'mph' ? Math.round(sp * 2.237) : Math.round(sp * 3.6));
+    hudSet('hGear', veh.gear === -1 ? 'R' : veh.gear);
     const rp = clamp((veh.rpm - 900) / (veh.redline - 900), 0, 1);
-    const arc = $('hRpmArc'); arc.style.strokeDashoffset = 100 - rp * 100;
+    hudStyle('hRpmArc', 'strokeDashoffset', (100 - rp * 100).toFixed(1));
     // shift lights: green, then amber, then red; all red at the limiter
-    const lit = Math.round(rp * 10), cells = $('hShift').children;
-    for (let k = 0; k < 10; k++) cells[k].className = rp > 0.96 ? 'r' : k < lit ? (k < 5 ? 'g' : k < 8 ? 'a' : 'r') : '';
-    if (race) $('hBar').style.width = clamp((race.s - world.startS) / (world.finishS - world.startS) * 100, 0, 100) + '%';
+    const lit = Math.round(rp * 10), key = rp > 0.96 ? 11 : lit;
+    if (hudCache.shift !== key) { hudCache.shift = key; const cells = $('hShift').children; for (let k = 0; k < 10; k++) cells[k].className = rp > 0.96 ? 'r' : k < lit ? (k < 5 ? 'g' : k < 8 ? 'a' : 'r') : ''; }
+    if (race) hudStyle('hBar', 'width', clamp((race.s - world.startS) / (world.finishS - world.startS) * 100, 0, 100).toFixed(2) + '%');
     hudT += dt;
     if (hudT > 0.1) {
       const col = t => t < 0.45 ? '#5aa9ff' : t < 0.55 ? '#8fd0ff' : t <= 0.9 ? '#3fd07a' : t < 1.05 ? '#ffb000' : '#ff4b4b';
@@ -1346,7 +1427,7 @@ function tick(dt, draw) {
     const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; adaptT = 0;
     fpsNow = Math.round(1 / avg);
     if ($('hFps')) $('hFps').textContent = `${fpsNow} fps · ${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'} · ${Math.round(pr * 100)}% res · ${Q.label}${autoSteps ? ' (auto-lowered)' : ''}`;
-    if (avg > 1 / 40 && pr <= 0.65 && S.quality === 'auto' && state !== 'menu') { if (++slowSecs >= 2) { slowSecs = 0; if (['race', 'countdown', 'finished'].includes(state)) pendingStep = true; else stepDown(); } } else slowSecs = 0; // a lighter tier rebuilds the shaders: wait for the next stage
+    if (avg > 1 / 40 && pr <= 0.701 && S.quality === 'auto' && state !== 'menu') { if (++slowSecs >= 2) { slowSecs = 0; if (['race', 'countdown', 'finished'].includes(state)) pendingStep = true; else stepDown(); } } else slowSecs = 0; // a lighter tier rebuilds the shaders: wait for the next stage
     // resolution: every change reallocates the render targets (a hitch) and visibly pumps sharpness, so change
     // only after two slow seconds in a row, climb back only after eight good ones, and never straight after a drop
     sinceRes++;
