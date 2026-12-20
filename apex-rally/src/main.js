@@ -467,11 +467,21 @@ function padSetFocus(el) {
   padFocus = el; if (!el) return;
   el.classList.add('padf'); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+// a controller always starts at the top of whatever is open, with its list scrolled back up,
+// and moves down from there
+function padTop(box) {
+  const pane = box.querySelector('.pane:not([hidden])') || box;
+  pane.scrollTop = 0;
+  const items = padItems(pane).filter(b => !b.closest('#tabs'));
+  items.sort((a, b) => { const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return (r.top - q.top) || (r.left - q.left); });
+  return items[0] || null;
+}
 function padStart(root) {
+  if (root.id === 'menu') return padTop($('menu')) || $('goBtn');
+  if (pauseSet) return padTop($('pSet')) || $('pSetBack');
   const items = padItems(root);
-  if (root.id === 'menu') return $('goBtn');
-  if (pauseSet) return $('modeRow2').querySelector('.on');
-  return items.find(b => b.classList.contains('go')) || items[0];
+  items.sort((a, b) => { const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return (r.top - q.top) || (r.left - q.left); });
+  return items[0];
 }
 function padMove(root, dx, dy) {
   const items = padItems(root);
@@ -491,8 +501,7 @@ function padMove(root, dx, dy) {
 function padTab(step) {
   const tabs = [...$('tabs').children], i = tabs.findIndex(t => t.classList.contains('on'));
   const t = tabs[(i + step + tabs.length) % tabs.length]; t.click();
-  const pane = $('tab-' + t.dataset.tab);
-  padSetFocus(pane.querySelector('button.on') || padItems(pane)[0] || t);
+  padSetFocus(padTop($('tab-' + t.dataset.tab)) || t);
 }
 function padPress(el) {
   const parent = el.parentElement, data = { ...el.dataset }, keys = Object.keys(data);
