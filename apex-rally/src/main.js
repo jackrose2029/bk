@@ -1155,8 +1155,12 @@ function drawCars() {
 let manual = false;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (!manual) tick(dt, true);
+  // one frame at a time on the graphics card: while the last one is still being drawn, this one only moves the game on.
+  // Without this a slow graphics chip queues frames up until the browser stops for about a second to catch up.
+  if (gpuBusy && now - gpuBusy > 400) gpuBusy = 0;
+  if (!manual) tick(dt, !gpuBusy);
 }
+let gpuBusy = 0;
 function tick(dt, draw) {
   clockT += dt;
   input.update(dt); tyreTick(dt); audio.setInside(!isFlat() && !photo && state !== 'menu' && (CAMS[camNow()] || {}).t === 'mount');
@@ -1333,6 +1337,7 @@ function tick(dt, draw) {
   if (!draw) return;
   drawCars();
   pipeline.render();
+  if (renderer.backend.isWebGPUBackend && !manual) { const t = gpuBusy = performance.now(); renderer.backend.device.queue.onSubmittedWorkDone().then(() => { if (gpuBusy === t) gpuBusy = 0; }, () => { gpuBusy = 0; }); }
   Looks && Looks.frame(renderer.domElement); // Lemo-Opuscar film look, drawn over the frame just rendered
 
   // adaptive resolution: hold frame rate by trading pixels
