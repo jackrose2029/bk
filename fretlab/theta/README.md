@@ -54,7 +54,8 @@ An interactive, realistic 3D fretboard simulator for learning scales, chords and
 
 ## How it's built
 
-- **Single file.** `index.html` holds the markup, styles, data and script. Libraries load from jsDelivr (three.js 0.160.0, OrbitControls, RoomEnvironment); fonts from Google Fonts (IBM Plex Sans Condensed, Yellowtail).
+- **Single file.** `index.html` holds the markup, styles, data and script. three.js r170 is vendored in `vendor/three/` (the WebGL build `three.module.min.js`, the WebGPU build `three.webgpu.min.js`, OrbitControls and RoomEnvironment); fonts come from Google Fonts (IBM Plex Sans Condensed, Yellowtail).
+- **Renderer.** A small script before the import map picks the three.js build. When the browser has WebGPU (`navigator.gpu`), `three` maps to the WebGPU build and the page draws with `WebGPURenderer`. If no WebGPU adapter is found, that renderer falls back to its own WebGL 2 backend. Without WebGPU, the classic build and `WebGLRenderer` are used as before. To override it, use **Look of the notes › Renderer** (saved as `theta-renderer` in `localStorage`) or add `?renderer=webgl`, `?renderer=webgpu` or `?renderer=auto` to the address for one visit. If WebGPU fails to start, the page switches to WebGL once and reloads.
 - **Geometry.** Fret positions use the equal-temperament rule `x = L × (1 − 2^(−n/12))` from each instrument's real scale length. Instruments whose frets are not one per half step (dulcimer, saz, sitar, biwa, oud's quarter-tone grid) carry a fret map that gives the pitch of each fret in half steps, and every pitch calculation goes through it. Fingerboards, necks, bodies and headstocks are generated meshes; textures (wood grain, inlays, labels) are drawn on canvases at load time.
 - **Orientation.** Right-handed by default: lowest string nearest the player (bottom of the top-down view), highest string at the top, matching tab. The left-handed option mirrors the whole instrument.
 - **Note spelling.** Every scale and chord is stored as a degree formula (for example `1 2 b3 4 5 6 b7`), so notes are spelled by letter (F major shows B♭, not A♯).
@@ -76,6 +77,8 @@ Each release is checked with a headless test harness that loads the page's scrip
 - Every graphics level, including 2D, builds and renders; tokens never overlap with the overlap guard on.
 - The chord finder identifies standard shapes (x32010 = C, x02010 = Am7, 022100 = E).
 
+- v24 renderer check in headless Chrome: the WebGL build, the WebGPU build on its WebGL 2 fallback, and the WebGPU build on a real WebGPU adapter (SwiftShader) all start with no shader or pipeline errors and draw the same guitar, ground shadow included.
+
 The harness cannot show the rendered picture, so visual changes still need a look in the browser.
 
 ---
@@ -83,6 +86,22 @@ The harness cannot show the rendered picture, so visual changes still need a loo
 ## Changelog
 
 Each entry lists **completed tasks**, **updates** (changes to existing behaviour), **corrections** (bugs fixed) and **new features**. Add new entries at the top of this section.
+
+### v24 — 2026-12-19 — WebGPU renderer
+
+**New features**
+- **WebGPU rendering.** Browsers with WebGPU now draw the 3D view with three.js `WebGPURenderer` (r170, vendored as `vendor/three/build/three.webgpu.min.js`). Others keep the WebGL renderer.
+- **Renderer menu** (Look of the notes, under Graphics). Choose Auto, WebGPU or WebGL; the page reloads with the new choice. A line under the menu shows which backend is running and the three.js version.
+
+**Updates**
+- The import map is now written by a short script, which picks the WebGPU or WebGL build of three.js before the app loads.
+- The offline cache (`../sw.js`) now holds the WebGPU build; cache version raised to `mrg-guitar-v18-3101`.
+
+**Corrections** (for WebGPU only; WebGL is unchanged)
+- `renderer.capabilities.getMaxAnisotropy()` works under WebGPU.
+- The ground shadow draws under WebGPU. In r170, `ShadowMaterial` waited for a shadow mask that no light passed, so its shader failed and the whole frame was dropped. The mask now comes from the shadowed key light.
+- Anisotropic (brushed-metal) parts now draw. The WebGPU shader builder added their tangents after the vertex layout was fixed, which broke the pipeline, so they now get tangents before the frame.
+- Changing the shadow quality no longer disposes the shadow map under WebGPU, since that renderer resizes the map itself.
 
 ### v23 — 2026-12-05 — Five playthrough modes
 

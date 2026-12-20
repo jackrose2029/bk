@@ -49,7 +49,14 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .side{grid-row:1/3}.info{grid-row:1/3}.sw{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}.mt{margin-top:8px}
 @media(max-width:760px){.scanbar{order:-1}}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script id="thetaRenderer">/* three.js build: the WebGPU build (three.webgpu, r170) when the browser has WebGPU, otherwise the classic WebGL build.
+   Override with ?renderer=webgl|webgpu|auto for one visit, or the Renderer menu under "Look of the notes" (remembered). */
+(function(){var q=(location.search.match(/[?&]renderer=(webgl|webgpu|auto)\b/)||[])[1],p=null;try{p=localStorage.getItem('theta-renderer')}catch(e){}
+var want=q||p||'auto';if(want!=='webgl'&&want!=='webgpu')want='auto';
+var gpu=want==='webgpu'||(want==='auto'&&!!navigator.gpu);
+window.THETA_RENDERER={want:want,build:gpu?'webgpu':'webgl'};
+var m={imports:{"three":gpu?"./vendor/three/build/three.webgpu.min.js":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/addons/"}};
+var s=document.createElement('script');s.type='importmap';s.textContent=JSON.stringify(m);document.currentScript.after(s)})();</script>
 <style id="mobileMode">
 /* Mobile mode: overlays leave the 3D view and stack under it, so nothing overlaps */
 #mobDock{display:none}
@@ -233,6 +240,7 @@ details.inst{margin-top:4px}details.inst>summary{min-height:50px}details.inst>su
   </details>
   <details class="box" open><summary>Look of the notes</summary>
     <div class="lab">Graphics</div><select id="gfx" aria-label="Graphics level"></select>
+    <div class="lab">Renderer</div><select id="rndr" aria-label="3D renderer"><option value="auto">Auto (WebGPU when available)</option><option value="webgpu">WebGPU</option><option value="webgl">WebGL</option></select><div class="count" id="rndrInfo"></div>
     <div class="lab">Token style</div><div class="grid g3" id="styleBtns"></div>
     <div class="rng"><span>Dot size</span><input type="range" id="tSize" min="50" max="400" step="10" value="200" aria-label="Note dot size"><b id="tSizeV">2.0×</b></div><div class="grid g4" id="sizeBtns" style="margin-top:4px"></div><label class="chk"><input type="checkbox" id="noOverlap"> Keep notes from overlapping</label>
     <div class="lab">Colours</div>
@@ -1388,7 +1396,25 @@ const chordSym=()=>rootName()+chordDef().sym;
 
 /* ---------- three setup ---------- */
 const stage=$('#stage'),cv=$('#cv');
-const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
+const IS_GPU=typeof THREE.WebGPURenderer==='function';
+const RCFG={canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'};
+const renderer=IS_GPU?new THREE.WebGPURenderer(RCFG):new THREE.WebGLRenderer(RCFG);
+if(IS_GPU){try{await renderer.init()}catch(e){/* neither WebGPU nor its WebGL 2 fallback started: go back to the classic WebGL build once */
+  console.error('Theta: WebGPU renderer could not start, switching to WebGL',e);
+  try{if(!sessionStorage.getItem('theta-gpu-fail')){sessionStorage.setItem('theta-gpu-fail','1');localStorage.setItem('theta-renderer','webgl');location.reload()}}catch(_){}throw e}
+ /* the rest of the app asks renderer.capabilities for anisotropy, as WebGLRenderer has it */
+ if(!renderer.capabilities)renderer.capabilities={getMaxAnisotropy:()=>renderer.getMaxAnisotropy()};
+ /* r170 WebGPU fix 1: the ShadowMaterial lighting model waits for a shadowMask that no light passes, so its shader
+    fails and the whole frame is dropped. Take the mask from the shadowed light colour (colour × shadow) instead. */
+ try{const SM=Object.getPrototypeOf(new THREE.ShadowNodeMaterial().setupLightingModel()),d0=SM.direct;
+  SM.direct=function(a,...r){if(a&&a.shadowMask==null){const c=a.lightColor;if(c&&c.op==='*'&&c.bNode)a=Object.assign({},a,{shadowMask:c.bNode});else return}return d0.call(this,a,...r)}}catch(e){console.warn('Theta: shadow patch',e)}
+ /* r170 WebGPU fix 2: anisotropic materials make the shader builder add tangents mid-build, after the vertex
+    layout is fixed, which breaks the pipeline. Give those geometries their tangents before the frame. */
+ {const tanDone=new WeakSet(),render0=renderer.render.bind(renderer);
+  renderer.render=(sc,cm)=>{sc.traverse(o=>{const g=o.geometry;if(!o.isMesh||!g||tanDone.has(g))return;const ms=Array.isArray(o.material)?o.material:[o.material];
+   if(ms.some(m=>m&&m.anisotropy>0)){if(!g.attributes.tangent&&g.index&&g.attributes.normal&&g.attributes.uv)try{g.computeTangents()}catch(e){}tanDone.add(g)}});return render0(sc,cm)}}}
+const RENDER_BACKEND=!IS_GPU?'WebGL':(renderer.backend&&renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2 (WebGPU renderer, no WebGPU adapter)');
+if(window.THETA_RENDERER)window.THETA_RENDERER.backend=RENDER_BACKEND;
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -2637,7 +2663,7 @@ const controls2=new OrbitControls(ortho,cv);controls2.enableRotate=false;control
 let cam=camera;
 function applyGfx(){const g=gfx();renderer.setPixelRatio(Math.max(.4,Math.min(g.pr,Math.max(1,devicePixelRatio)*1.25)));
  renderer.shadowMap.enabled=!!g.sh;renderer.shadowMap.type=g.soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
- if(g.sh){key.shadow.mapSize.set(g.sh,g.sh);if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null}}
+ if(g.sh){key.shadow.mapSize.set(g.sh,g.sh);if(!IS_GPU&&key.shadow.map){key.shadow.map.dispose();key.shadow.map=null}}
  scene.environment=g.env?ENV_TEX:null;
  scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];ms.forEach(m=>{if(m.userData.envBase===undefined)m.userData.envBase=m.envMapIntensity??1;if('envMapIntensity' in m)m.envMapIntensity=m.userData.envBase*(g.env||1);
   if('clearcoat' in m){if(m.userData.ccBase===undefined)m.userData.ccBase=m.clearcoat;m.clearcoat=m.userData.ccBase*g.cc}m.needsUpdate=true})});
@@ -2763,6 +2789,10 @@ function extraInfo10(esc,rn){let h='';
  if(RIFF.ev.length)h+=`<div class="sect"><h3 style="font-size:17px">Your riff</h3><pre class="tab" id="riffTxt">${esc(riffTab())}</pre><div class="chips2"><button class="b" data-riff="play">Play riff</button><button class="b" data-riff="copy">Copy tab</button></div></div>`;
  return h}
 on('#gfx','change',e=>setGfx(+e.target.value));
+/* renderer picker: the build is chosen before the page loads, so a change reloads */
+{const R=window.THETA_RENDERER||{want:'auto'};$('#rndr').value=R.want;
+ $('#rndrInfo').textContent='Running on '+RENDER_BACKEND+' · three.js r'+THREE.REVISION+(IS_GPU||!navigator.gpu?'':' · WebGPU available');
+ on('#rndr','change',e=>{try{localStorage.setItem('theta-renderer',e.target.value);sessionStorage.removeItem('theta-gpu-fail')}catch(_){}const u=new URL(location.href);u.searchParams.delete('renderer');location.replace(u.href)})}
 {let h='';for(let i=1;i<=11;i++)h+=`<option value="${i}">${GFX[i].name}</option>`;$('#gfx').innerHTML=h}
 on('#noOverlap','change',e=>{st.noOverlap=e.target.checked;update('look')});
 on('#sub','change',e=>{st.sub=+e.target.value;save()});on('#countIn','change',e=>{st.countIn=e.target.checked;save()});on('#tapBtn','click',tapTempo);
@@ -3463,7 +3493,7 @@ document.fonts?.ready.then(()=>{labelCache=new Map();[...matCache.keys()].forEac
  const all=()=>document.querySelectorAll('input[type=range]').forEach(fillR);
  document.addEventListener('input',e=>{if(e.target.type==='range')fillR(e.target)});addEventListener('load',all);setInterval(all,700)})();
 </script>
-<div id="lastUpdateStamp" style="position:fixed;right:6px;bottom:4px;font-size:8pt;line-height:1.2;color:#777;background:transparent;border-radius:0;z-index:2147483647;pointer-events:none;user-select:none;margin:0;padding:0">Last updated: 2026-12-07 11:39 EST</div>
+<div id="lastUpdateStamp" style="position:fixed;right:6px;bottom:4px;font-size:8pt;line-height:1.2;color:#777;background:transparent;border-radius:0;z-index:2147483647;pointer-events:none;user-select:none;margin:0;padding:0">Last updated: 2026-12-19 23:20 EST</div>
 <script id="mobileModeJs">
 (function(){
  var mq=window.matchMedia('(max-width:760px)'),st=document.getElementById('stage'),dock=document.getElementById('mobDock'),btn=document.getElementById('bMob');
