@@ -32,7 +32,7 @@
     const b0 = A.before; A.before = (t) => { if (b0) b0(t); fly(t); };
 
     // ---------------- the world around the stage (rallylife.js): birds, animals, marshals, the media helicopter and more
-    let life = null, lifeScene = null, roadSrc = null, road = null, lifeLast = 0, hud = { t: 0, wet: false, storm: false, night: 0 };
+    let warmN = 0, life = null, lifeScene = null, roadSrc = null, road = null, lifeLast = 0, hud = { t: 0, wet: false, storm: false, night: 0 };
     const findPath = (root, depth = 3, seen = new Set()) => { if (!root || typeof root !== 'object' || seen.has(root) || depth < 0) return null; seen.add(root);
       if (root.px && root.pz && root.px.length > 10 && root.px.length === root.pz.length) return root;
       for (const k of Object.keys(root)) { let v; try { v = root[k]; } catch (e) { continue; } if (v && typeof v === 'object' && !ArrayBuffer.isView(v) && !Array.isArray(v) && !(v.isObject3D || v.isMaterial || v.isBufferGeometry)) { const r = findPath(v, depth - 1, seen); if (r) return r; } }
@@ -50,11 +50,13 @@
       let st = null, sc = null; try { if (live()) { st = X.state(); sc = X.scene(); } } catch (e) { st = null; }
       if (!st || !sc || !Number.isFinite(st.x)) { if (life) life.visible = false; return; }
       try {
-        if (!life || lifeScene !== sc) { if (life) life.dispose(); life = G.RallyLife.create(X.T(), sc); lifeScene = sc; roadSrc = null; G.__rallyLife = life; }
+        if (!life || lifeScene !== sc) { if (life) life.dispose(); life = G.RallyLife.create(X.T(), sc); lifeScene = sc; roadSrc = null; G.__rallyLife = life;
+          try { const cam = X.camera(), e = cam.matrixWorld.elements; life.warm(cam.position.x - e[8] * 6, cam.position.y - e[9] * 6, cam.position.z - e[10] * 6); warmN = 4; } catch (e) { /* no camera yet */ } }
+        if (warmN > 0 && --warmN === 0) life.unwarm(); // drawn for a few frames at the start, so its shaders are ready before they are needed
         const r = roadNow(); if (!r) { life.visible = false; return; } life.setRoad(r); life.visible = true;
-        if ((hud.t -= dt) < 0) { hud.t = 2; const txt = (D.body.innerText || '').slice(0, 3000); hud.wet = /rain|wet|storm|shower|drizzle/i.test(txt); hud.storm = /storm|thunder/i.test(txt); hud.night = /night/i.test(txt) ? 1 : 0; let sf = ''; try { sf = String(X.surf ? X.surf() : ''); } catch (e) { /* no surface */ } hud.region = /snow|ice/i.test(sf + txt.slice(0, 200)) ? 'snow' : /sand|desert|dune/i.test(sf) ? 'desert' : 'farm'; }
+        if ((hud.t -= dt) < 0) { hud.t = 5; const txt = (D.body.textContent || '').slice(0, 4000); /* textContent: no layout, so no hitch */ hud.wet = /rain|wet|storm|shower|drizzle/i.test(txt); hud.storm = /storm|thunder/i.test(txt); hud.night = /night/i.test(txt) ? 1 : 0; let sf = ''; try { sf = String(X.surf ? X.surf() : ''); } catch (e) { /* no surface */ }hud.surface = /tarmac|asphalt|paved|concrete|street/i.test(sf) ? "tarmac" : "gravel"; hud.region = /snow|ice/i.test(sf + txt.slice(0, 200)) ? 'snow' : /sand|desert|dune/i.test(sf) ? 'desert' : 'farm'; }
         if (!st.paused) life.update(dt, { x: st.x, y: Number.isFinite(st.y) ? st.y : X.ground(st.x, st.z), z: st.z, yaw: st.yaw, v: st.v || 0, air: !!st.air, L: st.L > 2.2 ? st.L : 4, W: st.W > 1.3 ? st.W : 1.8 },
-          { hw: r.hw, wet: hud.wet, storm: hud.storm, night: hud.night, region: hud.region, roadLift: 0.1 });
+          { hw: r.hw, wet: hud.wet, storm: hud.storm, night: hud.night, region: hud.region, surface: hud.surface, roadLift: 0.1 });
       } catch (e) { if (life) life.visible = false; }
     };
     const b2 = A.before; A.before = (t) => { if (b2) b2(t); life2(t); };
@@ -79,6 +81,14 @@
       location.reload();
     };
     D.body.appendChild(rb);
+    // ---------------- menus that run off the screen get a scroll bar: the pause menu, its settings, and the rest
+    const fitMenus = () => { let st = null; try { st = X.state(); } catch (e) { /* no race */ } if (st && st.live && !st.paused) return; const H = G.innerHeight;
+      for (const b of D.querySelectorAll('button')) { if (!b.offsetParent) continue; let e = b.parentElement, n = 0;
+        while (e && e !== D.body && e !== D.documentElement && n++ < 8) { const cs = G.getComputedStyle(e), r = e.getBoundingClientRect();
+          if ((cs.position === 'fixed' || cs.position === 'absolute') && r.height >= H - 2 && e.scrollHeight <= e.clientHeight + 2) break; // the full-screen layer: its children are what scroll
+          if ((r.bottom > H + 2 || e.scrollHeight > e.clientHeight + 2) && (cs.overflowY === 'visible' || cs.overflowY === 'hidden') && r.height > 120) { e.style.overflowY = 'auto'; e.style.maxHeight = Math.max(160, H - Math.max(0, r.top) - 8) + 'px'; e.style.overscrollBehavior = 'contain'; break; }
+          if (cs.overflowY === 'auto' || cs.overflowY === 'scroll') break; e = e.parentElement; } } };
+    setInterval(fitMenus, 700); G.addEventListener('resize', fitMenus);
     setInterval(() => { rb.style.display = live() || A.embedded ? 'none' : 'block'; }, 400);
   };
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);

@@ -295,3 +295,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 /* the shared notices (puncture, wipers) in the same dash style */
 #rxBadge { background: #8f1b14 !important; border-radius: var(--r-key) !important; font-family: var(--f-legend) !important; letter-spacing: .06em; }
 #rxToast { background: var(--lcd) !important; color: var(--amber) !important; border-radius: var(--r-lcd) !important; font: 600 15px var(--f-legend) !important; letter-spacing: .06em; }
+/* the pause menu's settings scroll inside the panel, however short the screen */
+#pause.set #pSet { max-height: 100vh; max-height: 100dvh; }
+#pSetBody { overflow: hidden; }
+#pSetBody > .pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#pMain { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }

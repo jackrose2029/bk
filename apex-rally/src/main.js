@@ -392,7 +392,12 @@ async function loadStage() {
   buildMinimap();
   if (mid) { carIdx = clamp(mid.i, 2, world.n - 3); resetCar(0); syncCar(0); } else placeAtStart();
   rig.init = false; flat.reset(); carMesh.root.visible = true;
+  // the drone and the people, animals and props along the road are compiled now too, so nothing stalls when they first appear
+  if (window.RallyLife && !life) { life = window.RallyLife.create(THREE, scene); window.__apexLife = life; }
+  if (life) { const p = camera.position, d = _v1.set(0, 0, -6).applyQuaternion(camera.quaternion); life.warm(p.x + d.x, p.y + d.y, p.z + d.z); }
+  if (drone) { drone.attach(scene); drone.group.visible = true; drone.group.position.copy(veh.pos).y += 3; }
   try { await renderer.compileAsync(scene, viewCam()); } catch (e) {}
+  if (life) life.unwarm(); if (drone) drone.group.visible = false;
   building = false;
   if (pending) { pending = false; return loadStage(); }
   $('gen').hidden = true; $('goBtn').disabled = false;
@@ -812,11 +817,12 @@ function flyLife(dt) {
   const on = !isFlat() && !!veh && ['race', 'countdown', 'finished', 'replay'].includes(state);
   if (!life) { life = window.RallyLife.create(THREE, scene); window.__apexLife = life; }
   if (!on) { life.visible = false; return; }
-  if (lifeX !== world.X) { lifeX = world.X; lifeRoad = window.RallyLife.polyRoad(world.X, world.Z, (x, z) => world.height(x, z)); life.setRoad(lifeRoad); }
+  if (lifeX !== world.X) { lifeX = world.X; lifeRoad = window.RallyLife.polyRoad(world.X, world.Z, (x, z, s) => s != null && world.surfaceY ? world.surfaceY(x, z, clamp(Math.round(s / 2), 0, world.n - 1)) : world.height(x, z)); life.setRoad(lifeRoad); }
   life.visible = true;
   const fw = _v1.set(0, 0, 1).applyQuaternion(veh.q), loc = world.loc || LOCATIONS[S.loc], wx = wxNow();
   life.update(dt, { x: veh.pos.x, y: veh.pos.y - 0.35, z: veh.pos.z, yaw: Math.atan2(fw.x, fw.z), v: state === 'replay' ? Math.abs(pose.speed) : Math.abs(veh.speed), air: !!veh.airborne, scrape: veh.scrape || 0, L: veh.dims.L, W: veh.dims.W },
-    { hw: world.hw, wet: !!loc.wet || (wx.rain || 0) > 0.2, storm: (wx.rain || 0) >= 0.7, night: nightLevel, region: lifeRegion(loc) });
+    { hw: world.hw, wet: !!loc.wet || (wx.rain || 0) > 0.2, storm: (wx.rain || 0) >= 0.7, night: nightLevel, region: lifeRegion(loc), roadLift: 0.12, surface: loc.surface === 'tarmac' ? 'tarmac' : 'gravel', gravelCol: parseInt(String((loc.road || {}).base || '#a08a6c').slice(1), 16), wind: (wx.rain || 0) > 0.5 ? 1 : 0.5 });
+  if (life.rumble && state === 'race') rig.shake = Math.min(3, rig.shake + life.rumble * dt * 4);
 }
 function flyDrone(dt) {
   flyLife(dt);
