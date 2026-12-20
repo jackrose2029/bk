@@ -324,3 +324,10 @@ Files: index.html (r41), version.json, sw.js, precache.json, manifest.json, RELE
 Verified: Headless Chrome at 1280x800 and 390x780: text present, computed font size 10.667 px (8 pt), 8-10 px from the right and 6 px from the bottom, no page errors; phone screenshot checked by eye.
 Notes: The stamp is the time the release is built, a minute or two before the push. It disappears with the start screen.
 Status: DONE. Category: Feature.
+
+[0042] 2026-12-19 | IN PROGRESS | Feature
+Task: Integrate WebGPU; then add three-mesh-bvh, newer Three.js, stats-gl, N8AO, pmndrs postprocessing, three-gpu-pathtracer, KTX2/meshoptimizer, camera-controls.
+Done so far (build r43): Three.js upgraded r170 -> r187 (vendor/three/build: shared three.core.min.js, three.module.min.js, three.webgpu.min.js, three.tsl.min.js; addons refreshed). WebGPU engine: index.html picks the engine before load (Auto/WebGPU/WebGL, Engine menu, ?gpu=), gpu/three.js (WebGPURenderer with the WebGL renderer's extra members, point sprites as instanced quads, picture-in-picture inset), gpu/post.js (EffectComposer interface over RenderPipeline: MSAA scene pass, GTAO, bloom, tone mapping, both colour grades in TSL), gpu/sky.js (SkyMesh). Browsers without working WebGPU reload into WebGL once and are remembered. THREE.Clock -> Timer, PCFSoftShadowMap -> PCFShadowMap. Library bundles vendored in vendor/libs (not wired in yet).
+Files: index.html, mp-world.js (v15), ll.js (v12), mp-ready.js (v6), mp-setup.js (v8), mp-start.js (v8), gpu/*.js (new), vendor/three/* (r187), vendor/libs/* (new), version.json, sw.js, precache.json, TASK_LOG.txt.
+Verified: Headless Chrome (software GPU): WebGL mode loads with no errors at High; WebGPU mode loads in ~10 s, renders at Potato, High and Extreme with no errors; images checked for Potato and High. Not verified: picture-in-picture, rain/snow and particles on WebGPU, Lessons Learned and Tycoon on WebGPU, real GPUs, phones.
+Status: IN PROGRESS. Category: Feature.

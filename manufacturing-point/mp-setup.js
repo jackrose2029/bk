@@ -31,7 +31,7 @@ var STEPS=[
  ['engine','3D engine',function(){return wait(function(){return window.__mpReady&&window.MP_PREWARM;},60000);}],
  ['files','Save every game file on this device (for instant later visits and offline play)',saveFiles],
  ['shaders','Textures, materials and shaders',function(){return timeout(window.MP_PREWARM(),45000).then(function(){var p=window.__PREWARM;return p?p.programs+' shader programs, '+p.materials+' materials':'';});}],
- ['modes','Lessons Learned and Tycoon modes',function(){return Promise.all(['ll.js?v=11','tycoon.js?v=5'].map(function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.text();});}));}],
+ ['modes','Lessons Learned and Tycoon modes',function(){return Promise.all(['ll.js?v=12','tycoon.js?v=5'].map(function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.text();});}));}],
  ['lib','3D part library (1,501 CAD parts for Make / Inspect)',function(){return window.SIM&&SIM.loadLib?timeout(SIM.loadLib(),120000).then(function(){var n=0;for(var k in SIM.catalog)n+=SIM.catalog[k].length;return n+' products in the catalogs';}):Promise.resolve('not available');}],
  ['voices','Browser voices',function(){var S=window.speechSynthesis;if(!S)return Promise.resolve('no speech synthesis in this browser');var v=S.getVoices();if(v&&v.length)return Promise.resolve(v.length+' voices');
    return timeout(new Promise(function(res){S.addEventListener('voiceschanged',function(){res(S.getVoices().length+' voices');},{once:true});}),4000).catch(function(){return 'voice list not reported';});}],
