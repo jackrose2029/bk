@@ -8,6 +8,7 @@ import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { LOCATIONS, TIMES, CLASSES, CARS, QUALITY, WV_TARMAC } from './data.js';
 import { World } from './world.js';
 import { buildCar, STYLES } from './car.js';
+import { buildModelCar, loadModel, modelReady, isModelCar } from './models.js';
 import { SunMoon } from './sky.js';
 import { classModel, estimateTop, countParameters } from './realism.js';
 import { Vehicle } from './physics.js';
@@ -247,7 +248,7 @@ let carDef, carCls, carMesh, veh, carIdx = 0, ghostMesh = null, ghostDefIdx = -1
 const headL = [new THREE.SpotLight(0xfff1dc, 0, 180, 0.42, 0.55, 1.5), new THREE.SpotLight(0xfff1dc, 0, 180, 0.42, 0.55, 1.5), new THREE.SpotLight(0xfff6ea, 0, 140, 0.95, 0.7, 1.5)];
 headL[0].castShadow = true; headL[0].shadow.mapSize.set(512, 512); headL[0].shadow.bias = -0.0008;
 function disposeObj(o) {
-  o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
+  o.traverse(c => { if (c.userData.keep) return; if (c.geometry) c.geometry.dispose(); if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
 }
 let lightsSet = null; // null: automatic
 let cutOn = false;
@@ -262,10 +263,20 @@ function updateHeadlights() {
   carMesh.pod.visible = on;
   carMesh.headMat.emissiveIntensity = on ? 3 : 0.25;
 }
-function spawnCar() {
+// cars built from a 3D model load their file first; anything chosen meanwhile wins
+let spawnTok = 0;
+async function spawnCar() {
+  const tok = ++spawnTok, def = CARS[S.car];
+  let fromModel = false;
+  if (isModelCar(def)) {
+    if (!modelReady(def)) { if (carMesh) showMsg(`<small>LOADING ${esc(def.name).toUpperCase()}</small>`, 1500); try { await loadModel(def); } catch (e) { console.warn('model', e); } }
+    if (tok !== spawnTok) return;
+    fromModel = modelReady(def);
+  }
   if (carMesh) { scene.remove(carMesh.root); disposeObj(carMesh.root); }
-  carDef = CARS[S.car]; carCls = CLASSES[carDef.cls];
-  carMesh = buildCar(carDef, { fwdBias: classModel(carCls.key).fwdBias });
+  carDef = def; carCls = CLASSES[carDef.cls];
+  const fwdBias = classModel(carCls.key).fwdBias;
+  carMesh = fromModel ? buildModelCar(carDef, { fwdBias }) : buildCar(carDef, { fwdBias });
   scene.add(carMesh.root);
   veh = new Vehicle(carDef, carCls, carMesh.dims);
   veh.pitchMul = carCls.pitch || 1;
@@ -656,7 +667,9 @@ function startRace() {
   if (ghost) {
     if (ghostDefIdx !== ghost.car || !ghostMesh) {
       if (ghostMesh) { scene.remove(ghostMesh.root); disposeObj(ghostMesh.root); }
-      { const gd = CARS[ghost.car] || CARS[0]; ghostMesh = buildCar(gd, { ghost: true, fwdBias: classModel(gd.cls).fwdBias }); } ghostDefIdx = ghost.car; scene.add(ghostMesh.root);
+      { const gd = CARS[ghost.car] || CARS[0], gopt = { ghost: true, fwdBias: classModel(gd.cls).fwdBias }, ok = isModelCar(gd) && modelReady(gd);
+        ghostMesh = ok ? buildModelCar(gd, gopt) : buildCar(gd, gopt); ghostDefIdx = isModelCar(gd) && !ok ? -1 : ghost.car; if (isModelCar(gd) && !ok) loadModel(gd).catch(() => {}); }
+      scene.add(ghostMesh.root);
     }
     ghostMesh.root.visible = true;
   } else if (ghostMesh) ghostMesh.root.visible = false;
@@ -862,7 +875,8 @@ function onKey(code) {
   if (code === 'KeyC' || code === 'KeyV') stepCam(input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1);
   if (code === 'BracketRight') stepLook(1); if (code === 'BracketLeft') stepLook(-1);
   if (code === 'KeyR' && state === 'race' && !paused && !tyreT) resetCar(5);
-  if (code === 'KeyK' && carMesh && window.RallyParts) { cutOn = !cutOn; RallyParts.cutaway(carMesh.model, cutOn); showMsg(`<small>CUTAWAY ${cutOn ? 'ON' : 'OFF'}</small>`, 900); }
+  if (code === 'KeyK' && carMesh && carMesh.fromModel) showMsg('<small>NO CUTAWAY FOR THIS CAR</small>', 900);
+  else if (code === 'KeyK' && carMesh && window.RallyParts) { cutOn = !cutOn; RallyParts.cutaway(carMesh.model, cutOn); showMsg(`<small>CUTAWAY ${cutOn ? 'ON' : 'OFF'}</small>`, 900); }
   if (code === 'KeyE') shiftGear(1); if (code === 'KeyQ') shiftGear(-1);
   if (code === 'KeyL' && veh && !paused && state !== 'menu') { lightsSet = !(lightsSet ?? nightLevel > 0.5); updateHeadlights(); showMsg(`<small>HEADLIGHTS ${lightsSet ? 'ON' : 'OFF'}</small>`, 900); }
   if (code === 'KeyI' && !paused && state !== 'menu' && window.RallyExtras) RallyExtras.toggleWipers();
@@ -1415,7 +1429,7 @@ async function start(data) {
   bootProg(0.06, 'Checking for WebGPU compute');
   world.gpu = await Promise.race([initGPU(), new Promise(r => setTimeout(() => r(null), 4000))]);
   bootProg(0.1, 'Building car');
-  spawnCar();
+  await spawnCar();
   renderer.setAnimationLoop(frame);
   bootProg(0.2, 'Generating stage');
   try { await document.fonts?.load('800 italic 40px "Barlow Condensed"'); } catch (e) {}
@@ -1429,6 +1443,6 @@ async function start(data) {
   $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500);
   window.__apex = { world, get veh() { return veh; }, get lights() { return lightsSet; }, get tyreT() { return tyreT; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
     advance(sec, draw = true) { manual = true; const n = Math.round(sec * 60); for (let i = 0; i < n; i++) tick(1 / 60, false); if (draw) tick(1 / 60, true); },
-    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, initGPU };
+    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; return spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, initGPU };
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

@@ -278,11 +278,23 @@ export const CLASSES = {
   bg: { name: 'Buggy', era: 'Dune & desert', drive: 'RWD', mass: 900, kw: 190, grip: 1.0, top: 50, aero: 0.02, steer: 1.05, antilag: false, gears: 5, sound: 'fast', pitch: 1.1, engine: 'f4' },
   vn: { name: 'Van', era: 'Delivery heroes', drive: 'FWD', mass: 2300, kw: 140, grip: 0.86, top: 40, aero: 0, steer: 0.85, antilag: false, gears: 5, sound: 'hatch', pitch: 0.75, engine: 'i4d' },
   ev: { name: 'Electric', era: 'Silent rockets', drive: 'AWD', mass: 1850, kw: 480, grip: 1.04, top: 66, aero: 0.2, steer: 1.0, antilag: false, gears: 1, sound: 'fast', pitch: 1.9, redline: 12000, engine: 'ev' },
+  // nine categories of cars built from ready-made models
+  ct: { name: 'Street', era: 'Everyday cars', drive: 'FWD', mass: 1250, kw: 115, grip: 0.92, top: 48, aero: 0, steer: 1.0, antilag: false, gears: 5, sound: 'hatch', engine: 'i4' },
+  sp: { name: 'Sports', era: 'Street racers', drive: 'RWD', mass: 1420, kw: 300, grip: 1.04, top: 70, aero: 0.25, steer: 1.0, antilag: false, gears: 6, sound: 'racing', engine: 'v6t' },
+  ow: { name: 'Open-wheel', era: 'Single seaters', drive: 'RWD', mass: 720, kw: 420, grip: 1.16, top: 82, aero: 0.9, steer: 1.0, antilag: false, gears: 7, sound: 'race', pitch: 1.25, redline: 11000, engine: 'v10' },
+  ka: { name: 'Kart', era: 'Go-karts', drive: 'RWD', mass: 230, kw: 24, grip: 1.02, top: 32, aero: 0, steer: 1.15, antilag: false, gears: 4, sound: 'hatch', pitch: 1.7, redline: 11000, engine: 'i3' },
+  mb: { name: 'Motorbike', era: 'Two wheels', drive: 'RWD', mass: 330, kw: 105, grip: 0.98, top: 62, aero: 0, steer: 1.0, antilag: false, gears: 6, sound: 'fast', pitch: 1.55, redline: 11500, engine: 'i4' },
+  wk: { name: 'Service', era: 'Trucks at work', drive: 'RWD', mass: 3200, kw: 175, grip: 0.84, top: 36, aero: 0, steer: 0.82, antilag: false, gears: 5, sound: 'drag', pitch: 0.6, engine: 'i6d' },
+  st: { name: 'Stadium Truck', era: 'Big air', drive: 'AWD', mass: 1650, kw: 390, grip: 0.97, top: 50, aero: 0.02, steer: 0.98, antilag: false, gears: 5, sound: 'drag', pitch: 0.92, engine: 'v8' },
+  fm: { name: 'Farm', era: 'Tractors', drive: 'AWD', mass: 3400, kw: 105, grip: 0.92, top: 18, aero: 0, steer: 0.85, antilag: false, gears: 4, sound: 'drag', pitch: 0.5, engine: 'i6d' },
+  sf: { name: 'Sci-fi', era: 'Space haulers', drive: 'AWD', mass: 2300, kw: 300, grip: 1.0, top: 48, aero: 0, steer: 0.95, antilag: false, gears: 1, sound: 'fast', pitch: 1.6, redline: 12000, engine: 'ev' },
 };
 for (const [k, c] of Object.entries(CLASSES)) { c.key = k; c.engine = c.engine || ({ r1: 'i4t', r2: 'i4t', gb: 'i5t', ga: 'i4t', cl: 'i4', r4: 'i4' })[k] || 'i4'; }
 
 // name, class, body style, livery colours, livery pattern, number, rim colour, small stat tweaks
 const C = (name, cls, style, colors, pattern, num, rim, tweak = {}) => ({ name, cls, style, colors, pattern, num, rim, ...tweak });
+// a car built from a baked 3D model: id is its file in models/, style picks its aerodynamics
+const G = (name, cls, id, style, colors, num, tweak = {}) => ({ name, cls, style, colors, pattern: 'classic', num, rim: '#222222', model: 'models/' + id + '.glb', ...tweak });
 export const CARS = [
   C('Kestrel R1', 'r1', 'hatch', ['#f4f4f4', '#d1192a', '#121212'], 'swoosh', 17, '#1a1a1a'),
   C('Vanta R1', 'r1', 'hatch', ['#0d1f3c', '#e0263f', '#ffffff'], 'chevron', 8, '#e8e8e8', { kw: 1.02, grip: 0.99 }),
@@ -375,6 +387,70 @@ export const CARS = [
   C('Ion Storm', 'ev', 'super', ['#e8e8e8', '#6a2fc9', '#ffd22e'], 'split', 193, '#6a2fc9', { kw: 1.12, mass: 0.98 }),
   C('Watt Wagon', 'ev', 'wagon', ['#2b2f36', '#8be04e', '#ffffff'], 'stripes', 194, '#8be04e', { mass: 1.05 }),
   C('Spark Coil', 'ev', 'smallhatch', ['#ff2a6d', '#141414', '#ffffff'], 'classic', 195, '#141414', { mass: 0.92, kw: 0.85 }),
+  // ---- cars built from ready-made models (models/*.glb, credits in models/CREDITS.txt), loaded when chosen
+  // Street
+  G('Kenney Sedan', 'ct', 'kenney-sedan', 'sedan', ['#e76048', '#66677c', '#ffffff'], 201),
+  G('Kenney Taxi', 'ct', 'kenney-taxi', 'sedan', ['#ffb74c', '#66677b', '#ffffff'], 202),
+  G('Kenney Police', 'ct', 'kenney-police', 'sedan', ['#72758a', '#d0d0e1', '#ffffff'], 203, { drive: 'RWD', kw: 1.45 }),
+  G('Kenney SUV', 'ct', 'kenney-suv', 'suv', ['#66667b', '#42ab7b', '#ffffff'], 204, { drive: 'AWD', mass: 1.3, kw: 1.3 }),
+  G('Kenney SUV Luxury', 'ct', 'kenney-suv-luxury', 'suv', ['#ffb54a', '#67687d', '#ffffff'], 205, { drive: 'AWD', mass: 1.35, kw: 1.5 }),
+  G('Kenney Van', 'ct', 'kenney-van', 'van', ['#658ed6', '#65657a', '#ffffff'], 206, { mass: 1.4, kw: 1.1 }),
+  G('KayKit Hatchback', 'ct', 'kaykit-hatchback', 'smallhatch', ['#292929', '#ce2229', '#ffffff'], 207, { mass: 0.9 }),
+  G('KayKit Sedan', 'ct', 'kaykit-sedan', 'sedan', ['#292929', '#52728a', '#ffffff'], 208),
+  G('KayKit Station Wagon', 'ct', 'kaykit-stationwagon', 'wagon', ['#008c55', '#292929', '#ffffff'], 209, { mass: 1.08 }),
+  G('KayKit Taxi', 'ct', 'kaykit-taxi', 'sedan', ['#b26d2f', '#e5b555', '#ffffff'], 210),
+  G('KayKit Police', 'ct', 'kaykit-police', 'sedan', ['#232628', '#898474', '#ffffff'], 211, { drive: 'RWD', kw: 1.45 }),
+  G('Quaternius Normal Car', 'ct', 'quaternius-normalcar1', 'sedan', ['#90b0d1', '#2f2f2f', '#ffffff'], 212),
+  G('Quaternius Normal Car 2', 'ct', 'quaternius-normalcar2', 'hatch', ['#b4c3d1', '#2f2f2f', '#ffffff'], 213, { mass: 0.95 }),
+  G('Quaternius Cop', 'ct', 'quaternius-cop', 'sedan', ['#c3c3c3', '#2a2a2a', '#ffffff'], 214, { drive: 'RWD', kw: 1.45 }),
+  G('Quaternius Taxi', 'ct', 'quaternius-taxi', 'sedan', ['#d1b63c', '#2f2f2f', '#ffffff'], 215),
+  G('Quaternius SUV', 'ct', 'quaternius-suv', 'suv', ['#c5c5c5', '#2d2d2d', '#ffffff'], 216, { drive: 'AWD', mass: 1.3, kw: 1.3 }),
+  G('Godot Minivan', 'ct', 'godot-minivan', 'van', ['#e72222', '#a3a3a3', '#ffffff'], 217, { mass: 1.3, kw: 1.15 }),
+  G('Khronos Toy Car', 'ct', 'khronos-toy-car', 'coupe', ['#007829', '#fafafa', '#ffffff'], 218, { drive: 'RWD', kw: 1.6, mass: 1.15 }),
+  // Sports
+  G('Kenney Sedan Sports', 'sp', 'kenney-sedan-sports', 'sedan', ['#f46843', '#67677c', '#ffffff'], 219, { cogH: 0.42 }),
+  G('Kenney Hatchback Sports', 'sp', 'kenney-hatchback-sports', 'hatch', ['#42ab7c', '#67687d', '#ffffff'], 220, { cogH: 0.42, drive: 'AWD', mass: 0.92, kw: 0.9 }),
+  G('Quaternius Sports Car', 'sp', 'quaternius-sportscar', 'coupe', ['#d18d53', '#2f2f2f', '#ffffff'], 221, { cogH: 0.42 }),
+  G('Quaternius Sports Car 2', 'sp', 'quaternius-sportscar2', 'super', ['#c3c3c3', '#2f2f2f', '#ffffff'], 222, { cogH: 0.42, kw: 1.15 }),
+  G('Khronos Car Concept', 'sp', 'khronos-car-concept', 'super', ['#d50000', '#3e3e3e', '#ffffff'], 223, { cogH: 0.42, drive: 'AWD', kw: 1.35, grip: 1.04 }),
+  // Open-wheel
+  G('Kenney Race', 'ow', 'kenney-race', 'super', ['#e66048', '#66667b', '#ffffff'], 224, { cogH: 0.34 }),
+  G('Kenney Race Future', 'ow', 'kenney-race-future', 'super', ['#6078cc', '#66667b', '#ffffff'], 225, { cogH: 0.34, kw: 1.05, grip: 1.02 }),
+  G('Kenney Race Car Green', 'ow', 'kenney-racecar-green', 'super', ['#95c4b0', '#1a1a1a', '#ffffff'], 226, { cogH: 0.34 }),
+  G('Kenney Race Car Orange', 'ow', 'kenney-racecar-orange', 'super', ['#fbdd8b', '#8d8d8d', '#ffffff'], 227, { cogH: 0.34, kw: 1.03 }),
+  G('Kenney Race Car Red', 'ow', 'kenney-racecar-red', 'super', ['#f59c9b', '#8d8d8d', '#ffffff'], 228, { cogH: 0.34, grip: 1.03 }),
+  G('Kenney Race Car White', 'ow', 'kenney-racecar-white', 'super', ['#f9f9fb', '#8d8d8d', '#ffffff'], 229, { cogH: 0.34, mass: 0.97 }),
+  // Kart
+  G('Kenney Kart Oobi', 'ka', 'kenney-kart-oobi', 'buggy', ['#8679dc', '#bcbdf2', '#ffffff'], 230, { cogH: 0.3 }),
+  G('Kenney Kart Oodi', 'ka', 'kenney-kart-oodi', 'buggy', ['#d9718c', '#7d829c', '#ffffff'], 231, { cogH: 0.3, kw: 1.05 }),
+  G('Kenney Kart Ooli', 'ka', 'kenney-kart-ooli', 'buggy', ['#d49a3a', '#7d829c', '#ffffff'], 232, { cogH: 0.3, grip: 1.03 }),
+  G('Kenney Kart Oopi', 'ka', 'kenney-kart-oopi', 'buggy', ['#459587', '#bdc6ee', '#ffffff'], 233, { cogH: 0.3, mass: 0.96 }),
+  G('Kenney Kart Oozi', 'ka', 'kenney-kart-oozi', 'buggy', ['#c29c8a', '#bdc6ee', '#ffffff'], 234, { cogH: 0.3, kw: 0.95, grip: 1.05 }),
+  // Motorbike
+  G('Kenney Motorcycle', 'mb', 'kenney-motorcycle', 'buggy', ['#348a65', '#b4bce1', '#ffffff'], 235, { minTrack: 1.2, cogH: 0.45 }),
+  // Service
+  G('Kenney Delivery', 'wk', 'kenney-delivery', 'van', ['#58c286', '#6e6f84', '#ffffff'], 236),
+  G('Kenney Delivery Flatbed', 'wk', 'kenney-delivery-flat', 'van', ['#67687d', '#e55f48', '#ffffff'], 237, { mass: 0.95 }),
+  G('Kenney Truck', 'wk', 'kenney-truck', 'pickup', ['#3ea87a', '#39393e', '#ffffff'], 238, { mass: 0.9, kw: 1.1 }),
+  G('Kenney Truck Flatbed', 'wk', 'kenney-truck-flat', 'pickup', ['#dddde9', '#66677c', '#ffffff'], 239, { mass: 0.88, kw: 1.1 }),
+  G('Kenney Garbage Truck', 'wk', 'kenney-garbage-truck', 'van', ['#54bd84', '#67677c', '#ffffff'], 240, { mass: 1.45, kw: 1.3 }),
+  G('Kenney Fire Truck', 'wk', 'kenney-firetruck', 'van', ['#f86a42', '#66667b', '#ffffff'], 241, { mass: 1.4, kw: 1.4 }),
+  G('Kenney Ambulance', 'wk', 'kenney-ambulance', 'van', ['#67677c', '#f4f4f9', '#ffffff'], 242, { kw: 1.15 }),
+  G('Godot Truck Cab', 'wk', 'godot-truck-cab', 'van', ['#a3a3a3', '#0a0041', '#ffffff'], 243, { mass: 1.15, kw: 1.3 }),
+  G('Godot Tow Truck', 'wk', 'godot-tow-truck', 'van', ['#958630', '#a3a3a3', '#ffffff'], 244, { mass: 1.2, kw: 1.3 }),
+  G('Cesium Milk Truck', 'wk', 'khronos-milk-truck', 'van', ['#fefefe', '#414141', '#ffffff'], 245, { mass: 1.1 }),
+  // Stadium Truck
+  G('Kenney Stadium Green', 'st', 'kenney-truck-green', 'trophy', ['#399b70', '#3c3c42', '#ffffff'], 246),
+  G('Kenney Stadium Purple', 'st', 'kenney-truck-purple', 'trophy', ['#9e70e1', '#3c3c42', '#ffffff'], 247, { kw: 1.04 }),
+  G('Kenney Stadium Red', 'st', 'kenney-truck-red', 'trophy', ['#f86a42', '#3c3c43', '#ffffff'], 248, { grip: 1.03 }),
+  G('Kenney Stadium Yellow', 'st', 'kenney-truck-yellow', 'trophy', ['#ffcf60', '#3c3c42', '#ffffff'], 249, { mass: 0.96 }),
+  // Farm
+  G('Kenney Tractor', 'fm', 'kenney-tractor', 'pickup', ['#65657a', '#ff9832', '#ffffff'], 250),
+  G('Kenney Police Tractor', 'fm', 'kenney-tractor-police', 'pickup', ['#74768b', '#f8f9fc', '#ffffff'], 251, { kw: 1.2 }),
+  G('Kenney Shovel Tractor', 'fm', 'kenney-tractor-shovel', 'pickup', ['#717388', '#2b9470', '#ffffff'], 252, { mass: 1.3, kw: 1.15 }),
+  // Sci-fi
+  G('KayKit Space Truck', 'sf', 'kaykit-spacetruck', 'van', ['#7c868b', '#d1d8db', '#ffffff'], 253),
+  G('KayKit Space Truck Large', 'sf', 'kaykit-spacetruck-large', 'van', ['#d2dadd', '#7c868b', '#ffffff'], 254, { mass: 1.3, kw: 1.25 }),
 ];
 
 export const QUALITY = {

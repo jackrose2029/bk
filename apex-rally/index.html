@@ -6,7 +6,7 @@
 <script src="../hub/back.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Apex Rally</title>
-<meta name="claude:search" content="A 3D browser rally racing game in the style of modern world rally championship games. Drive physically simulated rally cars flat out through procedurally generated special stages on gravel, snow, tarmac and sand, with co-driver pace notes, ghost cars, replays and day-to-night lighting. Eighty-one vehicles across seventeen categories, from Rally1 cars to trophy trucks, kei cars and electric rockets, and ten rallies with endless seeded stages. Full controller support in the menus.">
+<meta name="claude:search" content="A 3D browser rally racing game in the style of modern world rally championship games. Drive physically simulated rally cars flat out through procedurally generated special stages on gravel, snow, tarmac and sand, with co-driver pace notes, ghost cars, replays and day-to-night lighting. 135 vehicles across twenty-six categories, from Rally1 cars to trophy trucks, kei cars, electric rockets, go-karts, tractors, fire trucks and single seaters, and ten rallies with endless seeded stages. Full controller support in the menus.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="apex.css">
@@ -17,7 +17,7 @@
 <div id="boot"><div><h1>Apex Rally</h1><p id="bootTxt">Starting the engine…</p><div class="bar"><s id="bootBar"></s></div></div></div>
 
 <div id="menu" hidden>
-  <header><h1>Apex Rally</h1><p>Generated stages in ten rallies, real roads from eleven maps plus Charleston and Clendenin, 81 cars.</p><p id="padHint" class="padhint" hidden>Controller: D-pad or stick to move · A select · B back · LB / RB tabs · Y random stage · Start to drive</p></header>
+  <header><h1>Apex Rally</h1><p>Generated stages in ten rallies, real roads from eleven maps plus Charleston and Clendenin, 135 cars.</p><p id="padHint" class="padhint" hidden>Controller: D-pad or stick to move · A select · B back · LB / RB tabs · Y random stage · Start to drive</p></header>
   <nav id="tabs"><button data-tab="stage" class="on">Stage</button><button data-tab="car">Car</button><button data-tab="opts">Settings</button></nav>
   <section class="pane" id="tab-stage">
     <div class="lbl">Mode</div><div class="chips modes" id="modeRow"></div>
@@ -36,6 +36,7 @@
     <div class="lbl">Class</div><div class="chips" id="clsRow"></div>
     <div class="lbl">Car</div><div class="cars" id="carList"></div>
     <div class="stats" id="carStats"></div>
+    <p class="credit">Street, Sports, Open-wheel, Kart, Motorbike, Service, Stadium Truck, Farm and Sci-fi cars are free 3D models: Kenney (kenney.nl, CC0 and MIT), Kay Lousberg (KayKit, CC0), Quaternius (CC0), Cesium Milk Truck by Cesium (CC BY 4.0), Car Concept by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0), Toy Car by Guido Odendahl and Eric Chadwick (CC0), Truck Town meshes by Godot Engine contributors (MIT). <a href="models/CREDITS.txt" target="_blank" rel="noopener">Credits and licences</a>.</p>
   </section>
   <section class="pane" id="tab-opts" hidden>
     <div class="lbl">Mode</div><div class="chips modes" id="modeRow2"></div>

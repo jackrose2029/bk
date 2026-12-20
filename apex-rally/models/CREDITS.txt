@@ -1,0 +1,31 @@
+Apex Rally - cars built from free 3D models
+===========================================
+The Street, Sports, Open-wheel, Kart, Motorbike, Service, Stadium Truck, Farm and Sci-fi cars use these models.
+Each was re-oriented, scaled to metres and had its wheels separated so they steer and spin; the two Khronos
+show cars were reduced in triangle count and texture size, and the Quaternius cars were converted from FBX.
+The licence texts are in the licenses folder next to this file.
+
+Kenney (www.kenney.nl)
+  Car Kit: sedan, sedan-sports, hatchback-sports, taxi, police, suv, suv-luxury, van, delivery, delivery-flat,
+    truck, truck-flat, garbage-truck, firetruck, ambulance, race, race-future, tractor, tractor-police,
+    tractor-shovel, kart-oobi, kart-oodi, kart-ooli, kart-oopi, kart-oozi - CC0
+  Racing Kit: raceCarGreen, raceCarOrange, raceCarRed, raceCarWhite - CC0
+  Starter Kit Racing: vehicle-truck-green, -purple, -red, -yellow, vehicle-motorcycle - MIT, Copyright (c) 2023 Kenney
+    https://github.com/KenneyNL/Starter-Kit-Racing (licenses/kenney-starter-kit-racing-MIT.txt)
+
+Kay Lousberg (www.kaylousberg.com)
+  KayKit City Builder Bits: car_hatchback, car_sedan, car_stationwagon, car_taxi, car_police - CC0
+  KayKit Space Base Bits: spacetruck, spacetruck_large - CC0
+
+Quaternius
+  LowPoly Cars: NormalCar1, NormalCar2, Cop, Taxi, SUV, SportsCar, SportsCar2 - CC0
+  https://opengameart.org/content/lowpoly-cars
+
+Khronos glTF sample assets (https://github.com/KhronosGroup/glTF-Sample-Assets)
+  Cesium Milk Truck by Cesium - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Car Concept by Eric Chadwick / Darmstadt Graphics Group - CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Toy Car by Guido Odendahl and Eric Chadwick - CC0
+
+Godot Engine contributors
+  Truck Town meshes (truck cab, tow truck, minivan) from godotengine/godot-demo-projects, 3d/truck_town - MIT
+  https://github.com/godotengine/godot-demo-projects (licenses/godot-truck-town-MIT.txt)

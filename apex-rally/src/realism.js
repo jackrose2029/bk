@@ -106,6 +106,19 @@ const O = {
   ev: { fwdBias: 0.48, turbo: 0, boostGain: 0, eff: 0.95, engBrake: 0.13, thrLag: 0.025, brkLag: 0.04, diffF: 0.55, diffR: 0.6, centreBase: 0.45, centreAdapt: 0.35, centreGain: 0.5, springF: 1.1, springR: 1.1, arbF: 0.7, arbR: 0.65, relax: 0.34, loadSens: 0.08, heatGain: 0.62, tempTau: 6, brakeCap: 2.0e6, fade: 0.1, biasF: 0.6, yawDrag: 160, dragMul: 1.05, camber: -0.03, steerRate: 3.4, wearRate: 0.0020 },
 };
 
+// classes for the cars built from ready-made models: each starts from the nearest tuned class
+Object.assign(O, {
+  ct: { ...O.r4, fwdBias: 0.60, eff: 0.88, engBrake: 0.07, springF: 0.85, springR: 0.85, arbF: 0.42, arbR: 0.45, relax: 0.46, dragMul: 1.05, yawDrag: 180, thrLag: 0.09, steerRate: 3.0 },
+  sp: { ...O.sc, fwdBias: 0.48, diffR: 0.40, travelX: -0.02, springF: 1.3, springR: 1.35 },
+  ow: { ...O.sc, fwdBias: 0.44, diffR: 0.45, travelX: -0.06, staticComp: 0.08, springF: 1.8, springR: 1.9, yawDrag: 90, steerRate: 4.2, ackermann: 0.5, dragMul: 0.95 },
+  ka: { ...O.kc, fwdBias: 0.42, diffR: 0.6, eff: 0.94, engBrake: 0.05, yawDrag: 25, steerRate: 4.6, ackermann: 0.4, springF: 1.3, springR: 1.3, brakeCap: 2.5e5, dragMul: 1.0 },
+  mb: { ...O.bg, fwdBias: 0.48, diffR: 0.0, yawDrag: 60, steerRate: 3.6, arbF: 0.7, arbR: 0.7, dragMul: 1.0 },
+  wk: { ...O.vn, fwdBias: 0.48, turbo: 1, diffR: 0.15, yawDrag: 800, brakeCap: 3.0e6, steerRate: 1.9 },
+  st: { ...O.tt, fwdBias: 0.48, diffR: 0.45, yawDrag: 220 },
+  fm: { ...O.pk, fwdBias: 0.38, turbo: 0, boostGain: 0, diffF: 0.4, diffR: 0.6, eff: 0.84, engBrake: 0.12, steerRate: 1.8, yawDrag: 700, thrLag: 0.14, dragMul: 1.2 },
+  sf: { ...O.ev, fwdBias: 0.50, travelX: 0.08, staticComp: 0.15, springF: 0.8, springR: 0.8, yawDrag: 400 },
+});
+
 const cache = new Map();
 export function classModel(key) {
   let m = cache.get(key);

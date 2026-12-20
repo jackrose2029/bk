@@ -1,0 +1,4 @@
+LowPoly Cars by Quaternius (Thomas Deisz)
+Licence: CC0 1.0 (public domain). Credit optional.
+Source: https://opengameart.org/content/lowpoly-cars and https://quaternius.itch.io/lowpoly-cars
+These FBX copies came from a public GitHub repo (GizakiF/Car-Wash-Simulation-OR-FINALS) that ships the pack unchanged.

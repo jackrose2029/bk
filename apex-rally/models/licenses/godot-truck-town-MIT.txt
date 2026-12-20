@@ -1,0 +1,3 @@
+Truck Town vehicle meshes from godotengine/godot-demo-projects (3d/truck_town).
+That repository is MIT-licensed: Copyright (c) Godot Engine contributors. Keep this notice with the file.
+https://github.com/godotengine/godot-demo-projects
