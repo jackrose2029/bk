@@ -17,7 +17,7 @@
   function still() { let st; try { st = X.state(); } catch (e) { return; } if (!st.paused || !Kit.view || cur[0] !== 'x') return; const s = { x: st.x, y: X.ground(st.x, st.z), z: st.z, yaw: st.yaw, v: st.v || 0, L: 2, W: 1.2 }, c = X.camera(), f = Kit.flyView(Kit.view, c, s, 1, X.ground, (m, l) => { const x = s.x + Math.sin(s.yaw) * m - Math.cos(s.yaw) * l, z = s.z + Math.cos(s.yaw) * m + Math.sin(s.yaw) * l; return [x, X.ground(x, z), z]; }); c.fov = f; c.updateProjectionMatrix(); c.updateMatrixWorld(); try { X.draw(); } catch (e) { /* next frame will */ } }
   let cur = ''; const all = () => [...own().map((n) => 'n:' + n), ...Kit.VIEWS.map((v) => 'x:' + v.id)];
   // the engine's view button asks here first: with stars set it flips through those only
-  A.nextView = (d) => { const f = favs(); cur = idNow(); let l = f; if (!f.length) { l = own().map((n) => 'n:' + n); } const i = l.indexOf(cur); return use(l[(i < 0 ? (d > 0 ? 0 : l.length - 1) : i + d + l.length) % l.length]) || false; };
+  A.nextView = (d) => { const f = favs(); cur = idNow(); let l = f.length > 1 ? f : all(); /* one favourite (the default helicopter) would leave nothing to step to */ const i = l.indexOf(cur); return use(l[(i < 0 ? (d > 0 ? 0 : l.length - 1) : i + d + l.length) % l.length]) || false; };
   const step = (d) => { const l = all(), i = l.indexOf(idNow()); use(l[(i + d + l.length) % l.length]); };
   Kit.viewDims = () => { try { return A.dims(X.vid()); } catch (e) { return null; } };
   // a chosen starting view is put on as each race begins

@@ -11,7 +11,7 @@ import { buildCar, STYLES } from './car.js';
 import { SunMoon } from './sky.js';
 import { classModel, estimateTop, countParameters } from './realism.js';
 import { Vehicle } from './physics.js';
-import { Particles, Skids, Snowfall, makeStars } from './fx.js';
+import { Particles, Skids, Snowfall, Rain, makeStars } from './fx.js';
 import { AudioFX } from './audio.js';
 import { initGPU } from './gpu.js';
 import { CAMS, CAM_GROUPS } from './cameras.js';
@@ -74,7 +74,30 @@ function renderLooks() { const sel = $('lookSel'); if (!sel || !Looks) return; i
 function useLook(id) { if (!Looks) return; S.look = Looks.set(id) || 'off'; saveSettings(); renderLooks(); }
 if (Looks) { Looks.set(S.look); $('lookSel').addEventListener('change', (e) => useLook(e.target.value)); $('lookPrev').onclick = () => { Looks.step(-1); useLook(Looks.id); }; $('lookNext').onclick = () => { Looks.step(1); useLook(Looks.id); }; }
 const isTouch = matchMedia('(pointer:coarse)').matches;
-const timeKey = () => S.time === 'auto' ? LOCATIONS[S.loc].time : S.time;
+const timeId = () => S.time !== 'auto' && TIMES[S.time] ? S.time : LOCATIONS[S.loc].time;
+const timeKey = () => TIMES[timeId()].base || timeId(); // morning, noon, sunset or night: what the lighting code builds on
+const wxNow = () => TIMES[timeId()].wx || {};
+// season: tints the ground, grass and verges when the stage is built (snow rallies keep their snow); weather changes grip
+const SEASONS = {
+  spring: { g1: '#4f7d2c', g2: '#7a953e', verge: '#857a52', grass: ['#2f5a1a', '#b4d060'], k: 0.5 },
+  summer: { g1: '#6b7334', g2: '#9d9748', verge: '#9a8660', grass: ['#4a5520', '#d2c272'], k: 0.45 },
+  autumn: { g1: '#6e5a28', g2: '#a06c2c', verge: '#8a6a40', grass: ['#4b3a1a', '#cc8a36'], k: 0.6 },
+  winter: { g1: '#e6ebf0', g2: '#d2dae2', verge: '#dde3e8', grass: null, k: 0.85, snowy: true },
+};
+const mixHex = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+function seasonLoc(loc) {
+  const T = TIMES[S.time !== 'auto' && TIMES[S.time] ? S.time : loc.time] || {}, se = SEASONS[T.season], wx = T.wx || {};
+  if (!se && !wx.grip) return loc;
+  const out = { ...loc, col: { ...loc.col }, grass: { ...loc.grass }, trees: { ...loc.trees } };
+  if (se && loc.surface !== 'snow') {
+    for (const c of ['g1', 'g2', 'verge']) out.col[c] = mixHex(loc.col[c], se[c], se.k);
+    if (se.grass && out.grass.base) { out.grass.base = mixHex(out.grass.base, se.grass[0], se.k); out.grass.tip = mixHex(out.grass.tip, se.grass[1], se.k); }
+    if (se.snowy) { out.trees.snowy = true; out.grass.density = (out.grass.density || 0) * 0.2; out.col.bed = mixHex(loc.col.bed, '#d8e2ea', 0.6); out.road = { ...loc.road, light: mixHex(loc.road.light, '#eef2f6', 0.4) }; }
+  }
+  if (wx.grip) { out.mu = loc.mu * wx.grip; out.offMu = loc.offMu * (0.5 + wx.grip / 2); }
+  return out;
+}
+const groundKey = () => { const T = TIMES[timeId()]; return (T.season || '') + ':' + ((T.wx || {}).grip || 1); };
 
 // ---------------- renderer (WebGPU, with three.js's automatic WebGL 2 fallback) ----------------
 const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL: S.renderer === 'webgl' });
@@ -154,7 +177,10 @@ setupShadow();
 let nightLevel = 0;
 
 function applyAtmosphere() {
-  const loc = LOCATIONS[S.loc], tk = timeKey(), T = TIMES[tk], D = Math.PI / 180;
+  const wx = wxNow(), loc0 = LOCATIONS[S.loc], tk = timeKey(), T = TIMES[timeId()], D = Math.PI / 180;
+  const loc = { ...loc0, overcast: loc0.overcast || !!wx.overcast, fog: loc0.fog * (wx.fog || 1), clouds: wx.clouds ?? loc0.clouds };
+  snowfall.points.visible = !!(loc0.snowfall || wx.snow); rain.points.visible = !!wx.rain && !isFlat(); rain.amount.value = wx.rain || 0;
+  snowfall.size.value = isFlat() ? 0.2 : wx.snow > 0.8 ? 0.1 : 0.07;
   const az = (T.az + ((loc.id.charCodeAt(1) * 13) % 50) - 25) * D, el = T.el * D;
   const sdir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
   for (const s of [sky, envSky]) {
@@ -185,7 +211,7 @@ function applyAtmosphere() {
   renderer.toneMappingExposure = T.exp * (loc.surface === 'snow' ? 0.82 : 1);
   stars.visible = tk === 'night' && !isFlat();
   world.nightU.value = tk === 'night' ? 1 : tk === 'sunset' ? 0.35 : 0;
-  nightLevel = tk === 'night' ? 1 : tk === 'sunset' ? 0.25 : 0;
+  nightLevel = tk === 'night' ? 1 : T.el < 0 ? 0.7 : tk === 'sunset' ? 0.25 : wx.snow > 0.8 || wx.rain > 0.8 ? 0.6 : 0;
   if (envRT) envRT.dispose();
   envRT = pmrem.fromScene(envScene, 0.04, 1, 3000);
   scene.environment = envRT.texture;
@@ -199,6 +225,7 @@ function applyAtmosphere() {
   lightInfo.amb.copy(hemi.color).multiplyScalar(hemi.intensity * 0.6);
   particles.light.value.copy(lightInfo.sun).multiplyScalar(1.6).add(lightInfo.amb).addScalar(nightLevel * 0.05);
   snowfall.light.value.copy(lightInfo.amb).multiplyScalar(2).add(lightInfo.sun).addScalar(0.15);
+  rain.light.value.copy(lightInfo.amb).multiplyScalar(1.4).add(lightInfo.sun).addScalar(0.08);
   { const k = { morning: [0.4, 0.43, 0.5], noon: [0.36, 0.46, 0.62], sunset: [0.46, 0.28, 0.2], night: [0.02, 0.026, 0.045] }[tk]; skyLight.value.setRGB(k[0], k[1], k[2]).multiplyScalar(loc.overcast && tk !== 'night' ? 2.6 : 1); }
   updateHeadlights();
 }
@@ -208,6 +235,8 @@ const world = new World(scene, renderer);
 const particles = new Particles(QUALITY.ultra.particles); scene.add(particles.points);
 const skids = new Skids(6000); scene.add(skids.mesh); skids.gloss = skids.mesh.material; const flatSkids = flatSkidMaterial();
 const snowfall = new Snowfall(isTouch ? 2000 : 4000); snowfall.points.visible = false; scene.add(snowfall.points);
+const rain = new Rain(isTouch ? 3000 : 6000); rain.points.visible = false; scene.add(rain.points);
+let stageGround = '';
 const audio = new AudioFX();
 function updatePointScale() { /* sprites are sized in world units now */ }
 
@@ -217,9 +246,10 @@ headL[0].castShadow = true; headL[0].shadow.mapSize.set(512, 512); headL[0].shad
 function disposeObj(o) {
   o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
 }
+let lightsSet = null; // null: automatic
 function updateHeadlights() {
   if (!carMesh) return;
-  const on = nightLevel > 0.5;
+  const on = lightsSet ?? nightLevel > 0.5;
   headL[0].intensity = headL[1].intensity = on ? (LOCATIONS[S.loc].surface === 'snow' ? 520 : 1000) : 0;
   headL[2].intensity = on ? (LOCATIONS[S.loc].surface === 'snow' ? 320 : 650) : 0;
   headL[0].visible = headL[1].visible = on; headL[2].visible = on; headL[0].castShadow = on;
@@ -313,6 +343,7 @@ async function loadStage() {
     try { const r = await wvStage(); route = r.pts; if (r.surface === 'tarmac') loc = { ...loc, ...WV_TARMAC }; }
     catch (e) { console.warn('West Virginia stage failed to load', e); S.loc = 0; loc = LOCATIONS[0]; renderMenu(); }
   }
+  loc = seasonLoc(loc);
   await world.build({ loc, seed: stageSeed(), quality: Q, route }, (p, t) => { $('genBar').style.width = (p * 100) + '%'; $('genTxt').textContent = t; if (!booted) bootProg(0.25 + p * 0.7, t); });
   if (pending) { pending = false; building = false; return loadStage(); }
   $('gpuInfo').textContent = world.gpu && world.gpu.ok
@@ -320,8 +351,7 @@ async function loadStage() {
     : `WebGPU isn't available in this browser, so stages are built in JavaScript (last terrain build: ${Math.round(world.terrainMs)} ms).`;
   // put the car on the new start line before anything simulates again; physics stays frozen until then
   skids.clear(); particles.clear();
-  snowfall.points.visible = !!loc.snowfall;
-  world.setArt(artNow());
+  world.setArt(artNow()); stageGround = groundKey();
   applyAtmosphere();
   buildMinimap();
   if (mid) { carIdx = clamp(mid.i, 2, world.n - 3); resetCar(0); syncCar(0); } else placeAtStart();
@@ -347,20 +377,30 @@ const input = {
       if (!p || !p.connected) continue;
       const pressed = i => p.buttons[i]?.pressed && !this.gpPrev[i], released = i => !p.buttons[i]?.pressed && this.gpPrev[i];
       if (!padSeen) { padSeen = true; $('padHint').hidden = false; }
-      // Select / View: a tap changes the camera view (a long hold stays with the library's controller menu)
-      if (pressed(8)) this.selT = performance.now();
-      if (released(8) && performance.now() - (this.selT || 0) < 600) onKey('KeyV');
+      const btn = i => !!p.buttons[i]?.pressed, dz = (v, d = 0.15) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
       const ui = padUI();
-      if (ui) padMenu(p, ui, pressed, dt);
+      this.camX = 0; this.camY = 0; this.lookBack = false;
+      if (state === 'replay' && !paused) padReplay(p, pressed, dt);
+      else if (photo) padPhoto(p, pressed, dt, dz);
+      else if (ui) padMenu(p, ui, pressed, dt);
       else {
+        // driving, laid out like EA SPORTS WRC
         const ax = p.axes[0] || 0; gs = Math.abs(ax) > 0.1 ? -Math.sign(ax) * (Math.abs(ax) - 0.1) / 0.9 : 0;
         gt = p.buttons[7]?.value || 0; gb = p.buttons[6]?.value || 0;
         if (gt < 0.04) gt = 0; if (gb < 0.04) gb = 0; // resting triggers on some pads report a little pressure
-        if (p.buttons[0]?.pressed || p.buttons[1]?.pressed) hb = true;
-        if (pressed(3)) onKey('KeyC'); if (pressed(2)) onKey('KeyR'); if (pressed(9)) onKey('Escape');
-        if (pressed(4)) stepCam(-1); if (pressed(5)) stepCam(1); // bumpers: previous / next view
-        if (pressed(12)) stepLook(1); if (pressed(13)) stepLook(-1); // D-pad up / down: next / previous film style
-        if (pressed(14)) onKey('KeyH'); if (pressed(15)) onKey('KeyT'); // D-pad left: HUD, right: 2D / 3D
+        if (btn(1)) hb = true;                                   // B: handbrake
+        if (pressed(0)) shiftGear(1); if (pressed(2)) shiftGear(-1); // A / X: shift up / down
+        if (pressed(3)) onKey('KeyC');                           // Y: change view
+        this.camX = dz(p.axes[2] || 0); this.camY = dz(p.axes[3] || 0); // right stick: move the camera
+        this.lookBack = btn(11);                                 // click right stick: look back
+        if (pressed(5)) onKey('KeyL');                           // RB: headlights
+        if (pressed(4)) onKey('KeyI');                           // LB: wipers
+        if (pressed(13)) onKey('KeyR');                          // D-pad down: reset vehicle
+        if (pressed(12)) onKey('KeyG');                          // D-pad up: repair puncture
+        if (pressed(10)) showMsg('<small>NO ONE ELSE ON THE RADIO IN A SOLO STAGE</small>', 1200); // click left stick: push to talk
+        if (pressed(9)) onKey('Escape');                         // Menu: pause
+        if (pressed(8)) onKey('KeyH');                           // View: show or hide the HUD
+        if (pressed(14)) stepLook(1); if (pressed(15)) onKey('KeyT'); // D-pad left: film style, right: 2D / 3D
         if (Math.abs(gs) > 0.01 || gt > 0.02 || gb > 0.02) this.analog = true;
       }
       this.gpPrev = p.buttons.map(b => b.pressed);
@@ -646,6 +686,7 @@ function resetCar(pen = 5) {
 }
 
 function toMenu() {
+  tyreT = 0;
   if (pauseSet) pauseSettings(false);
   state = 'menu'; paused = false; photo = false;
   $('hud').hidden = true; $('touch').hidden = true; $('pause').hidden = true; $('results').hidden = true; $('replayBar').hidden = true; $('photoHint').hidden = true;
@@ -712,6 +753,75 @@ function renderModes() {
   for (const id of ['modeRow', 'modeRow2', 'pMode']) $(id).innerHTML = [['3d', '3D'], ['2d', '2D']].map(([k, l]) => `<button class="chip${S.mode === k ? ' on' : ''}" data-m="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('');
   $('photoHint').textContent = isFlat() ? 'Photo mode · drag to turn · scroll or pinch to zoom · Esc to return' : 'Photo mode · drag to orbit · scroll or pinch to zoom · Esc to return';
 }
+// manual gears: the first shift switches the car from automatic
+function shiftGear(d) {
+  if (!veh || paused || !['race', 'countdown'].includes(state)) return;
+  const was = veh.manual; veh.shift(d);
+  showMsg(`<small>${was ? '' : 'MANUAL GEARS · '}GEAR ${veh.gear === -1 ? 'R' : veh.gear}</small>`, 800);
+}
+// punctures: stop, then D-pad up (or J) to fit the spare; it takes 8 seconds and the clock keeps running
+let tyreT = 0;
+function changeTyre() {
+  if (tyreT) return;
+  const w = veh.flatTyre;
+  if (!w) { showMsg('<small>NO PUNCTURE</small>', 900); return; }
+  if (veh.spares <= 0) { showMsg('<small>NO SPARE TYRES LEFT</small>', 1400); return; }
+  if (Math.abs(veh.speed) > 2) { showMsg('<small>STOP TO CHANGE THE TYRE</small>', 1200); return; }
+  tyreT = 8;
+}
+const tyreName = w => `${w.front ? 'front' : 'rear'} ${w.left ? 'left' : 'right'}`;
+function tyreTick(dt) {
+  const X = window.RallyExtras; if (!X || !veh) return;
+  if (veh.flatJust) { const w = veh.flatJust; veh.flatJust = null; showMsg(`PUNCTURE<small>${tyreName(w).toUpperCase()}</small>`, 1800); }
+  if (tyreT > 0) {
+    tyreT -= dt; X.badge('Changing the tyre', `${Math.ceil(Math.max(0, tyreT))} s`);
+    if (tyreT <= 0) { tyreT = 0; veh.changeTyre(); showMsg(`<small>SPARE FITTED · ${veh.spares} LEFT</small>`, 1400); }
+    return;
+  }
+  const w = state === 'race' ? veh.flatTyre : null;
+  X.badge(w ? `Puncture · ${tyreName(w)}` : '', w ? (veh.spares > 0 ? 'Stop, then D-pad up or J to fit the spare' : 'No spares left') : '');
+}
+// replays: A pauses, LT / RT rewind and fast-forward, D-pad left / right slower / faster, B or Menu leaves
+const RATES = [0.25, 0.5, 1, 2, 4];
+function padReplay(p, pressed, dt) {
+  if (pressed(0)) replay.hold = !replay.hold;
+  if (pressed(14) || pressed(15)) { replay.ri = clamp((replay.ri ?? 2) + (pressed(15) ? 1 : -1), 0, RATES.length - 1); }
+  replay.scrub = ((p.buttons[7]?.value || 0) - (p.buttons[6]?.value || 0)) * 6;
+  if (pressed(1) || pressed(9)) endReplay();
+  replayLabel();
+}
+function replayLabel() { if (!replay) return; $('replayCam').textContent = `${replay.kind || ''} · ${replay.hold ? 'paused' : RATES[replay.ri ?? 2] + '×'}`; }
+// photo mode: left stick moves, right stick looks, LT / RT down / up, LB / RB roll, X camera mode, Y reset, View hides the help, B or Menu leaves
+function padPhoto(p, pressed, dt, dz) {
+  const o = photoCam, lx = dz(p.axes[0] || 0), ly = dz(p.axes[1] || 0), rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0);
+  const up = (p.buttons[7]?.value || 0) - (p.buttons[6]?.value || 0);
+  o.yaw -= rx * dt * 1.8; o.pitch = clamp(o.pitch - ry * dt * 1.2, -0.6, 1.45);
+  const fx = -Math.sin(o.yaw), fz = -Math.cos(o.yaw), sp = dt * (o.free ? 6 : 4); // the way the camera faces, and its right
+  if (o.free) { o.off.x += (fx * -ly - fz * lx) * sp; o.off.z += (fz * -ly + fx * lx) * sp; }
+  else { o.dist = clamp(o.dist + ly * dt * 8, 2.5, 40); o.off.x += -fz * lx * sp; o.off.z += fx * lx * sp; }
+  o.off.y = clamp(o.off.y + up * dt * 3, -1, 25);
+  if (p.buttons[4]?.pressed) o.roll -= dt * 0.8; if (p.buttons[5]?.pressed) o.roll += dt * 0.8;
+  if (pressed(2)) { o.free = !o.free; showMsg(`<small>${o.free ? 'FREE CAMERA' : 'ORBIT CAMERA'}</small>`, 900); }
+  if (pressed(3)) photoReset();
+  if (pressed(8)) $('photoHint').hidden = !$('photoHint').hidden;
+  if (pressed(1) || pressed(9)) onKey('Escape');
+}
+function photoReset() { const o = photoCam, fw = veh.fwdFlat; o.yaw = Math.atan2(fw.x, fw.z) + 2.4; o.pitch = 0.2; o.dist = 7.5; o.roll = 0; o.free = false; o.off.set(0, 0, 0); }
+// right stick turns the driving camera round the car; clicking it looks straight back
+const camTurn = { yaw: 0, pitch: 0 }, _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cy = new THREE.Vector3(0, 1, 0), _cr = new THREE.Vector3();
+function turnCamera(dt) {
+  const ty = input.lookBack || input.keys.has('KeyB') ? Math.PI : -input.camX * Math.PI * 0.85, tp = input.lookBack ? 0 : input.camY * 0.5;
+  camTurn.yaw = input.lookBack ? ty : camTurn.yaw + (ty - camTurn.yaw) * Math.min(1, dt * 9);
+  camTurn.pitch += (tp - camTurn.pitch) * Math.min(1, dt * 9);
+  if (Math.abs(camTurn.yaw) < 1e-3 && Math.abs(camTurn.pitch) < 1e-3) return;
+  const c = _cv.copy(veh.pos); c.y += 0.6;
+  const off = camera.position.clone().sub(c);
+  _cq.setFromAxisAngle(_cy, camTurn.yaw); off.applyQuaternion(_cq); camera.quaternion.premultiply(_cq);
+  _cr.crossVectors(_cy, off).normalize();
+  if (_cr.lengthSq() > 0.5) { _cq.setFromAxisAngle(_cr, camTurn.pitch); off.applyQuaternion(_cq); camera.quaternion.premultiply(_cq); }
+  camera.position.copy(c).add(off);
+  const g = world.height(camera.position.x, camera.position.z) + 0.35; if (camera.position.y < g) camera.position.y = g;
+}
 function onKey(code) {
   if (code === 'Escape' || code === 'KeyP') {
     if (photo) { photo = false; $('photoHint').hidden = true; $('pause').hidden = false; $('hud').classList.toggle('off', hudOff); return; }
@@ -722,7 +832,11 @@ function onKey(code) {
   }
   if (code === 'KeyC' || code === 'KeyV') stepCam(input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1);
   if (code === 'BracketRight') stepLook(1); if (code === 'BracketLeft') stepLook(-1);
-  if (code === 'KeyR' && state === 'race' && !paused) resetCar(5);
+  if (code === 'KeyR' && state === 'race' && !paused && !tyreT) resetCar(5);
+  if (code === 'KeyE') shiftGear(1); if (code === 'KeyQ') shiftGear(-1);
+  if (code === 'KeyL' && veh && !paused && state !== 'menu') { lightsSet = !(lightsSet ?? nightLevel > 0.5); updateHeadlights(); showMsg(`<small>HEADLIGHTS ${lightsSet ? 'ON' : 'OFF'}</small>`, 900); }
+  if (code === 'KeyI' && !paused && state !== 'menu' && window.RallyExtras) RallyExtras.toggleWipers();
+  if (code === 'KeyJ' && state === 'race' && !paused) changeTyre();
   if (code === 'KeyH') { hudOff = !hudOff; $('hud').classList.toggle('off', hudOff); }
   if (code === 'KeyT' && !building && !paused) setMode(is2D() ? '3d' : '2d');
   if (code === 'KeyF') { const f = $('hFps'); f.hidden = !f.hidden; }
@@ -762,7 +876,7 @@ function replayCamera(dt) {
     const side = (idx % 2 ? 1 : -1), h = world.HD[i], lat = side * (world.hw + 2.6 + (idx % 3) * 1.2);
     const x = world.X[i] - Math.cos(h) * lat, z = world.Z[i] + Math.sin(h) * lat;
     replay.camPos = new THREE.Vector3(x, world.height(x, z) + 1.4 + (idx % 4) * 1.2, z);
-    $('replayCam').textContent = kind === 'heli' ? 'Helicopter' : kind === 'onboard' ? 'Onboard' : 'Trackside';
+    replay.kind = kind === 'heli' ? 'Helicopter' : kind === 'onboard' ? 'Onboard' : 'Trackside'; replayLabel();
   }
   if (kind === 'onboard') { rig.update(dt, 2); return; }
   if (kind === 'heli') {
@@ -894,12 +1008,13 @@ function frame(now) {
 }
 function tick(dt, draw) {
   clockT += dt;
-  input.update(dt);
+  input.update(dt); tyreTick(dt);
+  if (window.RallyExtras) RallyExtras.setInside(!isFlat() && state !== 'menu' && !photo && (CAMS[camNow()] || {}).t === 'mount' && !/back|rear/i.test((CAMS[camNow()] || {}).name || '') && !camTurn.yaw);
   const loc = world.loc;
   if (!world.T || !veh || building) { if (draw) pipeline.render(); return; }
 
   if (state === 'replay' && !paused) {
-    replay.t += dt;
+    replay.t = Math.max(0, replay.t + dt * (replay.hold ? 0 : RATES[replay.ri ?? 2]) + dt * (replay.scrub || 0));
     if (!samplePose(replay.data, 20, replay.t, pose)) { endReplay(); }
     else {
       veh.pos.copy(pose.p); veh.q.copy(pose.q); veh.vel.set(0, 0, 0);
@@ -912,7 +1027,8 @@ function tick(dt, draw) {
   } else if (!paused && state !== 'boot') {
     // inputs for this frame
     steerIn.hold = state !== 'race';
-    if (state === 'race') { steerIn.steer = input.steer; steerIn.throttle = input.throttle; steerIn.brake = input.brake; steerIn.hb = input.hb; }
+    if (state === 'race' && tyreT) { steerIn.steer = 0; steerIn.throttle = 0; steerIn.brake = 1; steerIn.hb = true; }
+    else if (state === 'race') { steerIn.steer = input.steer; steerIn.throttle = input.throttle; steerIn.brake = input.brake; steerIn.hb = input.hb; }
     else if (state === 'countdown') { steerIn.steer = input.steer; steerIn.throttle = input.throttle; steerIn.brake = 1; steerIn.hb = true; }
     else if (state === 'finished' || state === 'results') { steerIn.steer = 0; steerIn.throttle = 0; steerIn.brake = 0.35; steerIn.hb = false; }
     else { steerIn.steer = 0; steerIn.throttle = 0; steerIn.brake = 1; steerIn.hb = true; }
@@ -978,14 +1094,19 @@ function tick(dt, draw) {
     } else if (state === 'results') {
       rig.orbit += dt * 0.1;
       const p = veh.pos; camera.position.set(p.x + Math.sin(rig.orbit) * 9, p.y + 2.5, p.z + Math.cos(rig.orbit) * 9); camera.lookAt(p); rig.setFov(45);
-    } else rig.update(dt, camNow());
+    } else { rig.update(dt, camNow()); if (!isFlat() && ['race', 'countdown', 'finished'].includes(state)) turnCamera(dt); }
     if (testLook) { camera.lookAt(camera.position.x + testLook[0], camera.position.y + testLook[1], camera.position.z + testLook[2]); rig.setFov(testLook[3] || camera.fov); }
   } else if (paused && !rig.init && state !== 'replay') rig.update(1, camNow()); // show a camera picked in the pause menu
   else if (photo) {
-    const p = veh.pos, o = photoCam;
-    camera.position.set(p.x + Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist, p.y + Math.sin(o.pitch) * o.dist + 0.4, p.z + Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist);
-    const g = world.height(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < g) camera.position.y = g;
-    camera.lookAt(p.x, p.y + 0.3, p.z); rig.setFov(o.fov);
+    const o = photoCam, p = _cv.copy(veh.pos).add(o.off);
+    if (o.free) { camera.position.copy(p); camera.position.y += 1.2; camera.lookAt(p.x - Math.sin(o.yaw) * Math.cos(o.pitch), p.y + 1.2 - Math.sin(o.pitch), p.z - Math.cos(o.yaw) * Math.cos(o.pitch)); }
+    else {
+      camera.position.set(p.x + Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist, p.y + Math.sin(o.pitch) * o.dist + 0.4, p.z + Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist);
+      const g = world.height(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < g) camera.position.y = g;
+      camera.lookAt(p.x, p.y + 0.3, p.z);
+    }
+    if (o.roll) camera.rotateZ(o.roll);
+    rig.setFov(o.fov);
   }
 
   if (window.__apexCam) { camera.position.fromArray(window.__apexCam.pos); camera.lookAt(...window.__apexCam.look); rig.setFov(35); }
@@ -1012,7 +1133,7 @@ function tick(dt, draw) {
   sun.target.updateMatrixWorld();
 
   if (!paused || photo) particles.update(dt, world);
-  if (isFlat()) snowfall.cam.value.copy(flat.focus).setY(flat.focus.y + 20); else snowfall.cam.value.copy(camera.position); snowfall.time.value = clockT;
+  if (isFlat()) snowfall.cam.value.copy(flat.focus).setY(flat.focus.y + 20); else snowfall.cam.value.copy(camera.position); snowfall.time.value = clockT; rain.cam.value.copy(camera.position); rain.time.value = clockT;
   world.update(clockT, camera);
   if (!paused || photo) {
     const ps = race && state !== 'menu' ? race.s : world.startS ?? 0;
@@ -1074,7 +1195,7 @@ function stepDown() {
 }
 
 // ---------------- photo mode input ----------------
-const photoCam = { yaw: 0.8, pitch: 0.25, dist: 8, fov: 40 };
+const photoCam = { yaw: 0.8, pitch: 0.25, dist: 8, fov: 40, roll: 0, free: false, off: new THREE.Vector3() };
 const ptrs = new Map(); let pinch0 = 0;
 renderer.domElement.addEventListener('pointerdown', e => { if (!photo) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointermove', e => {
@@ -1175,7 +1296,7 @@ $('stageList').addEventListener('click', e => { const b = e.target.closest('butt
 $('seed').addEventListener('change', () => { const v = parseInt($('seed').value, 10); if (isFinite(v) && v >= 0) { S.seed = v % 1e9; saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); } });
 $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 $('randBtn').addEventListener('click', () => { S.seed = 10000 + Math.floor(Math.random() * 89999); saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); });
-for (const id of ['todRow', 'todRow2']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.time = b.dataset.t; saveSettings(); renderTod(); if (world.T) applyAtmosphere(); });
+for (const id of ['todRow', 'todRow2']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.time = b.dataset.t; saveSettings(); renderTod(); if (!world.T) return; applyAtmosphere(); if (groundKey() !== stageGround) { if (state === 'menu') loadStage(); else showMsg('<small>GROUND AND GRIP CHANGE ON THE NEXT STAGE</small>', 1800); } });
 $('clsRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; clsSel = b.dataset.c; renderCls(); renderCars(); });
 $('carList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.car = +b.dataset.i; saveSettings(); renderCars(); renderStats(); renderSelInfo(); spawnCar(); });
 for (const id of ['modeRow', 'modeRow2', 'pMode']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && !building) setMode(b.dataset.m); });
@@ -1197,7 +1318,7 @@ $('pResume').onclick = () => setPaused(false);
 $('pSettings').onclick = () => pauseSettings(true); $('pSetBack').onclick = () => pauseSettings(false);
 $('pRestart').onclick = () => { if (building) return; setPaused(false); startRace(); };
 $('pMenu').onclick = () => { if (!building) toMenu(); };
-$('pPhoto').onclick = () => { photo = true; $('pause').hidden = true; $('photoHint').hidden = false; $('hud').classList.add('off'); const fw = veh.fwdFlat; photoCam.yaw = Math.atan2(fw.x, fw.z) + 2.4; photoCam.pitch = 0.2; photoCam.dist = 7.5; };
+$('pPhoto').onclick = () => { photo = true; $('pause').hidden = true; $('photoHint').hidden = false; $('hud').classList.add('off'); photoReset(); };
 $('rRetry').onclick = () => startRace();
 $('rNext').onclick = () => { if (isWVI()) S.stage = (S.stage + 1) % WVI.length; else if (isWV()) { if (++S.stage >= WV[S.county].stages.length) { S.stage = 0; S.county = (S.county + 1) % WV.length; } } else if (S.seed != null) S.seed = 10000 + Math.floor(Math.random() * 89999); else S.stage = (S.stage + 1) % LOCATIONS[S.loc].stages.length; saveSettings(); $('results').hidden = true; toMenu(); loadStage().then(() => startRace()); };
 $('rReplay').onclick = () => startReplay();
@@ -1245,7 +1366,7 @@ async function start(data) {
   state = 'menu';
   $('menu').hidden = false;
   $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500);
-  window.__apex = { world, get veh() { return veh; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
+  window.__apex = { world, get veh() { return veh; }, get lights() { return lightsSet; }, get tyreT() { return tyreT; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
     advance(sec, draw = true) { manual = true; const n = Math.round(sec * 60); for (let i = 0; i < n; i++) tick(1 / 60, false); if (draw) tick(1 / 60, true); },
     resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, initGPU };
 }

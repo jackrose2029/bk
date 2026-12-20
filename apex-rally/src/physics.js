@@ -62,11 +62,11 @@ export class Vehicle {
     this.pos = new V(); this.q = new THREE.Quaternion(); this.vel = new V(); this.ang = new V();
     this.fwdFlat = new V(0, 0, 1);
     this.steerAngle = 0; this.driveF = 0; this.brakeIn = 0; this.thr = 0; this.hb = false; this.hold = false;
-    this.gear = 1; this.rpm = 900; this.shiftT = 0; this.revT = 0; this.redline = cls.redline || 7800;
+    this.gear = 1; this.rpm = 900; this.shiftT = 0; this.revT = 0; this.manual = false; this.redline = cls.redline || 7800;
     const n = cls.gears;
     this.ratios = Array.from({ length: n }, (_, i) => Math.pow((i + 1) / n, 0.78));
     this.speed = 0; this.airborne = false; this.scrape = 0; this.liftT = 0; this.prevThr = 0;
-    this.thrL = 0; this.brkL = 0; this.boost = 0; this.rho = 1; this.brakeT = [0, 0]; this.fade = 1; this.damage = 0; this.pull = 0;
+    this.thrL = 0; this.brkL = 0; this.boost = 0; this.rho = 1; this.brakeT = [0, 0]; this.fade = 1; this.damage = 0; this.pull = 0; this.spares = 2;
     this.brakeP = [0, 0]; this.slipPower = 0;
   }
 
@@ -81,13 +81,20 @@ export class Vehicle {
     }
   }
 
+  // manual gearbox from the pad: A shifts up, X shifts down (first use switches the car to manual)
+  shift(d) {
+    this.manual = true;
+    const n = this.ratios.length, sp = this.speed || 0;
+    if (d > 0) { if (this.gear === -1) this.gear = 1; else if (this.gear < n) this.gear++; else return; this.shiftT = 0.13; this.justShifted = true; }
+    else { if (this.gear > 1) { this.gear--; this.shiftT = 0.09; } else if (this.gear === 1 && Math.abs(sp) < 1.5) this.gear = -1; }
+  }
   // keep = true for a reset back onto the road mid-stage: tyres, brakes and damage carry over
   place(x, y, z, heading, keep = false) {
     this.pos.set(x, y, z); this.q.setFromAxisAngle(new V(0, 1, 0), heading);
     this.vel.set(0, 0, 0); this.ang.set(0, 0, 0);
     for (const w of this.wheels) { w.comp = 0; w.compVel = 0; w.contact = false; w.alpha = 0; w.lock = 0; if (!keep) { w.temp = GL.tyreStartTemp; w.wear = 0; } }
     this.gear = 1; this.rpm = 900; this.shiftT = 0; this.boost = 0; this.thrL = 0; this.brkL = 0;
-    if (!keep) { this.brakeT[0] = this.brakeT[1] = 0; this.fade = 1; this.damage = 0; this.pull = 0; this.pullSide = 0; }
+    if (!keep) { this.brakeT[0] = this.brakeT[1] = 0; this.fade = 1; this.damage = 0; this.pull = 0; this.pullSide = 0; this.spares = 2; for (const w of this.wheels) w.flat = false; }
   }
 
   // per-frame: inputs, engine, surfaces
@@ -128,7 +135,8 @@ export class Vehicle {
       if (g === 0) rpm = Math.max(rpm, 900 + thr * 4200 * (1 - Math.min(1, Math.abs(sp) / vmax)));
       rpm += spinFlare * 2600 * thr;
       if (this.shiftT <= 0) {
-        if (rpm > this.redline * 0.97 && this.gear < n && thr > 0.2) { this.gear++; this.shiftT = 0.13; this.justShifted = true; }
+        if (this.manual) {}
+        else if (rpm > this.redline * 0.97 && this.gear < n && thr > 0.2) { this.gear++; this.shiftT = 0.13; this.justShifted = true; }
         else if (this.gear > 1 && Math.abs(sp) < top * this.ratios[g - 1] * 0.66) { this.gear--; this.shiftT = 0.09; }
       }
       this.rpm = lerp(this.rpm, Math.min(rpm, this.redline * 1.02), 1 - Math.exp(-dt * 14));
@@ -264,7 +272,9 @@ export class Vehicle {
       const T = w.temp - w.tempOff;
       const tempF = 1 - R.coldLoss * smooth01((GL.tyreWarm - T) / GL.tyreWarm) - R.hotLoss * Math.max(0, T - R.hotT);
       const wearF = 1 - R.wearMax * Math.min(1, w.wear);
-      const mu = w.mu * this.grip * loadF * tempF * wearF * (1 - this.damage * 0.06);
+      const mu = w.mu * this.grip * loadF * tempF * wearF * (1 - this.damage * 0.06) * (w.flat ? 0.42 : 1);
+      // punctures: sharp stones and big hits at speed; a flat tyre drags and pulls the car to its side
+      if (!w.flat && w.contact && !this.hold && Math.abs(this.speed) > 14 && Math.random() < dt * (w.rough || 0) * 0.005) this.puncture(w);
       // slip angle with relaxation length: the tyre needs to roll a little before it builds cornering force
       const slipT = Math.atan2(vs, Math.abs(vl) + 1.5);
       w.alpha += (slipT - w.alpha) * (1 - Math.exp(-Math.max(Math.abs(vl), GL.minSlipSpeed) * dt / R.relax));
@@ -286,7 +296,7 @@ export class Vehicle {
       const rr = w.crr * Fz * (1 + GL.crrSpeed * vl * vl);
       fx -= clamp(vl / 0.3, -1, 1) * rr;
       fx -= Math.sign(vl) * w.plow * vl * vl * (Fz / w.fz0);
-      fx -= vl * w.drag;
+      fx -= vl * w.drag * (w.flat ? 9 : 1);
       const maxF = mu * Fz;
       const tot = Math.hypot(fx / R.ellX, fy);
       let slide = 0;
@@ -367,9 +377,15 @@ export class Vehicle {
     const before = this.damage;
     this.damage = Math.min(GL.damageMax, this.damage + d * this.R.damageSens);
     if (!this.pullSide) this.pullSide = Math.random() < 0.5 ? -1 : 1;
-    this.pull = this.pullSide * this.damage * 0.03;
+    this.aimPull();
     if (this.damage - before > 0.002) this.hitT = 1;
+    if (this.damage - before > 0.012 && Math.random() < 0.35) this.puncture(this.wheels[Math.random() * 4 | 0]);
   }
+  puncture(w) { if (!w || w.flat) return; w.flat = true; this.flatJust = w; this.aimPull(); }
+  // the pull from a flat tyre and from bent suspension
+  aimPull() { let f = 0; for (const w of this.wheels) if (w.flat) f += (w.left ? 1 : -1) * (w.front ? 0.045 : 0.025); this.pull = (this.pullSide || 0) * this.damage * 0.03 + f; }
+  get flatTyre() { return this.wheels.find((w) => w.flat) || null; }
+  changeTyre() { const w = this.flatTyre; if (!w || this.spares <= 0) return false; w.flat = false; this.spares--; this.aimPull(); return true; }
 
   // wheel spin for visuals
   animate(dt) {

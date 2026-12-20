@@ -58,7 +58,7 @@
   // ------------------------------------------------------------------ route drawings
   const ROUTES = {}; let chain = Promise.resolve(); const asked = {};
   const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-  const routes = (k) => asked[k] = asked[k] || (chain = chain.then(() => script(`engines/${SETS[k].dir}/routes.js?v=2612192320`)).then(() => { ROUTES[k] = window.RALLY_ROUTES; window.RALLY_ROUTES = null; if (redraw) redraw(k); }).catch(() => {})); let redraw = null;
+  const routes = (k) => asked[k] = asked[k] || (chain = chain.then(() => script(`engines/${SETS[k].dir}/routes.js?v=2612200130`)).then(() => { ROUTES[k] = window.RALLY_ROUTES; window.RALLY_ROUTES = null; if (redraw) redraw(k); }).catch(() => {})); let redraw = null;
   function routeSVG(m, rev, H = 240) { const r = ROUTES[m.k] && ROUTES[m.k][m.id.slice(2)]; if (!r) return `<svg class="route" data-route="${m.id}" viewBox="0 0 480 ${H + 60}"></svg>`; const W = 480, p = r.p, n = p.length / 2; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < n; i++) { const x = -p[i * 2], z = -p[i * 2 + 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const turn = z1 - z0 > x1 - x0, w = turn ? z1 - z0 : x1 - x0, h = turn ? x1 - x0 : z1 - z0, sc = Math.min((W - 52) / Math.max(1, w), (H - 48) / Math.max(1, h)), P = (i) => { const x = -p[i * 2] - (x0 + x1) / 2, z = -p[i * 2 + 1] - (z0 + z1) / 2, a = turn ? z : x, b = turn ? -x : z; return [(W / 2 + a * sc).toFixed(1), (H / 2 + b * sc).toFixed(1)]; }, d = 'M' + [...Array(n).keys()].map((i) => P(i).join(' ')).join('L');
     const hs = r.h && r.h.length > 2 ? r.h : [0, 0], lo = Math.min(...hs), hi = Math.max(...hs), hd = hs.length < 3 ? '' : `M0 ${H + 60}L` + hs.map((v, i) => `${(i / (hs.length - 1) * W).toFixed(1)} ${(H + 52 - (v - lo) / Math.max(6, hi - lo) * 42).toFixed(1)}`).join('L') + `L${W} ${H + 60}Z`, A = P(0), B = P(n - 1), end = (q, t, on) => `<g transform="translate(${q})"><circle r="${on ? 13 : 10}" fill="${on ? '#f2561d' : '#15211a'}"/><text>${t}</text></g>`;
@@ -66,7 +66,7 @@
 
   // ------------------------------------------------------------------ the vehicle in 3D, loaded after the menu is up
   let room = null, roomP = null; const still = matchMedia('(prefers-reduced-motion:reduce)').matches, canvas = document.createElement('canvas'); canvas.className = 'turn';
-  const needRoom = () => roomP = roomP || (async () => { for (const s of ['engines/turfwar/three.min.js', 'kit/rich.js', 'kit/classics.js', 'kit/military.js', 'kit/guests.js', 'kit/modern.js', 'showroom.js']) await script(s + '?v=2612192320'); if (Kit.guestBuild) { const own = Kit.buildClassic; if (!own.atr) { Kit.buildClassic = Object.assign((T, s, m) => s.guest ? Kit.guestBuild(T, s, m) : own(T, s, m), { atr: 1 }); } } const c = $('#hero'); room = { hero: new window.Showroom(c), side: null }; })().catch((e) => { console.warn(e); room = null; });
+  const needRoom = () => roomP = roomP || (async () => { for (const s of ['engines/turfwar/three.min.js', 'kit/rich.js', 'kit/classics.js', 'kit/military.js', 'kit/guests.js', 'kit/modern.js', 'showroom.js']) await script(s + '?v=2612200130'); if (Kit.guestBuild) { const own = Kit.buildClassic; if (!own.atr) { Kit.buildClassic = Object.assign((T, s, m) => s.guest ? Kit.guestBuild(T, s, m) : own(T, s, m), { atr: 1 }); } } const c = $('#hero'); room = { hero: new window.Showroom(c), side: null }; })().catch((e) => { console.warn(e); room = null; });
   const view = { where: null, id: null, t: 0 };
   async function showVeh(where, id) { view.where = where; view.id = id; await needRoom(); if (!room || view.id !== id || view.where !== where) return; if (where === 'side' && !room.side) room.side = new window.Showroom(canvas); const r = room[where]; if (await r.show(id)) view.dirty = true; }
   function loop(t) { requestAnimationFrame(loop); if (!room || E.on || !view.where) return; const r = room[view.where]; if (!r || !r.o) return; const c = r.canvas, w = c.clientWidth, h = c.clientHeight; if (!w || !h) return; const dt = Math.min(50, t - view.t); view.t = t; if (still && !view.dirty) return; view.dirty = false; r.size(w, h, Math.min(devicePixelRatio || 1, 1.75)); if (!still) r.yaw += dt * 0.00035; r.draw(view.where === 'hero' ? (innerWidth < 720 ? 0.92 : 0.8) : 0.95); }
@@ -164,7 +164,7 @@
       ${line('Damage', seg('practice', [['0', 'On, and times count'], ['1', 'Off, just practice']], P.practice ? '1' : '0'))}
       ${line('Weapon', seg('weapon', [['fitted', v.w ? 'As fitted: ' + v.w : 'As fitted: none'], ['none', 'None'], ...Kit.WEAPONS.map((w) => [w, w[0].toUpperCase() + w.slice(1)])], P.weapon) + '<p>F or B fires. Clear things off the road, or hit the target boards.</p>')}
       ${line('Tyres', seg('tyre', S.tyres.filter((t) => k !== 's' || ty.own.includes(t[0])).map(([x, t, c]) => [x, t, ty.own && !ty.own.includes(x) ? c + ' cr' : '']), tyre) + (k === 's' && ty.own.length < S.tyres.length ? '<p>More tyres are for sale in the garage.</p>' : ''))}
-      ${line('Time of day', seg('tod', [['default', k === 'v' ? 'Usual for this road' : 'Usual for this map'], ['random', 'Any'], ...S.tods], b.tod))}
+      ${line('Time of day', seg('tod', [['default', k === 'v' ? 'Usual for this road' : 'Usual for this map'], ['random', 'Any'], ...S.tods], b.tod) + '<p>Seasons and weather</p>' + seg('tod', SXT, b.tod))}
       ${line('Weather', seg('wx', [['default', 'Usual: ' + m.wx.split(',')[0].toLowerCase()], ['random', 'Any']], b.wx) + S.weather.map(([g, l]) => `<p>${esc(g)}</p>` + seg('wx', l, b.wx)).join(''))}</div></div>
       <div class="act"><button class="b go" data-first data-a="go">${P.practice ? 'Start practice' : 'Start race'}</button><button class="b q" data-a="rnd">Pick a race for me</button><span class="hint">Start on a controller begins the race</span></div></section>`,
     { back: ret, maps: () => maps(() => setup(ret), () => setup(ret)), veh: () => vehicles(() => setup(ret), () => setup(ret)), tune: () => run({ k, what: 'garage', id: v.id, label: 'Garage: ' + v.name, pic: pic(v.id) }, () => setup(ret)), go: () => race(), rnd: surprise, fly: () => fly(ret),
@@ -172,7 +172,34 @@
     warm(k, 600); Kit.guestPre && Kit.guestPre(v.id);
   }
   const one = (l) => l[Math.random() * l.length | 0];
-  const QOf = (over) => { const P = Object.assign({}, save.pick, over), m = MAP[P.map], k = m.k, b = Object.assign({}, setOf(k), over), S = C.sets[k]; const ty = tyreState(k, P.veh), Q = { veh: idIn(k, P.veh), map: m.id.slice(2), rev: !!P.rev, wx: b.wx === 'random' ? one(S.weather.flatMap((g) => g[1]))[0] : b.wx, tod: b.tod === 'random' ? one(S.tods)[0] : b.tod, mode: b.mode, diff: b.diff, practice: !!P.practice, weapon: P.weapon }; if (b.tyre && b.tyre !== ty.cur && (k !== 's' || ty.own.includes(b.tyre))) Q.tyre = b.tyre; if (eng(k) === 'w') Q.diff = +Q.diff; return { k, Q, m }; };
+  // 20 times of day with a season and the weather: each picks the nearest time and weather every engine has, and the season grades the picture
+  const SX = [
+    ['spring_dawn', 'Spring dawn', 'spring', { s: ['dawn', 'clear'], w: ['dawn', 'clear'], o: ['dawn', 'clear'] }],
+    ['spring_showers', 'Spring showers', 'spring', { s: ['day', 'showers'], w: ['day', 'rain'], o: ['midday', 'drizzle'] }],
+    ['spring_mist', 'Spring morning mist', 'spring', { s: ['morning', 'mist'], w: ['morning', 'mist'], o: ['morning', 'mist'] }],
+    ['spring_evening', 'Spring evening', 'spring', { s: ['golden', 'intervals'], w: ['dusk', 'intervals'], o: ['golden', 'clear'] }],
+    ['summer_sunrise', 'Summer sunrise', 'summer', { s: ['dawn', 'clear'], w: ['dawn', 'clear'], o: ['dawn', 'clear'] }],
+    ['summer_heat', 'Summer heat haze', 'summer', { s: ['day', 'haze'], w: ['day', 'heat'], o: ['midday', 'heatwave'] }],
+    ['summer_storm', 'Summer thunderstorm', 'summer', { s: ['afternoon', 'storm'], w: ['afternoon', 'storm'], o: ['golden', 'storm'] }],
+    ['summer_night', 'Summer night', 'summer', { s: ['moonlit', 'clear'], w: ['moonlit', 'clear'], o: ['night', 'clear'] }],
+    ['autumn_mist', 'Autumn morning mist', 'autumn', { s: ['morning', 'groundfog'], w: ['morning', 'fog'], o: ['morning', 'mist'] }],
+    ['autumn_afternoon', 'Autumn afternoon', 'autumn', { s: ['afternoon', 'intervals'], w: ['afternoon', 'intervals'], o: ['midday', 'clear'] }],
+    ['autumn_drizzle', 'Autumn drizzle', 'autumn', { s: ['overcast', 'drizzle'], w: ['day', 'drizzle'], o: ['midday', 'drizzle'] }],
+    ['autumn_golden', 'Autumn golden hour', 'autumn', { s: ['golden', 'clear'], w: ['dusk', 'clear'], o: ['golden', 'clear'] }],
+    ['autumn_night_rain', 'Autumn night rain', 'autumn', { s: ['night', 'rain'], w: ['night', 'rain'], o: ['night', 'drizzle'] }],
+    ['winter_frost', 'Winter frosty sunrise', 'winter', { s: ['dawn', 'blackice'], w: ['morning', 'clear'], o: ['dawn', 'arctic'] }],
+    ['winter_overcast', 'Winter overcast', 'winter', { s: ['overcast', 'overcast'], w: ['day', 'overcast'], o: ['midday', 'overcast'] }],
+    ['winter_snow', 'Winter snowfall', 'winter', { s: ['day', 'snow'], w: ['day', 'snow'], o: ['midday', 'snowfall'] }],
+    ['winter_blizzard', 'Winter blizzard', 'winter', { s: ['afternoon', 'blizzard'], w: ['afternoon', 'blizzard'], o: ['midday', 'blizzard'] }],
+    ['winter_night_snow', 'Winter night snow', 'winter', { s: ['night', 'lightsnow'], w: ['night', 'flurries'], o: ['night', 'snowfall'] }],
+    ['winter_sunset', 'Winter sunset', 'winter', { s: ['dusk', 'clear'], w: ['sunset', 'clear'], o: ['dusk', 'arctic'] }],
+    ['blue_hour', 'Twilight after rain', 'summer', { s: ['twilight', 'aftermath'], w: ['sunset', 'overcast'], o: ['dusk', 'rainbow'] }],
+  ];
+  const SXT = SX.map(([id, n]) => [id, n]), SXI = Object.fromEntries(SX.map((r) => [r[0], r]));
+  // a season preset -> the engine's own time and weather (anything it lacks falls back to the map's usual)
+  const sxFor = (k, tod) => { const r = SXI[tod]; if (!r) return null; const e = eng(k), S = C.sets[e] || C.sets[k], [t, w] = r[3][e] || r[3].w, has = (l, x) => l.some((q) => q[0] === x);
+    return { tod: has(S.tods, t) ? t : 'default', wx: has(S.weather.flatMap((g) => g[1]), w) ? w : 'default', season: r[2] }; };
+  const QOf = (over) => { const P = Object.assign({}, save.pick, over), m = MAP[P.map], k = m.k, b = Object.assign({}, setOf(k), over), S = C.sets[k]; const ty = tyreState(k, P.veh), Q = { veh: idIn(k, P.veh), map: m.id.slice(2), rev: !!P.rev, wx: b.wx === 'random' ? one(S.weather.flatMap((g) => g[1]))[0] : b.wx, tod: b.tod === 'random' ? one(S.tods)[0] : b.tod, mode: b.mode, diff: b.diff, practice: !!P.practice, weapon: P.weapon }; if (b.tyre && b.tyre !== ty.cur && (k !== 's' || ty.own.includes(b.tyre))) Q.tyre = b.tyre; if (eng(k) === 'w') Q.diff = +Q.diff; const sx = sxFor(k, Q.tod); if (sx) Object.assign(Q, sx); return { k, Q, m }; };
   function race(over) { const { k, Q, m } = QOf(over), v = VEH[save.pick.veh]; save.runs++; persist(); run({ k, what: 'race', Q, label: m.n, note: `${v.name}. ${info(m)}`, pic: photo(m) }); }
   function fly(ret) { const { k, Q, m } = QOf(); run({ k, what: 'fly', Q, label: m.n, note: 'Flying over the road. Press anything to stop.', pic: photo(m) }, () => setup(ret)); }
   function surprise() { const m = one(MAPS); save.pick.map = m.id; save.pick.rev = Math.random() < 0.5; persist(); race({ map: m.id, rev: save.pick.rev, wx: Math.random() < 0.5 ? 'default' : 'random', tod: Math.random() < 0.5 ? 'default' : 'random' }); }
@@ -224,7 +251,7 @@
   // ------------------------------------------------------------------ engines: one at a time, each in its own page, thrown away after every race
   const E = { on: false, k: null, f: null, ready: false, job: null, after: null }; let warmT = 0, nonce = 0;
   const drop = () => { if (E.f) E.f.remove(); E.f = null; E.k = null; E.ready = false; E.on = false; $('#engine').classList.remove('on'); };
-  function mount(k) { if (E.f && E.k === k) return; drop(); E.k = k; const f = E.f = document.createElement('iframe'); f.name = 'atr:' + k; f.allow = 'autoplay; fullscreen; gamepad; screen-wake-lock'; f.title = SETS[k].name + ' road'; f.src = `engines/${SETS[k].dir}/index.html?v=2612192320`; $('#engine').appendChild(f); }
+  function mount(k) { if (E.f && E.k === k) return; drop(); E.k = k; const f = E.f = document.createElement('iframe'); f.name = 'atr:' + k; f.allow = 'autoplay; fullscreen; gamepad; screen-wake-lock'; f.title = SETS[k].name + ' road'; f.src = `engines/${SETS[k].dir}/index.html?v=2612200130`; $('#engine').appendChild(f); }
   // get the right engine ready while the player is still choosing, so the race starts sooner
   function warm(k, ms) { clearTimeout(warmT); const net = navigator.connection || {}; if (net.saveData || (navigator.deviceMemory || 8) < 4) return; warmT = setTimeout(() => { if (!E.on && !E.job) mount(k); }, ms); }
   function run(job, after) { clearTimeout(warmT); if (dirtySettings || E.k !== job.k) { if (E.k !== job.k) mount(job.k); } E.job = job; E.after = after || null; E.last = { job, after }; const l = $('#load'); $('img', l).src = job.pic || ''; $('b', l).textContent = job.label; $('span', l).textContent = job.note || SETS[job.k].name + (job.k === 'v' ? '!' : 'Rally'); l.classList.remove('on'); void l.offsetWidth; l.classList.add('on'); mount(job.k); if (E.ready) send(); else if (E.f.contentWindow) E.f.contentWindow.postMessage({ atr: 1, t: 'ping' }, '*'); clearTimeout(E.watch); E.watch = setTimeout(() => { if (E.job) trouble('That road is taking a long time to load.'); }, 90000); }

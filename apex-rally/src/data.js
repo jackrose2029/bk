@@ -130,6 +130,30 @@ export const TIMES = {
   sunset: { label: 'Sunset', el: 4.5, az: 252, sun: '#ffa868', sunI: 2.4, hemi: '#c7a89a', hemiI: 0.42, fog: '#e2b598', exp: 1.05, mie: 0.72, moonSky: { el: 9, az: 76 } },
   night: { label: 'Night', el: -14, az: 230, sun: '#9db4ff', sunI: 0.32, hemi: '#1b2438', hemiI: 0.1, fog: '#0a0e17', exp: 1.25, mie: 0.8, moon: { el: 32, az: 120 } },
 };
+// 20 more: times of day with a season and the weather. base: which of the four above it builds on.
+// wx: rain and snow (0-1), fog (multiplier), overcast, grip (multiplier); season tints the ground when the stage is built.
+const T0 = { ...TIMES };
+const tod = (id, label, base, season, wx, o = {}) => { TIMES[id] = { ...T0[base], ...o, label, base, season, wx }; };
+tod('spring_dawn', 'Spring dawn', 'morning', 'spring', {}, { el: 6, sun: '#ffc999', sunI: 2.3, fog: '#d4d8dc', exp: 1.0 });
+tod('spring_showers', 'Spring showers', 'noon', 'spring', { rain: 0.55, overcast: true, fog: 1.6, grip: 0.86 }, { el: 46 });
+tod('spring_mist', 'Spring morning mist', 'morning', 'spring', { fog: 4.5, clouds: 0.5 }, { sunI: 2.0, fog: '#d8dde0' });
+tod('spring_evening', 'Spring evening', 'sunset', 'spring', {}, { el: 9, sunI: 2.6 });
+tod('summer_sunrise', 'Summer sunrise', 'morning', 'summer', {}, { el: 4, az: 70, sun: '#ffbe85', sunI: 2.4 });
+tod('summer_heat', 'Summer heat haze', 'noon', 'summer', { fog: 1.8, clouds: 0.12 }, { el: 68, sunI: 3.5, fog: '#d9d4c2', exp: 0.78, mie: 0.86 });
+tod('summer_storm', 'Summer thunderstorm', 'sunset', 'summer', { rain: 1, overcast: true, fog: 2.6, grip: 0.78 }, { el: 18, sun: '#c7c3bb', sunI: 1.4, fog: '#5c6266', exp: 1.15 });
+tod('summer_night', 'Summer night', 'night', 'summer', { clouds: 0.08 }, { moon: { el: 40, az: 150 }, exp: 1.3 });
+tod('autumn_mist', 'Autumn morning mist', 'morning', 'autumn', { fog: 5, clouds: 0.55, grip: 0.95 }, { el: 9, sunI: 1.9, fog: '#d6d2c8' });
+tod('autumn_afternoon', 'Autumn afternoon', 'noon', 'autumn', { clouds: 0.5 }, { el: 30, az: 215, sun: '#ffe2bd', sunI: 2.8 });
+tod('autumn_drizzle', 'Autumn drizzle', 'noon', 'autumn', { rain: 0.3, overcast: true, fog: 2, grip: 0.9 }, { el: 28 });
+tod('autumn_golden', 'Autumn golden hour', 'sunset', 'autumn', { clouds: 0.3 }, { el: 7, sun: '#ff9f55', sunI: 2.6, fog: '#e6b088' });
+tod('autumn_night_rain', 'Autumn night rain', 'night', 'autumn', { rain: 0.7, overcast: true, fog: 1.8, grip: 0.82 }, {});
+tod('winter_frost', 'Winter frosty sunrise', 'morning', 'winter', { grip: 0.82, clouds: 0.1 }, { el: 5, az: 130, sun: '#ffcfa6', sunI: 2.2, fog: '#dfe6ee', exp: 0.9 });
+tod('winter_overcast', 'Winter overcast', 'noon', 'winter', { overcast: true, fog: 1.6, grip: 0.8 }, { el: 16 });
+tod('winter_snow', 'Winter snowfall', 'noon', 'winter', { snow: 0.6, overcast: true, fog: 2.4, grip: 0.7 }, { el: 14 });
+tod('winter_blizzard', 'Winter blizzard', 'noon', 'winter', { snow: 1, overcast: true, fog: 6, grip: 0.62 }, { el: 12, exp: 0.9 });
+tod('winter_night_snow', 'Winter night snow', 'night', 'winter', { snow: 0.5, overcast: true, fog: 1.6, grip: 0.7 }, {});
+tod('winter_sunset', 'Winter sunset', 'sunset', 'winter', { grip: 0.8, clouds: 0.2 }, { el: 3, az: 235, sun: '#ff9a70', fog: '#e7c2b4' });
+tod('blue_hour', 'Twilight after rain', 'sunset', 'summer', { fog: 1.4, grip: 0.88, clouds: 0.6 }, { el: -3, sun: '#8ea0d8', sunI: 0.9, hemi: '#56628a', hemiI: 0.3, fog: '#4f5872', exp: 1.25 });
 
 export const CLASSES = {
   r1: { name: 'Rally1', era: 'Hybrid era', drive: 'AWD', mass: 1260, kw: 390, grip: 1.06, top: 57, aero: 0.42, steer: 1.0, antilag: true, gears: 6, sound: 'race' },

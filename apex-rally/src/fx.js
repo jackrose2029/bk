@@ -1,6 +1,6 @@
 // Dust/spray/smoke particles, persistent tyre marks, snowfall, stars.
 import * as THREE from 'three/webgpu';
-import { texture, uv, vec3, vec4, float, uniform, instancedDynamicBufferAttribute, instancedBufferAttribute, mod, sin, smoothstep, length } from 'three/tsl';
+import { texture, uv, vec3, vec4, float, uniform, instancedDynamicBufferAttribute, instancedBufferAttribute, mod, sin, smoothstep, length, vec2, fract } from 'three/tsl';
 import { makeCanvas } from './util.js';
 
 function puffTexture() {
@@ -127,6 +127,25 @@ export class Snowfall {
     mat.colorNode = vec4(this.light, 1);
     mat.opacityNode = smoothstep(0.5, 0.1, length(uv().sub(0.5))).mul(float(1).sub(smoothstep(6, 30, length(w.sub(this.cam)).div(this.spread)))).mul(0.85);
     this.mat = mat;
+    this.points = new THREE.Sprite(mat); this.points.count = count; this.points.frustumCulled = false;
+  }
+}
+
+// rain: thin streaks falling fast round the camera, slanted a little by the wind
+export class Rain {
+  constructor(count = 6000) {
+    const base = new Float32Array(count * 3);
+    for (let k = 0; k < count; k++) { base[k * 3] = Math.random() * 50; base[k * 3 + 1] = Math.random() * 24; base[k * 3 + 2] = Math.random() * 50; }
+    this.cam = uniform(new THREE.Vector3()); this.time = uniform(0); this.light = uniform(new THREE.Color(1, 1, 1)); this.amount = uniform(1);
+    const b = instancedBufferAttribute(new THREE.InstancedBufferAttribute(base, 3)), t = this.time;
+    const box = vec3(50, 24, 50);
+    const w = this.cam.add(mod(b.add(vec3(t.mul(1.6), t.mul(-17), t.mul(0.5))).sub(this.cam).add(box.mul(0.5)), box).sub(box.mul(0.5)));
+    const mat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
+    mat.positionNode = w; mat.scaleNode = vec2(0.012, 0.55);
+    mat.colorNode = vec4(this.light.mul(0.9).add(0.12), 1);
+    // fewer drops in light rain: each drop has its own threshold
+    const keep = float(1).sub(smoothstep(this.amount.sub(0.02), this.amount, fract(b.x.mul(12.9898).add(b.z.mul(78.233)))));
+    mat.opacityNode = float(1).sub(smoothstep(5, 24, length(w.sub(this.cam)))).mul(0.32).mul(keep);
     this.points = new THREE.Sprite(mat); this.points.count = count; this.points.frustumCulled = false;
   }
 }
