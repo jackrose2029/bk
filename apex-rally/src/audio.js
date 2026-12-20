@@ -63,7 +63,7 @@ class EngineProc extends AudioWorkletProcessor {
     const hard = load < 0 ? 0.28 : 0.42 + 0.58 * thr, hollow = load < 0 ? 0.35 : 0;
     const p0 = c.pipe || 110; this.res[0].bp(p0, 3.5); this.res[1].bp(p0 * 2.1, 4.5); this.res[2].bp(p0 * 3.3, 5);
     this.intake.bp(380 + rpm * 0.06, 1.8); this.rasp.bp(1700 + rf * 1800, 0.8);
-    const muff = (c.muff || 700) * 1.4 + thr * (c.open || 2500) * 1.5 * (0.35 + 0.65 * rf) + rf * 900, k1 = onePole(muff * 1.3), k2 = onePole(muff * 3);
+    const muff = (c.muff || 700) * 1.4 + thr * (c.open || 2500) * 1.5 * (0.35 + 0.65 * rf) + rf * 900, k1 = onePole(muff), k2 = onePole(muff * 1.8);
     this.cab.lp(inside ? 900 + thr * 700 : 9000, 0.6);
     const dck = onePole(22);
     for (let i = 0; i < out.length; i++) {
@@ -74,7 +74,7 @@ class EngineProc extends AudioWorkletProcessor {
         if (d < this.prevD[j]) this.amp[j] = this.cyl[j] * (1 + (rnd() - 0.5) * (c.rough || 0.08) * (1 + hollow * 3)); // a new firing
         this.prevD[j] = d;
         // exhaust blowdown: the valve snaps open (a fast rise), then the pressure dies away
-        if (d < w * 3) { const a = w * (c.diesel ? 0.06 : 0.12), e = d < a ? Math.sin(Math.PI / 2 * d / a) : Math.exp(-(d - a) / (w * 0.45)); x += e * this.amp[j]; env += e; }
+        if (d < w * 3) { const a = w * (c.diesel ? 0.3 : 0.4), e = d < a ? 0.5 - 0.5 * Math.cos(Math.PI * d / a) : Math.exp(-(d - a) / (w * 0.6)); /* a rounded rise: no click */ x += e * this.amp[j]; env += e; }
       }
       x *= hard;
       this.dc += (x - this.dc) * dck; x -= this.dc; // pulses only push: take away the average
@@ -83,8 +83,7 @@ class EngineProc extends AudioWorkletProcessor {
       let y = x * (c.dry || 0.5) * 1.9 + r * (c.ring || 1.4) * 0.55;
       this.lpY += (y - this.lpY) * k1; this.lp2 += (this.lpY - this.lp2) * k2; y = this.lp2;
       y += this.intake.run(x) * thr * (c.intake || 0.25) * (load < 0 ? 0 : 1); // induction roar under load
-      // rasp: the turbulent edge of each pulse, only while a cylinder is blowing down, so it never becomes a steady hiss
-      y += this.rasp.run(rnd() * 2 - 1) * Math.min(1, env) * (c.rasp || 0.3) * 2.2 * (0.25 + thr * 0.75) * (0.4 + rf);
+
       y = Math.tanh(y * (c.drive || 1.2) * (0.8 + 0.4 * thr));
       out[i] = this.cab.run(y) * g;
     }
@@ -244,7 +243,7 @@ export class AudioFX {
     // suspension: a low knock on big bumps and landings
     this.bumpT -= dt;
     if (active && bump > 2.2 && this.bumpT <= 0) { this.bumpT = 0.14; this.thud(90 + Math.random() * 40, Math.min(0.8, (bump - 2) * 0.2), 0.12); }
-    if (car.liftT > 0) { car.liftT = 0; if (car.antilag) this.pops(2 + (Math.random() * 3) | 0); }
+    if (car.liftT > 0) car.liftT = 0; // no pops or bangs on lift-off
     if (car.justShifted) car.justShifted = false;
     if (active && car.gear !== this.lastGear && car.gear > 0 && this.lastGear > 0 && !ev) this.clunk();
     this.lastGear = car.gear;
