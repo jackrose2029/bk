@@ -139,9 +139,9 @@
     const give = (key, o) => { o.visible = false; root.remove(o); (pools.get(key) || pools.set(key, []).get(key)).push(o); };
     // ---- particles: sparks, splashes, dust from the helicopter's rotor wash
     const o0dust = 0xb8a888, parts = []; const pmats = { spark: K.basic(0xffb347), spark2: K.basic(0xffe9a0), water: K.basic(0xcfe0ea), mud: K.basic(0x6a5844), dust: K.mat(o0dust, 1), snow: K.basic(0xf4f8fc), leaf: K.basic(0x5a7a2a, { side: 2 }), leaf2: K.basic(0x9a7a2a, { side: 2 }) };
-    const pg = { spark: K.box(0.04, 0.04, 0.22), spark2: K.box(0.03, 0.03, 0.14), water: K.box(0.09, 0.09, 0.09), mud: K.box(0.08, 0.08, 0.08), dust: K.box(0.45, 0.3, 0.45), snow: K.box(0.22, 0.2, 0.22), leaf: K.box(0.12, 0.01, 0.08), leaf2: K.box(0.1, 0.01, 0.07) };
+    const pg = { spark: K.box(0.04, 0.04, 0.22), spark2: K.box(0.03, 0.03, 0.14), water: K.box(0.09, 0.09, 0.09), mud: K.box(0.08, 0.08, 0.08), dust: K.box(0.16, 0.12, 0.16), snow: K.box(0.22, 0.2, 0.22), leaf: K.box(0.12, 0.01, 0.08), leaf2: K.box(0.1, 0.01, 0.07) };
     const emit = (kind, x, y, z, vx, vy, vz, life) => { if (parts.length > (S.opts.lite ? 30 : 90)) return; const m = take('p' + kind, () => K.M(pg[kind], pmats[kind])); m.position.set(x, y, z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); parts.push({ m, kind, vx, vy, vz, life, t: 0 }); };
-    const stepParts = (dt) => { for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; const g = p.kind === 'dust' ? -0.6 : p.kind === 'snow' ? 2.5 : p.kind.startsWith('leaf') ? 0.9 : 9.8; p.vy -= g * dt; if (p.kind === 'dust' || p.kind === 'snow') { p.vx *= 1 - dt * 0.8; p.vz *= 1 - dt * 0.8; p.m.scale.setScalar(1 + p.t * 1.6); }
+    const stepParts = (dt) => { for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; const g = p.kind === 'dust' ? -0.6 : p.kind === 'snow' ? 2.5 : p.kind.startsWith('leaf') ? 0.9 : 9.8; p.vy -= g * dt; if (p.kind === 'snow') { p.vx *= 1 - dt * 0.8; p.vz *= 1 - dt * 0.8; p.m.scale.setScalar(1 + p.t * 1.6); }
         if (p.kind.startsWith('leaf')) { p.vy = Math.max(p.vy, -1.1); p.vx += Math.sin(S.t * 3 + p.t * 5) * dt * 2; p.m.rotation.x += dt * 4; p.m.rotation.z += dt * 3; }
         p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; if (p.kind.startsWith('spark')) p.m.lookAt(p.m.position.x + p.vx, p.m.position.y + p.vy, p.m.position.z + p.vz);
         if (p.t > p.life) { give('p' + p.kind, p.m); parts.splice(i, 1); } } };
@@ -255,7 +255,7 @@
           heli.userData.rotor.rotation.y += dt * 38; heli.userData.tail.rotation.x += dt * 60; heli.userData.light.visible = (S.t % 1) < 0.1;
           // rotor wash: dust thrown out in a ring under it when it's low
           const under = S.road.at(S.s, 0); const ground = Number.isFinite(under[1]) ? under[1] : c.y, alt = H.p[1] - ground;
-          if (alt < 24 && Math.random() < dt * 30 * (1 - alt / 24)) { const a = Math.random() * TAU, sp = 6 + Math.random() * 5; emit('dust', H.p[0] + Math.cos(a) * 3, ground + 0.4, H.p[2] + Math.sin(a) * 3, Math.cos(a) * sp, 0.6, Math.sin(a) * sp, 1.6); }
+          if (alt < 24 && Math.random() < dt * 12 * (1 - alt / 24)) { const a = Math.random() * TAU, sp = 6 + Math.random() * 5; emit('dust', H.p[0] + Math.cos(a) * 3, ground + 0.4, H.p[2] + Math.sin(a) * 3, Math.cos(a) * sp, 0.6, Math.sin(a) * sp, 1.6); }
           L.washAt = alt < 24 ? [H.p[0], H.p[2], 1 - alt / 24] : null; }
 
         // ---- paddocks of farm animals behind fences, suited to the region
@@ -385,7 +385,7 @@
         L.rumble = 0; for (const g of (slots.get('holes') || new Map()).values()) if (g && Math.abs(g.userData.s + 4 - S.s) < (g.userData.wash ? 6 : 2.5) && c.v > 5) L.rumble = g.userData.wash ? 0.6 : 1;
 
         // ---- dust devils spinning across dry stages
-        if (dry && !o.wet && !o.lite) { const dd = L.dd || (L.dd = { t: 0, s: 0, side: 1, parts: [] }); dd.t -= dt;
+        if (false && dry && !o.wet && !o.lite) { // dust devils are off: as solid boxes they looked like rubble flying at the camera const dd = L.dd || (L.dd = { t: 0, s: 0, side: 1, parts: [] }); dd.t -= dt;
           if (dd.t <= 0) { dd.t = 14 + Math.random() * 10; dd.s = S.s + 90 + Math.random() * 60; dd.side = Math.random() < 0.5 ? -1 : 1; dd.lat = dd.side * (hw() + 18); }
           dd.lat -= dd.side * dt * 2.2; const base = S.road.at(dd.s, dd.lat); if (Math.random() < dt * 40) { const a = Math.random() * TAU, h = Math.random() * 14; emit('dust', base[0] + Math.cos(a) * (0.5 + h * 0.18), base[1] + h, base[2] + Math.sin(a) * (0.5 + h * 0.18), -Math.sin(a) * 5, 0.8, Math.cos(a) * 5, 1.2); } }
 
