@@ -1169,7 +1169,10 @@ function tick(dt, draw) {
     $('hSpd').textContent = S.units === 'mph' ? Math.round(sp * 2.237) : Math.round(sp * 3.6);
     $('hGear').textContent = veh.gear === -1 ? 'R' : veh.gear;
     const rp = clamp((veh.rpm - 900) / (veh.redline - 900), 0, 1);
-    const arc = $('hRpmArc'); arc.style.strokeDashoffset = 100 - rp * 100; arc.style.stroke = rp > 0.92 ? '#ff5a1f' : '#fff';
+    const arc = $('hRpmArc'); arc.style.strokeDashoffset = 100 - rp * 100;
+    // shift lights: green, then amber, then red; all red at the limiter
+    const lit = Math.round(rp * 10), cells = $('hShift').children;
+    for (let k = 0; k < 10; k++) cells[k].className = rp > 0.96 ? 'r' : k < lit ? (k < 5 ? 'g' : k < 8 ? 'a' : 'r') : '';
     if (race) $('hBar').style.width = clamp((race.s - world.startS) / (world.finishS - world.startS) * 100, 0, 100) + '%';
     hudT += dt;
     if (hudT > 0.1) {
@@ -1300,7 +1303,9 @@ function renderSelInfo() {
   const loc = LOCATIONS[S.loc];
   const here = world.T && world.loc.id === loc.id;
   const len = here ? ((world.finishS - world.startS) / 1000).toFixed(1) + ' km' : '';
-  $('selInfo').innerHTML = `<b>${esc(loc.name)} · ${esc(stageName())}</b>${esc(CARS[S.car].name)} · ${here ? world.loc.surface : loc.surface}${len ? ' · ' + len : ''}`;
+  // the trip meter: stage name, then distance and best time in seven-segment digits
+  const best = bestFor(stageKey()), km = here ? ((world.finishS - world.startS) / 1000).toFixed(2) : null;
+  $('selInfo').innerHTML = `<b>${esc(loc.name)} · ${esc(stageName())}</b><div class="trip">${km ? `<em>${km}</em><span>km</span>` : ''}<em>${best ? fmt(best.t) : '-:--.--'}</em><span>best</span></div><div>${esc(CARS[S.car].name)} · ${esc(here ? world.loc.surface : loc.surface)}</div>`;
 }
 let loadTimer = 0;
 const scheduleLoad = () => { clearTimeout(loadTimer); loadTimer = setTimeout(loadStage, 220); };
