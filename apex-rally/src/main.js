@@ -307,12 +307,24 @@ function syncCar(dt, steerVis) {
 
 // ---------------- stage loading ----------------
 // ---- West Virginia: 220 real roads, four per county, loaded one county at a time
-let WV = null; const wvCache = new Map();
+let WV = null; const wvCache = new Map(), REAL = {}; // REAL: each state's county index, by its data folder; WV: the one in use
 const isWV = () => LOCATIONS[S.loc].real === true;
+const realKey = () => LOCATIONS[S.loc].id; // 'wva' for West Virginia, so its saved best times still match
+const realDir = () => LOCATIONS[S.loc].dir || 'wv';
+// the county index of the chosen state; each state remembers its own county
+function useReal(prev) {
+  S.countyBy = S.countyBy || {};
+  if (prev && LOCATIONS[prev] && LOCATIONS[prev].real === true) S.countyBy[LOCATIONS[prev].id] = S.county;
+  if (!isWV()) return;
+  WV = REAL[realDir()] || null;
+  const c = S.countyBy[realKey()]; if (prev != null) S.county = c != null ? c : realKey() === 'wva' ? 19 : 0;
+  if (WV && !WV[S.county]) S.county = 0;
+}
 const isWVI = () => LOCATIONS[S.loc].real === 'interstate';
 let WVI = null; const wviCache = new Map();
 async function loadWVIndex() {
-  try { const r = await fetch('data/wv/index.json'); if (r.ok) WV = await r.json(); } catch (e) { WV = null; }
+  for (const d of [...new Set(LOCATIONS.filter(l => l.real === true).map(l => l.dir || 'wv'))]) { try { const r = await fetch(`data/${d}/index.json`); if (r.ok) REAL[d] = await r.json(); } catch (e) { /* that state is missing */ } }
+  useReal();
   try { const r = await fetch('data/wvi/index.json'); if (r.ok) WVI = await r.json(); } catch (e) { WVI = null; }
 }
 const decodeRoute = r => { if (!r.pts) { const d = r.d, pts = []; let x = d[0], z = d[1]; pts.push([x / 10, z / 10]); for (let k = 2; k < d.length; k += 2) { x += d[k]; z += d[k + 1]; pts.push([x / 10, z / 10]); } r.pts = pts; } return r; };
@@ -323,16 +335,16 @@ async function wviStage() {
   return decodeRoute(r);
 }
 async function wvStage() {
-  const c = WV[S.county];
-  let recs = wvCache.get(c.file);
-  if (!recs) { recs = await (await fetch('data/wv/' + c.file)).json(); wvCache.set(c.file, recs); }
+  const c = WV[S.county], key = realDir() + '/' + c.file;
+  let recs = wvCache.get(key);
+  if (!recs) { recs = await (await fetch('data/' + key)).json(); wvCache.set(key, recs); }
   const r = recs[S.stage] || recs[0];
   if (!r.pts) { const d = r.d, pts = []; let x = d[0], z = d[1]; pts.push([x / 10, z / 10]); for (let k = 2; k < d.length; k += 2) { x += d[k]; z += d[k + 1]; pts.push([x / 10, z / 10]); } r.pts = pts; }
   return r;
 }
-const stageSeed = () => isWVI() ? (hashStr('wvi:' + S.stage) % 90000) + 10000 : isWV() ? (hashStr('wva:' + S.county + ':' + S.stage) % 90000) + 10000 : S.seed != null ? S.seed : (hashStr(LOCATIONS[S.loc].id + ':' + S.stage) % 90000) + 10000;
-const stageName = () => isWVI() ? (WVI ? WVI[S.stage]?.name ?? '' : 'Interstate') : isWV() ? (WV ? `${WV[S.county].county}: ${WV[S.county].stages[S.stage]?.name ?? ''}` : 'West Virginia') : S.seed != null ? `Stage ${S.seed}` : LOCATIONS[S.loc].stages[S.stage];
-const stageKey = () => isWVI() ? `wvi-${S.stage}` : isWV() ? `wva-${S.county}-${S.stage}` : LOCATIONS[S.loc].id + '-' + stageSeed();
+const stageSeed = () => isWVI() ? (hashStr('wvi:' + S.stage) % 90000) + 10000 : isWV() ? (hashStr(realKey() + ':' + S.county + ':' + S.stage) % 90000) + 10000 : S.seed != null ? S.seed : (hashStr(LOCATIONS[S.loc].id + ':' + S.stage) % 90000) + 10000;
+const stageName = () => isWVI() ? (WVI ? WVI[S.stage]?.name ?? '' : 'Interstate') : isWV() ? (WV ? `${WV[S.county].county}: ${WV[S.county].stages[S.stage]?.name ?? ''}` : LOCATIONS[S.loc].name) : S.seed != null ? `Stage ${S.seed}` : LOCATIONS[S.loc].stages[S.stage];
+const stageKey = () => isWVI() ? `wvi-${S.stage}` : isWV() ? `${realKey()}-${S.county}-${S.stage}` : LOCATIONS[S.loc].id + '-' + stageSeed();
 let building = false, pending = false;
 async function loadStage() {
   if (building) { pending = true; return; }
@@ -344,7 +356,7 @@ async function loadStage() {
     catch (e) { console.warn('Interstate run failed to load', e); S.loc = 0; loc = LOCATIONS[0]; renderMenu(); }
   } else if (loc.real) {
     try { const r = await wvStage(); route = r.pts; if (r.surface === 'tarmac') loc = { ...loc, ...WV_TARMAC }; }
-    catch (e) { console.warn('West Virginia stage failed to load', e); S.loc = 0; loc = LOCATIONS[0]; renderMenu(); }
+    catch (e) { console.warn(LOCATIONS[S.loc].name + ' stage failed to load', e); S.loc = 0; loc = LOCATIONS[0]; renderMenu(); }
   }
   loc = seasonLoc(loc);
   await world.build({ loc, seed: stageSeed(), quality: Q, route }, (p, t) => { $('genBar').style.width = (p * 100) + '%'; $('genTxt').textContent = t; if (!booted) bootProg(0.25 + p * 0.7, t); });
@@ -368,7 +380,7 @@ async function loadStage() {
 
 // ---------------- input ----------------
 const input = {
-  keys: new Set(), steer: 0, throttle: 0, brake: 0, hb: false, touch: {}, analog: false, gpPrev: [],
+  keys: new Set(), steer: 0, throttle: 0, brake: 0, hb: false, touch: {}, analog: false, gpPrev: [], camX: 0, camY: 0, lookBack: false,
   update(dt) {
     const k = this.keys, t = this.touch;
     let left = k.has('ArrowLeft') || k.has('KeyA') || t.left, right = k.has('ArrowRight') || k.has('KeyD') || t.right;
@@ -814,8 +826,9 @@ function photoReset() { const o = photoCam, fw = veh.fwdFlat; o.yaw = Math.atan2
 // right stick turns the driving camera round the car; clicking it looks straight back
 const camTurn = { yaw: 0, pitch: 0 }, _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _cy = new THREE.Vector3(0, 1, 0), _cr = new THREE.Vector3();
 function turnCamera(dt) {
-  const ty = input.lookBack || input.keys.has('KeyB') ? Math.PI : -input.camX * Math.PI * 0.85, tp = input.lookBack ? 0 : input.camY * 0.5;
-  camTurn.yaw = input.lookBack ? ty : camTurn.yaw + (ty - camTurn.yaw) * Math.min(1, dt * 9);
+  const back = input.lookBack || input.keys.has('KeyB'), ty = back ? Math.PI : -(input.camX || 0) * Math.PI * 0.85, tp = back ? 0 : (input.camY || 0) * 0.5;
+  if (!Number.isFinite(camTurn.yaw)) camTurn.yaw = 0; if (!Number.isFinite(camTurn.pitch)) camTurn.pitch = 0;
+  camTurn.yaw = back ? ty : camTurn.yaw + (ty - camTurn.yaw) * Math.min(1, dt * 9);
   camTurn.pitch += (tp - camTurn.pitch) * Math.min(1, dt * 9);
   if (Math.abs(camTurn.yaw) < 1e-3 && Math.abs(camTurn.pitch) < 1e-3) return;
   const c = _cv.copy(veh.pos); c.y += 0.6;
@@ -1217,7 +1230,7 @@ renderer.domElement.addEventListener('wheel', e => { if (!photo) return; e.preve
 // ---------------- menu ----------------
 function renderMenu() { renderModes(); renderLooks(); renderCams(); renderLocs(); renderStageList(); renderTod(); renderCls(); renderCars(); renderStats(); renderQ(); syncChips(); renderSelInfo(); }
 function renderLocs() {
-  $('locList').innerHTML = LOCATIONS.map((l, i) => (l.real === true && !WV) || (l.real === 'interstate' && !WVI) ? '' : `<button class="loc${i === S.loc ? ' on' : ''}" data-i="${i}"><i style="background:${l.road.base}"></i><b>${l.name}</b><small>${l.title}</small></button>`).join('');
+  $('locList').innerHTML = LOCATIONS.map((l, i) => (l.real === true && !REAL[l.dir || 'wv']) || (l.real === 'interstate' && !WVI) ? '' : `<button class="loc${i === S.loc ? ' on' : ''}" data-i="${i}"><i style="background:${l.road.base}"></i><b>${l.name}</b><small>${l.title}</small></button>`).join('');
 }
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function renderCounties() {
@@ -1238,7 +1251,7 @@ function renderStageList() {
   if (wv) {
     renderCounties();
     $('stageList').innerHTML = WV[S.county].stages.map((st, i) => {
-      const b = bestFor(`wva-${S.county}-${i}`);
+      const b = bestFor(`${realKey()}-${S.county}-${i}`);
       return `<button class="stg${i === S.stage ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${esc(st.name)}<br><small style="color:var(--dim);font-weight:400">${st.near ? 'near ' + esc(st.near) + ' · ' : ''}${st.surface}</small></span><span class="m">${b ? 'Best ' + fmt(b.t) : st.km.toFixed(1) + ' km'}</span></button>`;
     }).join('');
     return;
@@ -1295,7 +1308,7 @@ $('tabs').addEventListener('click', e => {
   for (const x of $('tabs').children) x.classList.toggle('on', x === b);
   for (const t of ['stage', 'car', 'opts']) $('tab-' + t).hidden = t !== b.dataset.tab;
 });
-$('locList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.loc = +b.dataset.i; S.stage = 0; S.seed = null; saveSettings(); renderMenu(); scheduleLoad(); });
+$('locList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const prev = S.loc; S.loc = +b.dataset.i; useReal(prev); S.stage = 0; S.seed = null; saveSettings(); renderMenu(); scheduleLoad(); });
 $('countyList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.county = +b.dataset.c; S.stage = 0; saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); });
 $('countyFind').addEventListener('input', () => renderCounties());
 $('stageList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.stage = +b.dataset.i; S.seed = null; saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); });
@@ -1343,9 +1356,10 @@ async function start(data) {
   if (!CARS[S.car]) S.car = 0; if (!LOCATIONS[S.loc]) S.loc = 0; if (!CAMS[S.cam]) S.cam = 0; if (!ALL2D[S.v2]) S.v2 = 0; delete S.cam2; if (S.mode !== '2d') S.mode = '3d';
   applyMode();
   $('modelInfo').textContent = `${countParameters(Object.keys(CLASSES), Object.keys(STYLES))} tuned values drive the physics: air density by altitude, quadratic and sideways aero drag, rolling resistance and loose-surface plowing, engine braking, turbo lag, active centre and limited-slip differentials, weight distribution, progressive springs, bump and rebound damping, anti-roll bars, Ackermann steering, toe and camber, tyre load sensitivity, relaxation, temperature and wear, loose road edges and ice or mud patches, brake bias, heat and fade, damage, and hill hold.`;
-  bootProg(0.03, 'Loading West Virginia roads');
+  bootProg(0.03, 'Loading real county roads');
   await loadWVIndex();
-  if (!WV && LOCATIONS[S.loc].real) S.loc = 0;
+  if (isWV() && !WV) S.loc = 0;
+  if (!REAL.wv && !REAL.oh && LOCATIONS[S.loc].real) S.loc = 0;
   if (WV && !WV[S.county]) S.county = 0;
   if (isWV() && !WV[S.county].stages[S.stage]) S.stage = 0;
   if (!WVI && isWVI()) S.loc = 0;

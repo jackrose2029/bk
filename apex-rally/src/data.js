@@ -103,7 +103,7 @@ export const LOCATIONS = [
     stages: ['Hekla Black', 'Laki Fields', 'Kaldidalur', 'Dettifoss Run', 'Mývatn Lava', 'Hvalfjörður'] },
 ];
 
-LOCATIONS.push({ id: 'wva', name: 'West Virginia', title: 'Real roads · 55 counties', real: true, surface: 'gravel', roadW: 6.2, len: [0, 0],
+LOCATIONS.push({ id: 'wva', name: 'West Virginia', title: 'Real roads · 55 counties', real: true, dir: 'wv', surface: 'gravel', roadW: 6.2, len: [0, 0],
   amp: 75, scale: 650, ridgeAmp: 40, detail: 2.6, smoothM: 24, maxGrade: 0.13, crests: 0.8, crestH: 1.0,
   curves: { rmin: 30, rmax: 200, straight: 0.25, slen: 1, hairpin: 0 }, water: 0,
   trees: { types: ['oak', 'oak', 'spruce', 'birch', 'pine'], density: 1.0, far: 0.75 }, rocks: 0.35,
@@ -112,6 +112,16 @@ LOCATIONS.push({ id: 'wva', name: 'West Virginia', title: 'Real roads · 55 coun
   road: { base: '#8f7b62', dark: '#5f5040', light: '#b3a088' }, dust: '#a8957a',
   mu: 0.76, B: 6, offMu: 0.52, rough: 0.06, bankK: 0, snowBank: 0, mountains: 650, fog: 0.9,
   sky: { t: 4, r: 1.4 }, time: 'morning', stages: [] });
+// Ohio: real county roads from OpenStreetMap; flat farmland in the north and west, wooded Appalachian hills in the south-east
+LOCATIONS.push({ id: 'oh', name: 'Ohio', title: 'Real roads · 88 counties', real: true, dir: 'oh', surface: 'gravel', roadW: 6.0, len: [0, 0],
+  amp: 38, scale: 900, ridgeAmp: 16, detail: 2.0, smoothM: 26, maxGrade: 0.1, crests: 1.2, crestH: 1.1,
+  curves: { rmin: 30, rmax: 220, straight: 0.3, slen: 1, hairpin: 0 }, water: 0,
+  trees: { types: ['oak', 'oak', 'birch', 'oak', 'pine'], density: 0.85, far: 0.6 }, rocks: 0.12,
+  grass: { density: 0.95, base: '#2c4a1c', tip: '#8fae4c' },
+  col: { g1: '#4e7a2e', g2: '#6f8a3a', rock: '#77705f', verge: '#7f7452', bed: '#5c5446' },
+  road: { base: '#968268', dark: '#655544', light: '#b9a68c' }, dust: '#ac9a80',
+  mu: 0.78, B: 6, offMu: 0.55, rough: 0.05, bankK: 0, snowBank: 0, mountains: 260, fog: 0.85,
+  sky: { t: 4, r: 1.35 }, time: 'noon', stages: [] });
 LOCATIONS.push({ id: 'wvi', name: 'WV Interstates', title: '20 real runs · no speed limit', real: 'interstate', surface: 'tarmac', roadW: 11, dual: 12, topMul: 1.75, len: [0, 0],
   amp: 70, scale: 700, ridgeAmp: 35, detail: 2.4, smoothM: 140, maxGrade: 0.05, crests: 0, crestH: 0,
   curves: { rmin: 300, rmax: 900, straight: 0.5, slen: 1, hairpin: 0 }, water: 0,
