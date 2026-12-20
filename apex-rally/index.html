@@ -138,11 +138,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <div class="chips counties" id="camList" style="margin-top:8px"></div>
     <div class="lbl">Stage generation</div>
     <p id="gpuInfo" style="color:var(--dim);font-size:13px;margin:0">Checking for WebGPU…</p>
-    <div class="lbl">Co-driver &amp; sound</div>
-    <div class="chips"><button class="chip" id="optVoice">Co-driver voice</button><button class="chip" id="optSound">Sound</button><button class="chip" id="optUnits">km/h</button></div>
+    <div class="lbl">Sound</div>
+    <div class="chips"><button class="chip" id="optSound">Sound on</button><button class="chip" id="optVoice">Co-driver voice</button><button class="chip" id="sndComp">Even out loud and quiet</button><button class="chip" id="sndHidden">Silent when the game is hidden</button><button class="chip" id="optUnits">km/h</button></div>
+    <div class="snd" id="sndMix"></div>
+    <div class="lbl" style="font-size:12px">Engine heard from</div><div class="chips" id="sndCabin"></div>
+    <div class="lbl" style="font-size:12px">Co-driver</div>
+    <div class="chips" id="sndRate"></div>
+    <div class="chips" id="sndNotes" style="margin-top:6px"></div>
+    <div class="looks" style="margin-top:6px"><select id="sndVoiceSel" aria-label="Co-driver voice"></select><button class="chip" id="sndTest">Test sound</button><button class="chip" id="sndReset">Defaults</button></div>
     <div class="lbl">Driving model</div>
     <p id="modelInfo" style="color:var(--dim);font-size:13px;margin:0"></p>
-    <p style="color:var(--dim);font-size:13px;margin:8px 0 0">Sound: every category has its own engine, synthesised cylinder by cylinder (inline 3, 4, 5 and 6, flat-4, V6, V8, V10, diesels and electric), mixed with the recorded engine loops. Gravel, stones, snow, tyres, brakes, suspension and gear changes are modelled too.</p>
+    <p style="color:var(--dim);font-size:13px;margin:8px 0 0">Sound: every category has its own engine, built cylinder by cylinder in its real firing order (inline 3, 4, 5 and 6, flat-4, V6, cross-plane V8, V10, diesels and electric), ringing through its own exhaust. Tyres, stones, snow and wind are all made the same way, live, from what the car is doing.</p>
     <div class="lbl">Controls</div>
     <div class="keys">
       <kbd>W / ↑</kbd><span>Throttle</span><kbd>S / ↓</kbd><span>Brake, hold to reverse</span><kbd>A D / ← →</kbd><span>Steer</span>
@@ -251,6 +257,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .good{color:var(--good)}.bad{color:var(--bad)}
 #photoHint{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:21;padding:10px 16px;font:600 14px Barlow,sans-serif}
 #replayBar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:21;display:flex;gap:10px;align-items:center;padding:8px 10px 8px 16px}
+#sndMix{display:grid;grid-template-columns:auto 1fr 44px;gap:6px 12px;align-items:center;margin-top:10px;max-width:520px}
+#sndMix label{color:var(--dim);font-size:14px}#sndMix output{font:600 13px Barlow,sans-serif;text-align:right}
+#sndMix input[type=range]{width:100%;accent-color:var(--acc)}
 #replayBar b{font:italic 800 20px "Barlow Condensed",sans-serif;color:var(--acc)}
 </style>
 <div id="pause" class="modal" hidden><div class="card" id="pMain">

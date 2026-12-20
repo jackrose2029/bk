@@ -12,7 +12,7 @@ import { SunMoon } from './sky.js';
 import { classModel, estimateTop, countParameters } from './realism.js';
 import { Vehicle } from './physics.js';
 import { Particles, Skids, Snowfall, Rain, makeStars } from './fx.js';
-import { AudioFX } from './audio.js';
+import { AudioFX, SOUND_DEFAULTS } from './audio.js';
 import { initGPU } from './gpu.js';
 import { CAMS, CAM_GROUPS } from './cameras.js';
 import { Flat2D, VIEWS2D } from './flat2d.js';
@@ -924,7 +924,7 @@ function noteSVG(nt) {
   return `<svg viewBox="0 0 100 100"><path d="M${sx} 92 L${sx} ${cy} A${R} ${R} 0 0 ${L ? 0 : 1} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="${col}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L${b1[0].toFixed(1)} ${b1[1].toFixed(1)} L${b2[0].toFixed(1)} ${b2[1].toFixed(1)} Z" fill="${col}"/></svg>`;
 }
 function updateNotes(s, speed) {
-  const notes = world.notes, lead = Math.max(75, speed * 3 + 35);
+  const notes = world.notes, lead = Math.max(75, speed * 3 + 35) * (S.snd.notes === 'early' ? 1.35 : S.snd.notes === 'late' ? 0.7 : 1);
   while (noteIdx < notes.length && notes[noteIdx].s - s < lead) { const nt = notes[noteIdx++]; if (nt.s > s - 10) audio.say(nt.text); }
   const show = [];
   for (let k = 0; k < noteIdx && show.length < 2; k++) if (notes[k].end > s) show.push(notes[k]);
@@ -1026,7 +1026,7 @@ function frame(now) {
 }
 function tick(dt, draw) {
   clockT += dt;
-  input.update(dt); tyreTick(dt);
+  input.update(dt); tyreTick(dt); audio.setInside(!isFlat() && !photo && state !== 'menu' && (CAMS[camNow()] || {}).t === 'mount');
   if (window.RallyExtras) RallyExtras.setInside(!isFlat() && state !== 'menu' && !photo && (CAMS[camNow()] || {}).t === 'mount' && !/back|rear/i.test((CAMS[camNow()] || {}).name || '') && !camTurn.yaw);
   const loc = world.loc;
   if (!world.T || !veh || building) { if (draw) pipeline.render(); return; }
@@ -1329,6 +1329,29 @@ $('qRow').addEventListener('click', e => {
   makePipeline(); setupShadow(); scheduleLoad();
 });
 const toggle = (k) => { S[k] = !S[k]; saveSettings(); syncChips(); audio.voice = S.voice; audio.setMuted(!S.sound); if (!S.voice) audio.stopVoice(); };
+// ---- Settings > Sound: a level for every channel, the co-driver's voice, speed and timing
+S.snd = { ...SOUND_DEFAULTS, ...(S.snd || {}) }; audio.setMix(S.snd);
+const MIX = [['master', 'Master'], ['engine', 'Engine'], ['road', 'Tyres, gravel and road'], ['wind', 'Wind'], ['fx', 'Thumps, gear changes, impacts'], ['ui', 'Countdown and menu beeps'], ['voice', 'Co-driver']];
+function renderSound() {
+  const N = S.snd;
+  $('sndMix').innerHTML = MIX.map(([k, n]) => `<label for="snd_${k}">${n}</label><input type="range" id="snd_${k}" data-k="${k}" min="0" max="100" step="1" value="${Math.round(N[k] * 100)}"><output>${Math.round(N[k] * 100)}</output>`).join('');
+  const seg = (id, key, opts) => { $(id).innerHTML = opts.map(([v, l]) => `<button class="chip${N[key] === v ? ' on' : ''}" data-v="${v}">${l}</button>`).join(''); };
+  seg('sndCabin', 'cabin', [['auto', 'Follows the camera'], ['outside', 'Outside'], ['inside', 'Inside the car']]);
+  seg('sndRate', 'voiceRate', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
+  seg('sndNotes', 'notes', [['early', 'Calls early'], ['normal', 'Calls on time'], ['late', 'Calls late']]);
+  $('sndComp').classList.toggle('on', !!N.comp); $('sndHidden').classList.toggle('on', !!N.hidden);
+  const vs = audio.voices(); $('sndVoiceSel').innerHTML = '<option value="">Default voice</option>' + vs.map((v) => `<option${v.name === N.voiceName ? ' selected' : ''}>${v.name}</option>`).join('');
+}
+const sndSave = () => { saveSettings(); audio.setMix(S.snd); };
+$('sndMix').addEventListener('input', (e) => { const r = e.target; if (!r.dataset.k) return; S.snd[r.dataset.k] = r.value / 100; r.nextElementSibling.textContent = r.value; sndSave(); });
+for (const [id, key] of [['sndCabin', 'cabin'], ['sndRate', 'voiceRate'], ['sndNotes', 'notes']]) $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.snd[key] = b.dataset.v; sndSave(); renderSound(); });
+$('sndComp').onclick = () => { S.snd.comp = !S.snd.comp; sndSave(); renderSound(); };
+$('sndHidden').onclick = () => { S.snd.hidden = !S.snd.hidden; sndSave(); renderSound(); };
+$('sndVoiceSel').onchange = () => { S.snd.voiceName = $('sndVoiceSel').value; sndSave(); audio.say('Voice check. Left three, long.', true); };
+$('sndTest').onclick = () => { audio.init(); audio.setMix(S.snd); audio.test(); };
+$('sndReset').onclick = () => { S.snd = { ...SOUND_DEFAULTS }; sndSave(); renderSound(); };
+try { window.speechSynthesis?.addEventListener?.('voiceschanged', renderSound); } catch (e) { /* no speech */ }
+renderSound();
 $('optVoice').onclick = $('pVoice').onclick = () => toggle('voice');
 $('optSound').onclick = $('pSound').onclick = () => toggle('sound');
 $('optUnits').onclick = () => { S.units = S.units === 'mph' ? 'kmh' : 'mph'; saveSettings(); syncChips(); };
