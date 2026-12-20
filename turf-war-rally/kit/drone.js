@@ -65,6 +65,8 @@
     mesh(K.ball(0.035), K.basic(0xff2a2a), 0.62, -0.02, 0.58); mesh(K.ball(0.035), K.basic(0x2aff5a), -0.62, -0.02, 0.58);
     const strobe = mesh(K.ball(0.04), K.basic(0xffffff), 0, 0.02, -0.46);
     g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); g.children[0].castShadow = true; // only the body throws a shadow: fewer draw calls
+    // fewer draw calls: the still parts become one mesh per material (rotors, gimbal and strobe keep moving)
+    try { if (G.RallyLife) G.RallyLife.kit(T, scene).bake(g, (o) => rotors.some((r) => r.hub === o) || o === gim || o === strobe); } catch (e) { /* drawn as separate parts */ }
     g.scale.setScalar(1.6); // a big cinema drone, so it reads from the chase cameras
     return { g, rotors, gim, cam, strobe, V3: K.V3 };
   }

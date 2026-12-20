@@ -2,6 +2,13 @@
 // the first view, and Reset all to default. Loaded after viewpanel.js. Produced by Jack Orville Rose Jr
 (function (G) {
   'use strict';
+  // integrated Intel graphics (HD, UHD, older Iris): the first time, start on the lightest settings, with fewer roadside extras
+  const gpuName = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), d = g && g.getExtension('WEBGL_debug_renderer_info'); return d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
+  const weak = /Intel/i.test(gpuName) && !/Arc|Iris\(R\) Xe|Iris Xe/i.test(gpuName) || /Mali|Adreno [1-5]|PowerVR/i.test(gpuName);
+  G.ATR_WEAK = weak;
+  try { const key = { s: 'atr.street', o: 'atr.offcourse', w: G.ATR_WILD ? 'atr.wild' : 'atr.turfwar' }[G.ATR_ENGINE];
+    if (weak && key && !localStorage.getItem(key + '.weakSet')) { localStorage.setItem(key + '.weakSet', '1'); const sv = JSON.parse(localStorage.getItem(key) || '{}') || {}; sv.settings = sv.settings || {}; if (G.ATR_ENGINE === 's' && !sv.v) sv.v = 1;
+      Object.assign(sv.settings, { s: { quality: 'low', autoTier: 'low', perfV3: true, shadows: false, glow: false }, o: { quality: 0, shadows: 0, glow: false, scale: 0.85 }, w: { quality: 'low', shadows: false } }[G.ATR_ENGINE]); localStorage.setItem(key, JSON.stringify(sv)); } } catch (e) { /* storage blocked */ }
   const go = () => {
     const A = G.ATR, Kit = G.RallyKit, X = A && A.X, D = document; if (!X) return;
     const KEY = { s: 'atr.street', o: 'atr.offcourse', w: G.ATR_WILD ? 'atr.wild' : 'atr.turfwar' }[A.engine];
@@ -45,6 +52,7 @@
         const root = A.engine === 's' ? G.__game.tr : G.__turfburner.race; if (!root) return null; if (root === roadSrc) return road; roadSrc = root;
         const p = findPath(root, 3); if (!p) { road = null; return null; } road = G.RallyLife.polyRoad(p.px, p.pz, X.ground); road.hw = p.hw || p.halfW || 3.6; return road;
       } catch (e) { return null; } };
+    let sunL = null, sunSc = null; const sunDir = (sc) => { if (sunSc !== sc) { sunSc = sc; sunL = null; sc.traverse((o) => { if (!sunL && o.isDirectionalLight) sunL = o; }); } if (!sunL) return null; const p = sunL.position, q = sunL.target ? sunL.target.position : { x: 0, y: 0, z: 0 }; return [p.x - q.x, p.y - q.y, p.z - q.z]; };
     const life2 = (t) => {
       const dt = lifeLast ? Math.min(0.1, (t - lifeLast) / 1000) : 0; lifeLast = t; if (!(dt > 0) || !G.RallyLife) return;
       let st = null, sc = null; try { if (live()) { st = X.state(); sc = X.scene(); } } catch (e) { st = null; }
@@ -57,7 +65,7 @@
         const r = roadNow(); if (!r) { life.visible = false; return; } life.setRoad(r); life.visible = true;
         if ((hud.t -= dt) < 0) { hud.t = 5; const txt = (D.body.textContent || '').slice(0, 4000); /* textContent: no layout, so no hitch */ hud.wet = /rain|wet|storm|shower|drizzle/i.test(txt); hud.storm = /storm|thunder/i.test(txt); hud.night = /night/i.test(txt) ? 1 : 0; let sf = ''; try { sf = String(X.surf ? X.surf() : ''); } catch (e) { /* no surface */ }hud.surface = /tarmac|asphalt|paved|concrete|street/i.test(sf) ? "tarmac" : "gravel"; hud.region = /snow|ice/i.test(sf + txt.slice(0, 200)) ? 'snow' : /sand|desert|dune/i.test(sf) ? 'desert' : 'farm'; }
         if (!st.paused) life.update(dt, { x: st.x, y: Number.isFinite(st.y) ? st.y : X.ground(st.x, st.z), z: st.z, yaw: st.yaw, v: st.v || 0, air: !!st.air, L: st.L > 2.2 ? st.L : 4, W: st.W > 1.3 ? st.W : 1.8 },
-          { hw: r.hw, wet: hud.wet, storm: hud.storm, night: hud.night, region: hud.region, surface: hud.surface, roadLift: 0.1 });
+          { hw: r.hw, wet: hud.wet, storm: hud.storm, night: hud.night, region: hud.region, surface: hud.surface, roadLift: 0.1, camera: X.camera(), sunDir: sunDir(sc), rearLights: A.engine !== 'w', forest: hud.region === 'farm', lite: weak });
       } catch (e) { if (life) life.visible = false; }
     };
     const b2 = A.before; A.before = (t) => { if (b2) b2(t); life2(t); };

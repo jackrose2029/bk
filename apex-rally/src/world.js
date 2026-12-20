@@ -980,6 +980,8 @@ export class World {
     const nrm = new Float32Array(pos.length); for (let k = 1; k < nrm.length; k += 3) nrm[k] = 1;
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     this.grassCam = uniform(new THREE.Vector3());
+    // the car pushes the grass aside as it drives through, and a low helicopter's rotor wash flattens it: (x, z, strength)
+    this.grassCar = uniform(new THREE.Vector3(0, 0, 0)); this.grassWash = uniform(new THREE.Vector3(0, 0, 0));
     const o = instancedBufferAttribute(offAttr), Fd = float(F), t = this.timeN;
     const camXZ = vec2(this.grassCam.x, this.grassCam.z);
     // each tuft has a fixed spot in a tile that wraps around the camera
@@ -997,10 +999,13 @@ export class World {
     const wid = fract(rnd.mul(3.7)).mul(0.8).add(0.7);
     const wv = sin(t.mul(1.9).add(w.x.mul(0.23)).add(w.y.mul(0.11))).mul(0.6).add(sin(t.mul(0.7).add(w.x.mul(0.05)).sub(w.y.mul(0.04))).mul(0.4));
     const bend = p.y.mul(p.y).mul(hgt);
+    const dc = w.sub(vec2(this.grassCar.x, this.grassCar.y)), kc = max(float(0), float(1).sub(length(dc).div(2.4))).mul(this.grassCar.z), pc = normalize(dc.add(vec2(0.001, 0))).mul(kc).mul(0.7);
+    const dw = w.sub(vec2(this.grassWash.x, this.grassWash.y)), kw = max(float(0), float(1).sub(length(dw).div(16))).mul(this.grassWash.z), pw = normalize(dw.add(vec2(0.001, 0))).mul(kw).mul(0.9);
+    const flat = float(1).sub(max(kc, kw).mul(0.55));
     const lp = vec3(
-      c.mul(p.x).sub(sn.mul(p.z)).mul(wid).add(wv.mul(0.22).mul(bend)),
-      p.y.mul(hgt),
-      sn.mul(p.x).add(c.mul(p.z)).mul(wid).add(wv.mul(0.1).mul(bend)));
+      c.mul(p.x).sub(sn.mul(p.z)).mul(wid).add(wv.mul(0.22).add(pc.x).add(pw.x).mul(bend)),
+      p.y.mul(hgt).mul(flat),
+      sn.mul(p.x).add(c.mul(p.z)).mul(wid).add(wv.mul(0.1).add(pc.y).add(pw.y).mul(bend)));
     // unlit material with its own cheap lighting: no per-blade shadow lookups
     const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
     mat.positionNode = vec3(w.x, m.x.sub(0.04), w.y).add(lp);

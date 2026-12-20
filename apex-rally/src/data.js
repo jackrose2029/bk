@@ -466,6 +466,7 @@ export const CARS = [
 ];
 
 export const QUALITY = {
+  lowest: { label: 'Lowest', pr: 0.8, shadow: 1024, shadowR: 26, msaa: 0, ao: false, fxaa: true, bloom: false, grass: 0, field: 0, trees: 2600, rocks: 350, terrainVerts: 150000, particles: 500, treeShadow: false, extras: 'light' },
   low: { label: 'Low', pr: 0.75, shadow: 1024, shadowR: 32, msaa: 0, ao: false, fxaa: true, bloom: false, grass: 0, field: 0, trees: 6000, rocks: 900, terrainVerts: 220000, particles: 900, treeShadow: false },
   medium: { label: 'Medium', pr: 1.0, shadow: 2048, shadowR: 42, msaa: 4, ao: false, fxaa: false, bloom: true, grass: 22000, field: 80, trees: 13000, rocks: 1800, terrainVerts: 340000, particles: 1500, treeShadow: true },
   high: { label: 'High', pr: 1.25, shadow: 2048, shadowR: 48, msaa: 0, ao: true, aoScale: 0.5, fxaa: true, bloom: true, grass: 46000, field: 104, trees: 21000, rocks: 2600, terrainVerts: 450000, particles: 2400, treeShadow: true },

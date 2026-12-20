@@ -138,16 +138,20 @@
     const pools = new Map(); const take = (key, make) => { const p = pools.get(key) || []; pools.set(key, p); const o = p.pop() || make(); o.visible = true; root.add(o); return o; };
     const give = (key, o) => { o.visible = false; root.remove(o); (pools.get(key) || pools.set(key, []).get(key)).push(o); };
     // ---- particles: sparks, splashes, dust from the helicopter's rotor wash
-    const o0dust = 0xb8a888, parts = []; const pmats = { spark: K.basic(0xffb347), spark2: K.basic(0xffe9a0), water: K.basic(0xcfe0ea), mud: K.basic(0x6a5844), dust: K.mat(o0dust, 1), snow: K.basic(0xf4f8fc) };
-    const pg = { spark: K.box(0.04, 0.04, 0.22), spark2: K.box(0.03, 0.03, 0.14), water: K.box(0.09, 0.09, 0.09), mud: K.box(0.08, 0.08, 0.08), dust: K.box(0.45, 0.3, 0.45), snow: K.box(0.22, 0.2, 0.22) };
-    const emit = (kind, x, y, z, vx, vy, vz, life) => { if (parts.length > 90) return; const m = take('p' + kind, () => K.M(pg[kind], pmats[kind])); m.position.set(x, y, z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); parts.push({ m, kind, vx, vy, vz, life, t: 0 }); };
-    const stepParts = (dt) => { for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; const g = p.kind === 'dust' ? -0.6 : p.kind === 'snow' ? 2.5 : 9.8; p.vy -= g * dt; if (p.kind === 'dust' || p.kind === 'snow') { p.vx *= 1 - dt * 0.8; p.vz *= 1 - dt * 0.8; p.m.scale.setScalar(1 + p.t * 1.6); }
+    const o0dust = 0xb8a888, parts = []; const pmats = { spark: K.basic(0xffb347), spark2: K.basic(0xffe9a0), water: K.basic(0xcfe0ea), mud: K.basic(0x6a5844), dust: K.mat(o0dust, 1), snow: K.basic(0xf4f8fc), leaf: K.basic(0x5a7a2a, { side: 2 }), leaf2: K.basic(0x9a7a2a, { side: 2 }) };
+    const pg = { spark: K.box(0.04, 0.04, 0.22), spark2: K.box(0.03, 0.03, 0.14), water: K.box(0.09, 0.09, 0.09), mud: K.box(0.08, 0.08, 0.08), dust: K.box(0.45, 0.3, 0.45), snow: K.box(0.22, 0.2, 0.22), leaf: K.box(0.12, 0.01, 0.08), leaf2: K.box(0.1, 0.01, 0.07) };
+    const emit = (kind, x, y, z, vx, vy, vz, life) => { if (parts.length > (S.opts.lite ? 30 : 90)) return; const m = take('p' + kind, () => K.M(pg[kind], pmats[kind])); m.position.set(x, y, z); m.rotation.set(Math.random() * 3, Math.random() * 3, 0); parts.push({ m, kind, vx, vy, vz, life, t: 0 }); };
+    const stepParts = (dt) => { for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; const g = p.kind === 'dust' ? -0.6 : p.kind === 'snow' ? 2.5 : p.kind.startsWith('leaf') ? 0.9 : 9.8; p.vy -= g * dt; if (p.kind === 'dust' || p.kind === 'snow') { p.vx *= 1 - dt * 0.8; p.vz *= 1 - dt * 0.8; p.m.scale.setScalar(1 + p.t * 1.6); }
+        if (p.kind.startsWith('leaf')) { p.vy = Math.max(p.vy, -1.1); p.vx += Math.sin(S.t * 3 + p.t * 5) * dt * 2; p.m.rotation.x += dt * 4; p.m.rotation.z += dt * 3; }
         p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; if (p.kind.startsWith('spark')) p.m.lookAt(p.m.position.x + p.vx, p.m.position.y + p.vy, p.m.position.z + p.vz);
         if (p.t > p.life) { give('p' + p.kind, p.m); parts.splice(i, 1); } } };
 
     // ---- stations: things that stand at fixed places along the road, kept only near the car
+    // on weak graphics chips (opts.lite) only the cheap, telling things are kept: marshals, chevrons, puddles, bales, fords, service cars
+    const LITE_OFF = new Set(['flock', 'paddock', 'crossers', 'crowd', 'timber', 'hedge', 'berm', 'holes', 'rocks', 'photo']);
     const along = (key, spacing, back, ahead, wants, make, drop) => {
       let m = slots.get(key); if (!m) slots.set(key, m = new Map());
+      if (S.opts.lite && LITE_OFF.has(key)) { for (const o of m.values()) if (o) drop(o); m.clear(); return m; }
       const a = Math.floor((S.s - back) / spacing), b = Math.floor((S.s + ahead) / spacing);
       for (const [k, o] of m) if (k < a || k > b) { drop(o, k); m.delete(k); }
       for (let k = Math.max(0, a); k <= b; k++) { if (m.has(k)) continue; const p = wants(k); if (p && S.budget <= 0) continue; if (p) S.budget--; if (!p) { m.set(k, null); continue; } const o = make(p, k); o.name = key; m.set(k, o); }
@@ -172,11 +176,29 @@
       const n = audio.sampleRate * 3.2, buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < n; i++) { b = b * 0.985 + (Math.random() * 2 - 1) * 0.15; d[i] = b * Math.pow(1 - i / n, 1.6) * (i < 4000 ? i / 4000 : 1); }
       const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = loud; src.buffer = buf; src.connect(f).connect(g).connect(audio.destination); src.start(audio.currentTime + delay); } catch (e) { /* no sound */ } };
 
+    let glareEl = null;
+    const sunFx = (o) => { try {
+      const cam = o.camera, sd = o.sunDir; if (!cam || !sd || typeof document === 'undefined') { if (glareEl) glareEl.style.opacity = '0'; return; }
+      if (!glareEl) { glareEl = document.createElement('div'); glareEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:30;opacity:0;transition:opacity .25s;mix-blend-mode:screen;overflow:hidden';
+        glareEl.innerHTML = '<div data-r style="position:absolute;width:260vmax;height:260vmax;margin:-130vmax 0 0 -130vmax;background:repeating-conic-gradient(from 0deg,rgba(255,236,190,.16) 0deg 3deg,rgba(255,236,190,0) 3deg 11deg);-webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.7) 12%,transparent 46%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.7) 12%,transparent 46%)"></div><div data-s style="position:absolute;width:46vmin;height:46vmin;margin:-23vmin 0 0 -23vmin;border-radius:50%;background:radial-gradient(circle,rgba(255,250,230,.95) 0,rgba(255,226,160,.55) 14%,rgba(255,200,120,.12) 42%,transparent 70%)"></div>'
+          + [0.35, 0.6, 0.85, 1.25].map((f, i) => `<div data-g="${f}" style="position:absolute;width:${[9, 5, 13, 7][i]}vmin;height:${[9, 5, 13, 7][i]}vmin;border-radius:50%;background:radial-gradient(circle,rgba(${['160,200,255', '255,200,140', '180,255,200', '255,170,200'][i]},.22),transparent 70%)"></div>`).join('');
+        document.body.appendChild(glareEl); }
+      const e = cam.matrixWorld.elements, f = [-e[8], -e[9], -e[10]], l = Math.hypot(sd[0], sd[1], sd[2]) || 1, s0 = [sd[0] / l, sd[1] / l, sd[2] / l];
+      const dot = f[0] * s0[0] + f[1] * s0[1] + f[2] * s0[2], low = s0[1] < 0.5 && s0[1] > -0.03, power = low && dot > 0.55 && !o.wet && !o.night ? Math.min(1, (dot - 0.55) / 0.35) * (1 - Math.max(0, s0[1] - 0.25) / 0.25 * 0.6) : 0;
+      if (power <= 0.01) { glareEl.style.opacity = '0'; return; }
+      // where the sun is on screen
+      const r = [e[0], e[1], e[2]], u = [e[4], e[5], e[6]], fov = (cam.fov || 60) * Math.PI / 180, asp = cam.aspect || innerWidth / innerHeight;
+      const x = (s0[0] * r[0] + s0[1] * r[1] + s0[2] * r[2]) / dot / Math.tan(fov / 2) / asp, y = (s0[0] * u[0] + s0[1] * u[1] + s0[2] * u[2]) / dot / Math.tan(fov / 2);
+      const px = (x * 0.5 + 0.5) * innerWidth, py = (0.5 - y * 0.5) * innerHeight, cx = innerWidth / 2, cy = innerHeight / 2;
+      glareEl.style.opacity = String(power * (o.forest ? 1 : 0.8));
+      for (const el of glareEl.children) { if (el.dataset.g) { const k = +el.dataset.g; el.style.left = (px + (cx - px) * k * 2) + 'px'; el.style.top = (py + (cy - py) * k * 2) + 'px'; } else { el.style.left = px + 'px'; el.style.top = py + 'px'; } if (el.dataset.r != null) el.style.transform = `rotate(${(S.t * 1.5) % 360}deg)`; }
+    } catch (x) { /* no page */ } };
     const L = {
       root,
       // the car crashed or landed hard: marshals nearby wave their yellow flags, and sparks fly
       impact(str, sparks = true) {
         if (!S.car) return; if (str > 6) { S.crashAt = S.t; S.crashS = S.s; }
+        if (str > 4 && ['forest', 'farm', 'coast', 'tropical', 'mountain'].includes(S.opts.region || 'farm')) { const c = S.car; for (let i = 0; i < Math.min(30, str * 3); i++) emit(i % 3 ? 'leaf' : 'leaf2', c.x + (Math.random() - 0.5) * 6, c.y + 3 + Math.random() * 4, c.z + (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 2, -0.3, (Math.random() - 0.5) * 2, 3 + Math.random() * 2); }
         if (sparks) { const c = S.car, n = Math.min(40, 6 + str * 2); for (let i = 0; i < n; i++) emit(i % 3 ? 'spark' : 'spark2', c.x + (Math.random() - 0.5) * 1.6, c.y + 0.2, c.z + (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 9 + Math.sin(c.yaw) * c.v * 0.4, 1.5 + Math.random() * 4, (Math.random() - 0.5) * 9 + Math.cos(c.yaw) * c.v * 0.4, 0.3 + Math.random() * 0.4); }
       },
       setRoad(r) { if (r !== S.road) { L.clear(); S.road = r; } },
@@ -191,8 +213,8 @@
       unwarm() { if (L.warmG) { scene.remove(L.warmG); L.warmG = null; } },
       get road() { return S.road; },
       debug() { return { s: S.s, len: S.road && S.road.len, t: S.t, slots: [...slots].map(([k, m]) => [k, m.size, [...m.values()].filter(Boolean).length]) }; },
-      set visible(v) { root.visible = v; }, get visible() { return root.visible; },
-      dispose() { L.clear(); scene.remove(root); },
+      set visible(v) { root.visible = v; if (!v && glareEl) glareEl.style.opacity = '0'; }, get visible() { return root.visible; },
+      dispose() { L.clear(); scene.remove(root); if (glareEl) { glareEl.remove(); glareEl = null; } },
       // c: {x, y, z, yaw, v (m/s), air (bool), scrape (0-1)}; o: {hw, wet, storm, night, region, hidden: [things not to show]}
       update(dt, c, o = {}) {
         if (!(dt > 0) || !S.road || !Number.isFinite(c.x)) return;
@@ -363,19 +385,46 @@
         L.rumble = 0; for (const g of (slots.get('holes') || new Map()).values()) if (g && Math.abs(g.userData.s + 4 - S.s) < (g.userData.wash ? 6 : 2.5) && c.v > 5) L.rumble = g.userData.wash ? 0.6 : 1;
 
         // ---- dust devils spinning across dry stages
-        if (dry && !o.wet) { const dd = L.dd || (L.dd = { t: 0, s: 0, side: 1, parts: [] }); dd.t -= dt;
+        if (dry && !o.wet && !o.lite) { const dd = L.dd || (L.dd = { t: 0, s: 0, side: 1, parts: [] }); dd.t -= dt;
           if (dd.t <= 0) { dd.t = 14 + Math.random() * 10; dd.s = S.s + 90 + Math.random() * 60; dd.side = Math.random() < 0.5 ? -1 : 1; dd.lat = dd.side * (hw() + 18); }
           dd.lat -= dd.side * dt * 2.2; const base = S.road.at(dd.s, dd.lat); if (Math.random() < dt * 40) { const a = Math.random() * TAU, h = Math.random() * 14; emit('dust', base[0] + Math.cos(a) * (0.5 + h * 0.18), base[1] + h, base[2] + Math.sin(a) * (0.5 + h * 0.18), -Math.sin(a) * 5, 0.8, Math.cos(a) * 5, 1.2); } }
 
         // ---- insects and pollen drifting in the sunlight round the car
         if (!L.motes) { L.motes = []; for (let i = 0; i < 18; i++) { const m = K.M(K.box(0.03, 0.03, 0.03), K.basic(i % 3 ? 0xfff6c8 : 0x2a2a20)); m.userData.ph = Math.random() * 100; root.add(m); L.motes.push(m); } }
-        const motesOn = !o.night && !o.wet && region !== 'snow';
+        const motesOn = !o.night && !o.wet && region !== 'snow' && !o.lite;
         for (const m of L.motes) { m.visible = motesOn; if (!motesOn) continue; const u = m.userData; if (!u.p || Math.hypot(u.p[0] - c.x, u.p[2] - c.z) > 14) u.p = [c.x + (Math.random() - 0.5) * 20 + fx * 6, c.y + 0.5 + Math.random() * 2.5, c.z + (Math.random() - 0.5) * 20 + fz * 6];
           u.p[0] += Math.sin(S.t * 0.7 + u.ph) * dt * 0.5; u.p[1] += Math.sin(S.t * 1.3 + u.ph * 2) * dt * 0.3; u.p[2] += Math.cos(S.t * 0.6 + u.ph) * dt * 0.5; m.position.set(u.p[0], u.p[1], u.p[2]); }
 
         // ---- snow thrown up in powdery plumes, and spray off a wet road
         if (!c.air && c.v > 8) { const n = region === 'snow' ? c.v * 0.06 : o.wet ? c.v * 0.03 : 0; for (let i = 0; i < n * dt * 60 / 6; i++) { const sx = (Math.random() < 0.5 ? -1 : 1) * (c.W || 1.8) * 0.45, bx = c.x - fx * (c.L || 4) * 0.45 - fz * sx, bz = c.z - fz * (c.L || 4) * 0.45 + fx * sx;
           emit(region === 'snow' ? 'snow' : 'water', bx, c.y + 0.2, bz, -fx * c.v * 0.25 + (Math.random() - 0.5) * 2, 1 + Math.random() * 2.5, -fz * c.v * 0.25 + (Math.random() - 0.5) * 2, region === 'snow' ? 1.1 : 0.5); } }
+
+        // ---- fords: shallow water across the road now and then, with a big splash through it
+        along('ford', 1100, 80, 260, (k) => k > 0 && region !== 'desert' && region !== 'snow' && hash(k, 301) < 0.55 ? { s: k * 1100 + hash(k, 302) * 300 } : null,
+          (p, k) => { const g = new K.Group(), w = hw() * 2 + 10, wm = K.mat(0x3c4a52, 0.06), rk = K.mat(0x7a7468, 0.9);
+            const water = K.M(K.box(w, 0.06, 5.5), wm); place(water, p.s, 0, (S.opts.roadLift ?? 0.14) + 0.02); g.add(water);
+            for (let i = 0; i < 10; i++) { const b = K.M(K.ball(0.35 + hash(k, 310 + i) * 0.4, 6), rk); const side = i % 2 ? 1 : -1; place(b, p.s + (hash(k, 320 + i) - 0.5) * 5, side * (hw() + 1 + hash(k, 330 + i) * 4), 0.1); b.scale.y = 0.6; g.add(b); }
+            K.bake(g, (o) => o === water); g.userData = { s: p.s }; root.add(g); return g; }, (o) => root.remove(o));
+        for (const g of (slots.get('ford') || new Map()).values()) if (g && Math.abs(g.userData.s - S.s) < 3 && c.v > 3 && !c.air) for (let i = 0; i < 6; i++) { const a = Math.random() * TAU; emit(Math.random() < 0.25 ? 'mud' : 'water', c.x + Math.cos(a) * 1.2, c.y + 0.2, c.z + Math.sin(a) * 1.2, Math.cos(a) * (3 + c.v * 0.18) + fx * c.v * 0.2, 3 + Math.random() * c.v * 0.2, Math.sin(a) * (3 + c.v * 0.18) + fz * c.v * 0.2, 0.9); }
+        // ---- rock outcrops and small cliffs beside mountain and desert roads
+        along('rocks', 170, 60, 240, (k) => (region === 'mountain' || region === 'desert' || region === 'snow' || region === 'coast') && hash(k, 341) < 0.55 ? { s: k * 170 + hash(k, 342) * 80, side: hash(k, 343) < 0.5 ? -1 : 1, big: hash(k, 344) } : null,
+          (p, k) => { const g = new K.Group(), col = region === 'desert' ? [0xa0583a, 0xb86a44, 0x8a4a30] : region === 'snow' ? [0x55585c, 0x6a6c70, 0x4a4c50] : [0x7a756a, 0x8a8478, 0x6a655c];
+            const n = 3 + Math.floor(p.big * 5), H = 2 + p.big * 9; for (let i = 0; i < n; i++) { const b = K.M(K.box(2 + hash(k, 350 + i) * 4, H * (0.4 + hash(k, 360 + i) * 0.7), 2 + hash(k, 370 + i) * 5), K.mat(col[i % 3], 0.95)); b.position.set((hash(k, 380 + i) - 0.5) * 3, b.geometry.parameters ? 0 : 0, (i - n / 2) * 2.6); b.position.y = H * 0.25; b.rotation.set((hash(k, 390 + i) - 0.5) * 0.4, hash(k, 395 + i) * 3, (hash(k, 398 + i) - 0.5) * 0.4); g.add(b); }
+            K.bake(g); place(g, p.s, p.side * (hw() + 5 + p.big * 6)); root.add(g); return g; }, (o) => root.remove(o));
+
+        // ---- headlight beams you can see in the dark, in dust and in rain (cones of light in front of the car)
+        if (!L.beams) { L.beams = [-1, 1].map((sd) => { const b = K.M(K.cyl(0.12, 2.6, 26, 12), K.basic(0xfff2c8, { transparent: true, opacity: 0.07, depthWrite: false, blending: T.AdditiveBlending || 2 })); b.userData.sd = sd; b.renderOrder = 5; root.add(b); return b; }); }
+        const beamOn = (o.night || 0) > 0.5 && !o.noBeams && !o.lite;
+        for (const b of L.beams) { b.visible = beamOn; if (!beamOn) continue; const sd = b.userData.sd * (c.W || 1.8) * 0.3, fl = (c.L || 4) * 0.5 + 13; b.position.set(c.x + fx * fl - fz * sd, c.y + 0.55, c.z + fz * fl + fx * sd); b.rotation.set(Math.PI / 2 + 0.03, 0, 0); b.rotation.order = 'YXZ'; b.rotation.y = c.yaw; b.material.opacity = (o.wet || o.fog ? 0.11 : 0.06); }
+
+        // ---- brake and reversing lights, for games whose vehicles don't have their own
+        if (o.rearLights) { if (!L.rear) { L.rear = [-1, 1].map((sd) => { const m = K.M(K.box(0.22, 0.1, 0.04), new T.MeshBasicMaterial({ color: 0x400000 })); m.userData.sd = sd; root.add(m); return m; }); L.lastP = null; }
+          const dx = L.lastP ? c.x - L.lastP[0] : 0, dz = L.lastP ? c.z - L.lastP[1] : 0, back = (dx * fx + dz * fz) < -0.002; L.lastP = [c.x, c.z]; const brake = acc > 2.5 && c.v > 1;
+          for (const m of L.rear) { const sd = m.userData.sd * (c.W || 1.8) * 0.38, bl = -(c.L || 4) * 0.5 - 0.02; m.position.set(c.x + fx * bl - fz * sd, c.y + 0.75, c.z + fz * bl + fx * sd); m.rotation.set(0, c.yaw, 0);
+            m.material.color.setHex(back ? 0xf4f4f0 : brake ? 0xff2010 : (o.night || 0) > 0.5 ? 0xa01008 : 0x400000); } }
+
+        // ---- low sun: glare, lens ghosts and god rays when the camera looks towards it (drawn over the picture)
+        sunFx(o.lite ? {} : o);
 
         stepParts(dt);
       },

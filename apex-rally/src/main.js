@@ -116,7 +116,12 @@ scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
 const flat = new Flat2D(); // the camera for 2D mode
 const viewCam = () => isFlat() ? flat.cam : camera;
 
-let qKey = S.quality === 'auto' ? (isTouch ? 'low' : 'medium') : (QUALITY[S.quality] ? S.quality : 'low');
+// integrated Intel graphics (HD, UHD and older Iris) can't hold a steady frame rate on Low: start those on Lowest, once
+const gpuName = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), d = g && g.getExtension('WEBGL_debug_renderer_info'); return d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
+const weakGPU = /Intel/i.test(gpuName) && !/Arc|Iris\(R\) Xe|Iris Xe/i.test(gpuName) || /Mali|Adreno [1-5]|PowerVR/i.test(gpuName);
+if (weakGPU && !S.weakSet) { S.weakSet = 1; if (S.quality === 'low' || S.quality === 'auto' || S.quality === 'medium') S.quality = 'lowest'; store.set('settings', S); }
+const autoQ = () => weakGPU ? 'lowest' : isTouch ? 'low' : 'medium';
+let qKey = S.quality === 'auto' ? autoQ() : (QUALITY[S.quality] ? S.quality : 'low');
 let Q = { ...QUALITY[qKey] };
 let prMax = Math.min(devicePixelRatio || 1, Q.pr), pr = prMax;
 
@@ -293,8 +298,25 @@ async function spawnCar() {
     l.target.position.set(x * 0.6, k === 2 ? -1.6 : -1.2, d.frontZ + 30);
     carMesh.root.add(l, l.target);
   });
-  updateHeadlights(); cutOn = false; setStuds();
+  updateHeadlights(); cutOn = false; setStuds(); mudSetup();
   if (world.T) placeAtStart();
+}
+// mud (or slush) that builds up on the bodywork over a stage: the paint fades towards the colour of the road
+let mud = { level: 0, mats: [] };
+function mudSetup() {
+  mud = { level: 0, mats: [] }; const seen = new Set();
+  carMesh.root.traverse((o) => { const m = o.material; if (!o.isMesh || !m || Array.isArray(m) || seen.has(m) || !m.color) return; seen.add(m);
+    if (m.transparent || m === carMesh.headMat || m === carMesh.tailMat || (m.emissiveIntensity > 0.3) || (m.metalness > 0.8 && m.roughness < 0.25)) return; // not the glass, lights or chrome
+    o.material = m.clone(); seen.add(o.material); mud.mats.push({ m: o.material, base: o.material.color.clone() }); });
+}
+const _mudC = new THREE.Color();
+function mudTick(dt) {
+  if (!mud.mats.length || !veh) return;
+  const loc = world.loc || LOCATIONS[S.loc], sp = Math.abs(veh.speed), dirt = loc.surface !== 'tarmac' || loc.wet || (wxNow().rain || 0) > 0.2;
+  if (state === 'race' && sp > 4) mud.level = Math.min(0.62, mud.level + dt * sp * (dirt ? 0.00045 : 0.00006));
+  _mudC.set(loc.surface === 'snow' ? '#c9d0d6' : (loc.road && loc.road.dark) || '#5a4a38');
+  if (Math.abs((mud.shown || 0) - mud.level) < 0.004) return; mud.shown = mud.level;
+  for (const e of mud.mats) e.m.color.copy(e.base).lerp(_mudC, mud.level);
 }
 function placeAtStart(idx = world.startIdx - 5) {
   const i = idx, h = world.HD[i], x = world.X[i], z = world.Z[i];
@@ -657,7 +679,7 @@ const rig = {
 // ---------------- game state ----------------
 let testLook = null; // test hook: point the camera along a direction
 let state = 'boot', booted = false, paused = false, photo = false, hudOff = false;
-let race = null, rec = [], recT = 0, ghost = null, replay = null, cdT = 0, noteIdx = 0, finT = 0, flipT = 0, lastBeep = 0;
+let flyT = 0, lastFly = '', race = null, rec = [], recT = 0, ghost = null, replay = null, cdT = 0, noteIdx = 0, finT = 0, flipT = 0, lastBeep = 0;
 const DT = 1 / 240;
 let acc = 0, clockT = 0;
 // render interpolation: physics runs at a fixed 240 Hz, the screen at whatever the display does (60, 120, 144...).
@@ -689,6 +711,7 @@ function saveBest(key, data) {
 }
 
 function startRace() {
+  mud.level = 0; mud.shown = -1; mudTick(0);
   audio.init(); audio.setMuted(!S.sound); audio.voice = S.voice; audio.setEngine(carCls.sound, carCls);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('replayBar').hidden = true;
   $('hud').hidden = false; $('touch').hidden = !isTouch;
@@ -714,7 +737,9 @@ function startRace() {
   for (const u of $('hProg').querySelectorAll('u')) u.remove();
   for (const s of world.splits) { const u = document.createElement('u'); u.style.left = ((s - world.startS) / (world.finishS - world.startS) * 100) + '%'; $('hProg').appendChild(u); }
   $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · 0 first view · [ ] style · T 2D / 3D · R reset · Esc pause';
-  rig.init = false; flat.reset(); state = 'countdown'; cdT = 3.6; lastBeep = 4; paused = false;
+  rig.init = false; flat.reset(); state = 'countdown'; cdT = 3.6; lastBeep = 4;
+  // the first time a stage is driven, a camera flies down the opening stretch towards the start before the countdown
+  flyT = 0; if (!isFlat() && lastFly !== stageKey()) { lastFly = stageKey(); flyT = 4.2; cdT += flyT; } paused = false;
   if (world.notes[0]) setTimeout(() => state === 'countdown' && audio.say('Stage ' + stageName() + '. ' + world.notes[0].text), 300);
 }
 
@@ -816,6 +841,7 @@ function lifeRegion(loc) {
   return loc.water > 0.18 ? 'coast' : 'forest';
 }
 function flyLife(dt) {
+  mudTick(dt);
   if (!window.RallyLife || !world.X) return;
   const on = !isFlat() && !!veh && ['race', 'countdown', 'finished', 'replay'].includes(state);
   if (!life) { life = window.RallyLife.create(THREE, scene); window.__apexLife = life; }
@@ -824,8 +850,9 @@ function flyLife(dt) {
   life.visible = true;
   const fw = _v1.set(0, 0, 1).applyQuaternion(veh.q), loc = world.loc || LOCATIONS[S.loc], wx = wxNow();
   life.update(dt, { x: veh.pos.x, y: veh.pos.y - 0.35, z: veh.pos.z, yaw: Math.atan2(fw.x, fw.z), v: state === 'replay' ? Math.abs(pose.speed) : Math.abs(veh.speed), air: !!veh.airborne, scrape: veh.scrape || 0, L: veh.dims.L, W: veh.dims.W },
-    { hw: world.hw, wet: !!loc.wet || (wx.rain || 0) > 0.2, storm: (wx.rain || 0) >= 0.7, night: nightLevel, region: lifeRegion(loc), roadLift: 0.12, surface: loc.surface === 'tarmac' ? 'tarmac' : 'gravel', gravelCol: parseInt(String((loc.road || {}).base || '#a08a6c').slice(1), 16), wind: (wx.rain || 0) > 0.5 ? 1 : 0.5 });
+    { hw: world.hw, wet: !!loc.wet || (wx.rain || 0) > 0.2, storm: (wx.rain || 0) >= 0.7, night: nightLevel, region: lifeRegion(loc), roadLift: 0.12, surface: loc.surface === 'tarmac' ? 'tarmac' : 'gravel', gravelCol: parseInt(String((loc.road || {}).base || '#a08a6c').slice(1), 16), wind: (wx.rain || 0) > 0.5 ? 1 : 0.5, camera: isFlat() || photo ? null : camera, sunDir: [lightDir.x, lightDir.y, lightDir.z], forest: lifeRegion(loc) === 'forest', fog: (wx.fog || 1) > 1.5, lite: Q.extras === 'light' });
   if (life.rumble && state === 'race') rig.shake = Math.min(3, rig.shake + life.rumble * dt * 4);
+  if (world.grassCar) { world.grassCar.value.set(veh.pos.x, veh.pos.z, 1); const w = life.washAt; world.grassWash.value.set(w ? w[0] : 0, w ? w[1] : 0, w ? w[2] : 0); }
 }
 function flyDrone(dt) {
   flyLife(dt);
@@ -1214,6 +1241,11 @@ function tick(dt, draw) {
     } else if (state === 'results') {
       rig.orbit += dt * 0.1;
       const p = veh.pos; camera.position.set(p.x + Math.sin(rig.orbit) * 9, p.y + 2.5, p.z + Math.cos(rig.orbit) * 9); camera.lookAt(p); rig.setFov(45);
+    } else if (state === 'countdown' && cdT > 3.6 && flyT > 0 && world.X) {
+      const u = (cdT - 3.6) / flyT, i0 = clamp(Math.round(world.startS / 2), 0, world.n - 1), i = clamp(i0 + Math.round((20 + 260 * u) / 2), 0, world.n - 1), j = clamp(i - 30, 0, world.n - 1);
+      const x = world.X[i], z = world.Z[i], y = world.height(x, z) + 9 + 22 * u;
+      camera.position.set(x, y, z); camera.lookAt(world.X[j], world.height(world.X[j], world.Z[j]) + 1, world.Z[j]); rig.setFov(50); rig.init = false;
+      if (input.keys.has('Space') || input.throttle > 0.5) cdT = Math.min(cdT, 3.6); // throttle or Space skips it
     } else { rig.update(dt, camNow()); if (!isFlat() && ['race', 'countdown', 'finished'].includes(state)) turnCamera(dt); }
     if (testLook) { camera.lookAt(camera.position.x + testLook[0], camera.position.y + testLook[1], camera.position.z + testLook[2]); rig.setFov(testLook[3] || camera.fov); }
   } else if (paused && !rig.init && state !== 'replay') rig.update(1, camNow()); // show a camera picked in the pause menu
@@ -1305,7 +1337,7 @@ function tick(dt, draw) {
     sinceRes++;
     // during a stage it only ever steps down, in bigger steps and at most every six seconds, so it settles at once instead of
     // pumping up and down (each change is a hitch); it climbs back between stages, while the next one loads
-    if (avg > 1 / 50 && pr > 0.5 && state !== 'menu') { if (++slowRes >= 2 && sinceRes > 6) { pr = Math.max(0.5, +(pr - 0.15).toFixed(2)); applyPR(); slowRes = 0; goodSecs = 0; sinceRes = 0; } }
+    if (avg > 1 / 50 && pr > 0.7 && state !== 'menu' && document.visibilityState === 'visible') { if (++slowRes >= 3 && sinceRes > 8) { pr = Math.max(0.7, +(pr - 0.1).toFixed(2)); applyPR(); slowRes = 0; goodSecs = 0; sinceRes = 0; } }
     else if (avg < 1 / 58) { slowRes = 0; goodSecs++; }
     else { slowRes = 0; goodSecs = Math.max(0, goodSecs - 2); }
   }
@@ -1436,7 +1468,7 @@ $('camList').addEventListener('click', e => { const b = e.target.closest('button
 $('qRow').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   S.quality = b.dataset.q; saveSettings(); renderQ();
-  qKey = S.quality === 'auto' ? (isTouch ? 'low' : 'medium') : S.quality; Q = { ...QUALITY[qKey] }; autoSteps = 0;
+  qKey = S.quality === 'auto' ? autoQ() : S.quality; Q = { ...QUALITY[qKey] }; autoSteps = 0;
   prMax = Math.min(devicePixelRatio || 1, Q.pr); pr = prMax;
   makePipeline(); setupShadow(); scheduleLoad();
 });
