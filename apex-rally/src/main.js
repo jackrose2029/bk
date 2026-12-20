@@ -392,6 +392,9 @@ async function loadStage() {
   buildMinimap();
   if (mid) { carIdx = clamp(mid.i, 2, world.n - 3); resetCar(0); syncCar(0); } else placeAtStart();
   rig.init = false; flat.reset(); carMesh.root.visible = true;
+  // settings changes held back during the last stage happen now, behind the loading screen
+  if (pendingStep) { pendingStep = false; stepDown(); }
+  if (goodSecs >= 20 && pr < prMax) { pr = Math.min(prMax, +(pr + 0.1).toFixed(2)); applyPR(); } goodSecs = 0; sinceRes = 99;
   // the drone and the people, animals and props along the road are compiled now too, so nothing stalls when they first appear
   if (window.RallyLife && !life) { life = window.RallyLife.create(THREE, scene); window.__apexLife = life; }
   if (life) { const p = camera.position, d = _v1.set(0, 0, -6).applyQuaternion(camera.quaternion); life.warm(p.x + d.x, p.y + d.y, p.z + d.z); }
@@ -1296,17 +1299,19 @@ function tick(dt, draw) {
     const avg = ftAcc / ftN; ftAcc = 0; ftN = 0; adaptT = 0;
     fpsNow = Math.round(1 / avg);
     if ($('hFps')) $('hFps').textContent = `${fpsNow} fps · ${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'} · ${Math.round(pr * 100)}% res · ${Q.label}${autoSteps ? ' (auto-lowered)' : ''}`;
-    if (avg > 1 / 40 && pr <= 0.65 && S.quality === 'auto' && state !== 'menu') { if (++slowSecs >= 2) { slowSecs = 0; stepDown(); } } else slowSecs = 0;
+    if (avg > 1 / 40 && pr <= 0.65 && S.quality === 'auto' && state !== 'menu') { if (++slowSecs >= 2) { slowSecs = 0; if (['race', 'countdown', 'finished'].includes(state)) pendingStep = true; else stepDown(); } } else slowSecs = 0; // a lighter tier rebuilds the shaders: wait for the next stage
     // resolution: every change reallocates the render targets (a hitch) and visibly pumps sharpness, so change
     // only after two slow seconds in a row, climb back only after eight good ones, and never straight after a drop
     sinceRes++;
-    if (avg > 1 / 50 && pr > 0.5 && state !== 'menu') { if (++slowRes >= 2) { pr = Math.max(0.5, +(pr - 0.1).toFixed(2)); applyPR(); slowRes = 0; goodSecs = 0; sinceRes = 0; } }
-    else if (avg < 1 / 58) { slowRes = 0; if (++goodSecs >= 8 && pr < prMax && sinceRes > 15) { pr = Math.min(prMax, +(pr + 0.05).toFixed(2)); applyPR(); goodSecs = 0; sinceRes = 0; } }
-    else { slowRes = 0; goodSecs = 0; }
+    // during a stage it only ever steps down, in bigger steps and at most every six seconds, so it settles at once instead of
+    // pumping up and down (each change is a hitch); it climbs back between stages, while the next one loads
+    if (avg > 1 / 50 && pr > 0.5 && state !== 'menu') { if (++slowRes >= 2 && sinceRes > 6) { pr = Math.max(0.5, +(pr - 0.15).toFixed(2)); applyPR(); slowRes = 0; goodSecs = 0; sinceRes = 0; } }
+    else if (avg < 1 / 58) { slowRes = 0; goodSecs++; }
+    else { slowRes = 0; goodSecs = Math.max(0, goodSecs - 2); }
   }
 }
 
-let fpsNow = 0, slowSecs = 0, autoSteps = 0, slowRes = 0, sinceRes = 99;
+let fpsNow = 0, slowSecs = 0, autoSteps = 0, slowRes = 0, sinceRes = 99, pendingStep = false;
 function stepDown() {
   if (Q.ao) { Q.ao = false; Q.fxaa = true; Q.msaa = 0; makePipeline(); }
   else if (Q.bloom) { Q.bloom = false; makePipeline(); }

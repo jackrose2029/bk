@@ -51,7 +51,8 @@
       if (!st || !sc || !Number.isFinite(st.x)) { if (life) life.visible = false; return; }
       try {
         if (!life || lifeScene !== sc) { if (life) life.dispose(); life = G.RallyLife.create(X.T(), sc); lifeScene = sc; roadSrc = null; G.__rallyLife = life;
-          try { const cam = X.camera(), e = cam.matrixWorld.elements; life.warm(cam.position.x - e[8] * 6, cam.position.y - e[9] * 6, cam.position.z - e[10] * 6); warmN = 4; } catch (e) { /* no camera yet */ } }
+          try { const cam = X.camera(), e = cam.matrixWorld.elements; life.warm(cam.position.x - e[8] * 6, cam.position.y - e[9] * 6, cam.position.z - e[10] * 6); warmN = 4;
+            const rr = X.renderer(); if (rr && rr.compile) rr.compile(sc, cam); /* every shader in the stage is built now, at the start, not the first time each thing comes into view */ } catch (e) { /* no camera yet */ } }
         if (warmN > 0 && --warmN === 0) life.unwarm(); // drawn for a few frames at the start, so its shaders are ready before they are needed
         const r = roadNow(); if (!r) { life.visible = false; return; } life.setRoad(r); life.visible = true;
         if ((hud.t -= dt) < 0) { hud.t = 5; const txt = (D.body.textContent || '').slice(0, 4000); /* textContent: no layout, so no hitch */ hud.wet = /rain|wet|storm|shower|drizzle/i.test(txt); hud.storm = /storm|thunder/i.test(txt); hud.night = /night/i.test(txt) ? 1 : 0; let sf = ''; try { sf = String(X.surf ? X.surf() : ''); } catch (e) { /* no surface */ }hud.surface = /tarmac|asphalt|paved|concrete|street/i.test(sf) ? "tarmac" : "gravel"; hud.region = /snow|ice/i.test(sf + txt.slice(0, 200)) ? 'snow' : /sand|desert|dune/i.test(sf) ? 'desert' : 'farm'; }
