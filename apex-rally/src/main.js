@@ -16,6 +16,7 @@ import { AudioFX } from './audio.js';
 import { initGPU } from './gpu.js';
 import { CAMS, CAM_GROUPS } from './cameras.js';
 import { Flat2D, VIEWS2D } from './flat2d.js';
+import { CarPicture, LAYER_CAR, LAYER_HIDDEN, LAYER_GHOST, skyLight, flatSkidMaterial } from './sprites.js';
 import { clamp, lerp, hashStr, wrapAngle } from './util.js';
 
 const $ = id => document.getElementById(id);
@@ -55,9 +56,15 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('apexrally.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('apexrally.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
-const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', cam: 0, look: 'off', mode: '3d', cam2: 0 }, store.get('settings', {}));
+const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', cam: 0, look: 'off', mode: '3d', v2: 0 }, store.get('settings', {}));
 { const q = new URLSearchParams(location.search); if (q.has('2d')) S.mode = '2d'; else if (q.has('3d')) S.mode = '3d'; } // links can open either mode: ?2d or ?3d
 const is2D = () => S.mode === '2d';
+// 2D mode has every 3D view, in the same order, followed by the flat ones seen from above
+const ALL2D = [...CAMS, ...VIEWS2D.map(v => ({ ...v, group: 'Flat map' }))];
+const isFlat = () => is2D() && S.v2 >= CAMS.length;      // a flat view from above (flat2d.js)
+const isDrawn = () => is2D() && !isFlat();                // one of the 3D views, drawn with flat pictures (sprites.js)
+const flatView = () => VIEWS2D[S.v2 - CAMS.length] || VIEWS2D[0];
+const camNow = () => isDrawn() ? S.v2 : S.cam;            // which of the shared views is on
 // new defaults (v2): a rally car rather than the motorhome, co-driver voice off, Low graphics. Applied once to saved settings too.
 if ((S.defv || 0) < 2) { S.defv = 2; S.voice = false; S.quality = 'low'; if (CARS[S.car]?.cls === 'rv' || !CARS[S.car]) S.car = 0; store.set('settings', S); }
 const saveSettings = () => store.set('settings', S);
@@ -78,7 +85,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
 scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
 const flat = new Flat2D(); // the camera for 2D mode
-const viewCam = () => is2D() ? flat.cam : camera;
+const viewCam = () => isFlat() ? flat.cam : camera;
 
 let qKey = S.quality === 'auto' ? (isTouch ? 'low' : 'medium') : (QUALITY[S.quality] ? S.quality : 'low');
 let Q = { ...QUALITY[qKey] };
@@ -101,7 +108,7 @@ function makePipeline() {
   if (pipeline) pipeline.dispose();
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
   texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr));
-  const useAO = Q.ao && !is2D(); // ambient occlusion is tuned for the 3D camera
+  const useAO = Q.ao && !is2D(); // ambient occlusion is for the 3D picture
   const scenePass = pass(scene, viewCam(), { samples: useAO ? 0 : Q.ao ? 4 : Q.msaa });
   if (useAO) scenePass.setMRT(mrt({ output, normal: normalView }));
   const col = scenePass.getTextureNode('output');
@@ -137,11 +144,11 @@ const lightDir = new THREE.Vector3(0, 1, 0);
 const lightInfo = { sun: new THREE.Color(), amb: new THREE.Color(), fogC: new THREE.Color(), fogD: 0.0005 };
 function setupShadow() {
   // seen from above, shadows have to reach the edges of the screen
-  const size = is2D() ? Math.max(2048, Q.shadow) : Q.shadow;
+  const size = isFlat() ? Math.max(2048, Q.shadow) : Q.shadow;
   sun.shadow.mapSize.set(size, size);
-  const sc = sun.shadow.camera, R = is2D() ? Flat2D.reach(VIEWS2D[S.cam2] || VIEWS2D[0]) : Q.shadowR;
+  const sc = sun.shadow.camera, R = isFlat() ? Flat2D.reach(flatView()) : Q.shadowR;
   sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 900; sc.updateProjectionMatrix();
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = is2D() ? 0.12 : 0.05; sun.shadow.radius = 2;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = isFlat() ? 0.12 : 0.05; sun.shadow.radius = 2;
 }
 setupShadow();
 let nightLevel = 0;
@@ -163,7 +170,7 @@ function applyAtmosphere() {
   if (T.moon) lightDir.copy(mdir);
   else lightDir.copy(sdir);
   // straight down, a sun on the horizon leaves the ground black: 2D keeps its colour and direction but lifts it
-  const flatLight = is2D() ? { morning: [38, 1.15, 1.8], noon: [58, 0.95, 1.1], sunset: [36, 1.9, 3.6], night: [48, 3, 9] }[tk] : null;
+  const flatLight = isFlat() ? { morning: [38, 1.15, 1.8], noon: [58, 0.95, 1.1], sunset: [36, 1.9, 3.6], night: [48, 3, 9] }[tk] : null;
   if (flatLight) { const y = Math.max(lightDir.y, Math.sin(flatLight[0] * D)), m = Math.sqrt(1 - y * y) / Math.max(1e-3, Math.hypot(lightDir.x, lightDir.z)); lightDir.set(lightDir.x * m, y, lightDir.z * m); }
   sunMoon.set(sdir, mdir, tk === 'night', !!loc.overcast, tk === 'sunset' || tk === 'morning');
   world.grassSun.value.copy(sun.color).multiplyScalar(sun.intensity * 0.3 * Math.max(0.15, lightDir.y + 0.35)); world.grassAmbC.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.55).addScalar(tk === 'night' ? 0 : 0.04);
@@ -176,7 +183,7 @@ function applyAtmosphere() {
   scene.fog.color.copy(fogc);
   scene.fog.density = 0.00042 * loc.fog * (tk === 'night' ? 1.5 : 1);
   renderer.toneMappingExposure = T.exp * (loc.surface === 'snow' ? 0.82 : 1);
-  stars.visible = tk === 'night' && !is2D();
+  stars.visible = tk === 'night' && !isFlat();
   world.nightU.value = tk === 'night' ? 1 : tk === 'sunset' ? 0.35 : 0;
   nightLevel = tk === 'night' ? 1 : tk === 'sunset' ? 0.25 : 0;
   if (envRT) envRT.dispose();
@@ -192,13 +199,14 @@ function applyAtmosphere() {
   lightInfo.amb.copy(hemi.color).multiplyScalar(hemi.intensity * 0.6);
   particles.light.value.copy(lightInfo.sun).multiplyScalar(1.6).add(lightInfo.amb).addScalar(nightLevel * 0.05);
   snowfall.light.value.copy(lightInfo.amb).multiplyScalar(2).add(lightInfo.sun).addScalar(0.15);
+  { const k = { morning: [0.4, 0.43, 0.5], noon: [0.36, 0.46, 0.62], sunset: [0.46, 0.28, 0.2], night: [0.02, 0.026, 0.045] }[tk]; skyLight.value.setRGB(k[0], k[1], k[2]).multiplyScalar(loc.overcast && tk !== 'night' ? 2.6 : 1); }
   updateHeadlights();
 }
 
 // ---------------- world, car, effects ----------------
 const world = new World(scene, renderer);
 const particles = new Particles(QUALITY.ultra.particles); scene.add(particles.points);
-const skids = new Skids(6000); scene.add(skids.mesh);
+const skids = new Skids(6000); scene.add(skids.mesh); skids.gloss = skids.mesh.material; const flatSkids = flatSkidMaterial();
 const snowfall = new Snowfall(isTouch ? 2000 : 4000); snowfall.points.visible = false; scene.add(snowfall.points);
 const audio = new AudioFX();
 function updatePointScale() { /* sprites are sized in world units now */ }
@@ -313,7 +321,7 @@ async function loadStage() {
   // put the car on the new start line before anything simulates again; physics stays frozen until then
   skids.clear(); particles.clear();
   snowfall.points.visible = !!loc.snowfall;
-  world.setFlat(is2D());
+  world.setArt(artNow());
   applyAtmosphere();
   buildMinimap();
   if (mid) { carIdx = clamp(mid.i, 2, world.n - 3); resetCar(0); syncCar(0); } else placeAtStart();
@@ -666,15 +674,17 @@ function setPaused(p) {
 
 function setCam(i) {
   if (is2D()) {
-    S.cam2 = (i + VIEWS2D.length) % VIEWS2D.length; saveSettings(); setupShadow(); flat.reset();
-    if (state !== 'menu') showMsg(`<small>2D · ${esc(VIEWS2D[S.cam2].name.toUpperCase())} · ${S.cam2 + 1}/${VIEWS2D.length}</small>`, 1100);
+    const was = isFlat(), n = ALL2D.length;
+    S.v2 = (i + n) % n; saveSettings();
+    if (was !== isFlat()) applyMode(); else if (was) { setupShadow(); flat.reset(); } else { rig.init = false; rig.trk = null; }
+    if (state !== 'menu') showMsg(`<small>2D · ${esc(ALL2D[S.v2].name.toUpperCase())} · ${S.v2 + 1}/${n}</small>`, 1100);
     renderCams(); return;
   }
   S.cam = (i + CAMS.length) % CAMS.length; saveSettings(); rig.init = false; rig.trk = null;
   if (state !== 'menu') showMsg(`<small>${esc(CAMS[S.cam].name.toUpperCase())} · ${S.cam + 1}/${CAMS.length}</small>`, 1100);
   renderCams();
 }
-function stepCam(d) { if (!paused) setCam((is2D() ? S.cam2 : S.cam) + d); }
+function stepCam(d) { if (!paused) setCam((is2D() ? S.v2 : S.cam) + d); }
 function stepLook(d) {
   if (!Looks || paused) return;
   const n = Looks.list.length + 1, i = (Looks.list.findIndex(l => l.id === Looks.id) + 1 + d + n) % n - 1, l = Looks.list[i]; // wraps round, with Off between the last and the first
@@ -682,22 +692,25 @@ function stepLook(d) {
   if (state !== 'menu') showMsg(`<small>STYLE · ${l ? `${esc(l.name.toUpperCase())} · ${i + 1}/${Looks.list.length}` : 'OFF'}</small>`, 1100);
 }
 // switch between 3D and 2D at any time, even in the middle of a stage
+const artNow = () => isFlat() ? 'flat' : is2D() ? '2d' : '3d';
 function applyMode() {
-  const on = is2D();
+  const on = isFlat();
   sky.visible = !on; stars.visible = !on && timeKey() === 'night';
+  skids.mesh.material = isDrawn() ? flatSkids : skids.gloss;
   snowfall.spread.value = on ? 2.6 : 1; snowfall.size.value = on ? 0.2 : 0.07;
-  if (world.T) { world.setFlat(on); applyAtmosphere(); }
+  if (world.T) { world.setArt(artNow()); applyAtmosphere(); }
   rig.init = false; rig.trk = null; flat.reset();
   makePipeline(); setupShadow();
 }
 function setMode(m) {
   if (m === S.mode) return;
+  if (m === '2d') S.v2 = S.cam; else if (S.v2 < CAMS.length) S.cam = S.v2; // the same view carries over
   S.mode = m; saveSettings(); applyMode(); renderModes(); renderCams();
   if (state !== 'menu') showMsg(`<small>${is2D() ? '2D' : '3D'} MODE</small>`, 1100);
 }
 function renderModes() {
   for (const id of ['modeRow', 'modeRow2', 'pMode']) $(id).innerHTML = [['3d', '3D'], ['2d', '2D']].map(([k, l]) => `<button class="chip${S.mode === k ? ' on' : ''}" data-m="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('');
-  $('photoHint').textContent = is2D() ? 'Photo mode · drag to turn · scroll or pinch to zoom · Esc to return' : 'Photo mode · drag to orbit · scroll or pinch to zoom · Esc to return';
+  $('photoHint').textContent = isFlat() ? 'Photo mode · drag to turn · scroll or pinch to zoom · Esc to return' : 'Photo mode · drag to orbit · scroll or pinch to zoom · Esc to return';
 }
 function onKey(code) {
   if (code === 'Escape' || code === 'KeyP') {
@@ -860,6 +873,20 @@ function wheelFx(dt, replaying) {
 let last = performance.now(), ftAcc = 0, ftN = 0, adaptT = 0, goodSecs = 0, hudT = 0;
 const steerIn = { steer: 0, throttle: 0, brake: 0, hb: false, hold: false };
 
+// 2D mode: the cars are flat pictures, except on board, where you sit inside the model
+const carPic = new CarPicture(scene, LAYER_CAR), ghostPic = new CarPicture(scene, LAYER_GHOST, 384, true);
+for (const l of [sun, hemi]) { l.layers.enable(LAYER_CAR); l.layers.enable(LAYER_GHOST); }
+function drawCars() {
+  const on = isDrawn(), shadows = [sun.shadow, headL[0].shadow];
+  const aboard = photo || state === 'menu' || state === 'results' ? false : state === 'replay' ? replay && Math.floor((pose.s + 40) / 130) % 6 === 2 : CAMS[camNow()].t === 'mount';
+  for (const l of headL) { l.layers.enable(LAYER_CAR); l.layers.enable(LAYER_GHOST); }
+  for (const s of shadows) s.camera.layers.mask = on ? 1 | 1 << LAYER_CAR | 1 << LAYER_HIDDEN : 1;
+  carPic.use(carMesh.root, on && !aboard); ghostPic.use(ghostMesh ? ghostMesh.root : null, on && !!ghostMesh);
+  if (!on) return;
+  carPic.draw(renderer, camera, veh.dims, shadows);
+  if (ghostMesh && ghostMesh.root.visible) ghostPic.draw(renderer, camera, ghostMesh.dims || veh.dims, shadows); else ghostPic.mesh.visible = false;
+}
+
 let manual = false;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -951,9 +978,9 @@ function tick(dt, draw) {
     } else if (state === 'results') {
       rig.orbit += dt * 0.1;
       const p = veh.pos; camera.position.set(p.x + Math.sin(rig.orbit) * 9, p.y + 2.5, p.z + Math.cos(rig.orbit) * 9); camera.lookAt(p); rig.setFov(45);
-    } else rig.update(dt, S.cam);
+    } else rig.update(dt, camNow());
     if (testLook) { camera.lookAt(camera.position.x + testLook[0], camera.position.y + testLook[1], camera.position.z + testLook[2]); rig.setFov(testLook[3] || camera.fov); }
-  } else if (paused && !rig.init && state !== 'replay') rig.update(1, S.cam); // show a camera picked in the pause menu
+  } else if (paused && !rig.init && state !== 'replay') rig.update(1, camNow()); // show a camera picked in the pause menu
   else if (photo) {
     const p = veh.pos, o = photoCam;
     camera.position.set(p.x + Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist, p.y + Math.sin(o.pitch) * o.dist + 0.4, p.z + Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist);
@@ -967,25 +994,25 @@ function tick(dt, draw) {
   else if (state === 'menu') camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight);
   else if (camera.view && camera.view.enabled) camera.clearViewOffset();
 
-  if (is2D()) {
+  if (isFlat()) {
     const fw = _v1.set(0, 0, 1).applyQuaternion(veh.q), q = { pos: veh.pos, yaw: Math.atan2(fw.x, fw.z), speed: veh.speed, vel: veh.vel };
     if (state === 'replay') q.speed = pose.speed;
     const still = state === 'menu' || state === 'results', i = Math.min(world.n - 1, carIdx + 6 + Math.round(Math.abs(q.speed) * 0.35));
     const off = state !== 'menu' ? null : innerWidth > 700 ? [-Math.min(440, innerWidth) * 0.45, 0] : [0, innerHeight * 0.2];
-    if (!paused || photo || !flat.init) flat.update(dt, VIEWS2D[S.cam2] || VIEWS2D[0], q, { state: photo ? 'photo' : still ? 'menu' : 'drive', roadYaw: world.HD[i], shake: still || photo ? 0 : rig.shake,
+    if (!paused || photo || !flat.init) flat.update(dt, flatView(), q, { state: photo ? 'photo' : still ? 'menu' : 'drive', roadYaw: world.HD[i], shake: still || photo ? 0 : rig.shake,
       scale: Math.max(1, veh.dims.L / 4.2), spin: photo ? photoCam.yaw : world.HD[carIdx] + Math.sin(rig.orbit * 0.5) * 0.5, zoom: photoCam.dist }, innerWidth / innerHeight, off);
-    if (state === 'replay') $('replayCam').textContent = '2D · ' + (VIEWS2D[S.cam2] || VIEWS2D[0]).name;
+    if (state === 'replay') $('replayCam').textContent = '2D · ' + flatView().name;
   }
 
   // sun & shadow follow the car, snapped to texels to stop shimmering
-  const mid = is2D() ? flat.focus : veh.pos, texel = 2 * sun.shadow.camera.right / sun.shadow.mapSize.x;
+  const mid = isFlat() ? flat.focus : veh.pos, texel = 2 * sun.shadow.camera.right / sun.shadow.mapSize.x;
   const tx = Math.round(mid.x / texel) * texel, tz = Math.round(mid.z / texel) * texel;
   sun.target.position.set(tx, veh.pos.y, tz);
   sun.position.copy(sun.target.position).addScaledVector(lightDir, 400);
   sun.target.updateMatrixWorld();
 
   if (!paused || photo) particles.update(dt, world);
-  if (is2D()) snowfall.cam.value.copy(flat.focus).setY(flat.focus.y + 20); else snowfall.cam.value.copy(camera.position); snowfall.time.value = clockT;
+  if (isFlat()) snowfall.cam.value.copy(flat.focus).setY(flat.focus.y + 20); else snowfall.cam.value.copy(camera.position); snowfall.time.value = clockT;
   world.update(clockT, camera);
   if (!paused || photo) {
     const ps = race && state !== 'menu' ? race.s : world.startS ?? 0;
@@ -1018,6 +1045,7 @@ function tick(dt, draw) {
   }
 
   if (!draw) return;
+  drawCars();
   pipeline.render();
   Looks && Looks.frame(renderer.domElement); // Lemo-Opuscar film look, drawn over the frame just rendered
 
@@ -1112,15 +1140,11 @@ function renderStats() {
 let camGroup = null;
 function renderCams() {
   if (!$('camGroups')) return;
-  if (is2D()) {
-    $('camGroups').innerHTML = '';
-    $('camList').innerHTML = VIEWS2D.map((c, i) => `<button class="chip${i === S.cam2 ? ' on' : ''}" data-i="${i}">${esc(c.name)}</button>`).join('');
-    $('camNow').textContent = `${VIEWS2D[S.cam2].name} (2D view ${S.cam2 + 1} of ${VIEWS2D.length})`; return;
-  }
-  const g = camGroup || CAMS[S.cam]?.group || 'Classic';
-  $('camGroups').innerHTML = CAM_GROUPS.map(n => `<button class="chip${n === g ? ' on' : ''}" data-g="${n}">${n} <small>${CAMS.filter(c => c.group === n).length}</small></button>`).join('');
-  $('camList').innerHTML = CAMS.map((c, i) => c.group !== g ? '' : `<button class="chip${i === S.cam ? ' on' : ''}" data-i="${i}">${esc(c.name)}</button>`).join('');
-  $('camNow').textContent = `${CAMS[S.cam].name} (${S.cam + 1} of ${CAMS.length})`;
+  const all = is2D() ? ALL2D : CAMS, at = is2D() ? S.v2 : S.cam, groups = is2D() ? [...CAM_GROUPS, 'Flat map'] : CAM_GROUPS;
+  const g = groups.includes(camGroup) ? camGroup : all[at]?.group || 'Classic';
+  $('camGroups').innerHTML = groups.map(n => `<button class="chip${n === g ? ' on' : ''}" data-g="${n}">${n} <small>${all.filter(c => c.group === n).length}</small></button>`).join('');
+  $('camList').innerHTML = all.map((c, i) => c.group !== g ? '' : `<button class="chip${i === at ? ' on' : ''}" data-i="${i}">${esc(c.name)}</button>`).join('');
+  $('camNow').textContent = `${all[at].name} (${is2D() ? '2D view ' : ''}${at + 1} of ${all.length})`;
 }
 function renderQ() {
   const opts = [['auto', 'Auto'], ...Object.entries(QUALITY).map(([k, v]) => [k, v.label])];
@@ -1189,7 +1213,7 @@ window.claude?.hot?.snapshot?.(() => ({ ...S }));
 
 async function start(data) {
   if (data && typeof data === 'object') for (const k of Object.keys(S)) if (k in data) S[k] = data[k];
-  if (!CARS[S.car]) S.car = 0; if (!LOCATIONS[S.loc]) S.loc = 0; if (!CAMS[S.cam]) S.cam = 0; if (!VIEWS2D[S.cam2]) S.cam2 = 0; if (S.mode !== '2d') S.mode = '3d';
+  if (!CARS[S.car]) S.car = 0; if (!LOCATIONS[S.loc]) S.loc = 0; if (!CAMS[S.cam]) S.cam = 0; if (!ALL2D[S.v2]) S.v2 = 0; delete S.cam2; if (S.mode !== '2d') S.mode = '3d';
   applyMode();
   $('modelInfo').textContent = `${countParameters(Object.keys(CLASSES), Object.keys(STYLES))} tuned values drive the physics: air density by altitude, quadratic and sideways aero drag, rolling resistance and loose-surface plowing, engine braking, turbo lag, active centre and limited-slip differentials, weight distribution, progressive springs, bump and rebound damping, anti-roll bars, Ackermann steering, toe and camber, tyre load sensitivity, relaxation, temperature and wear, loose road edges and ice or mud patches, brake bias, heat and fade, damage, and hill hold.`;
   bootProg(0.03, 'Loading West Virginia roads');

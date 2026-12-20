@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, wrapAngle, mulberry32, makeNoise, fbm, ridge, makeCanvas, hexRgb } from './util.js';
 import { gpuHeightfield } from './gpu.js';
 import { trafficModels } from './traffic.js';
+import { SpriteSet, flatTerrainMaterial, flatRoadMaterial, LAYER_HIDDEN } from './sprites.js';
 
 const col = s => new THREE.Color(s);
 const pause = () => new Promise(r => setTimeout(r, 0));
@@ -22,6 +23,8 @@ export class World {
 
   dispose() {
     if (!this.group) return;
+    this.usePictures(false); // hand the 3D materials back first, so everything is freed below
+    if (this.pictures) { for (const s of this.pictures.sets) s.dispose(); this.pictures.terrain.dispose(); this.pictures.road.dispose(); this.pictures = null; }
     this.group.traverse(o => {
       if (o.geometry) o.geometry.dispose();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
@@ -35,7 +38,7 @@ export class World {
   }
 
   async build({ loc, seed, quality, route = null }, progress = () => {}) {
-    this.dispose(); this.traffic = null; this.treeMeshes = []; this.flatOnly = [];
+    this.dispose(); this.traffic = null; this.treeMeshes = []; this.flatOnly = []; this.ground = []; this.roads = []; this.standing = []; this.crowdMeshes = []; this.crowdData = null; this.pictures = null; this.art = '3d';
     this.group = new THREE.Group(); this.scene.add(this.group);
     this.loc = loc; this.seed = seed; this.Q = quality;
     const rng = mulberry32(seed);
@@ -446,7 +449,7 @@ export class World {
       g.setIndex(new THREE.BufferAttribute(idx, 1));
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false;
-      this.group.add(m);
+      this.group.add(m); this.ground.push(m);
     }
   }
 
@@ -491,7 +494,7 @@ export class World {
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, this.terrainMat); m.matrixAutoUpdate = false; m.receiveShadow = true;
-    this.group.add(m);
+    this.group.add(m); this.ground.push(m);
     if (this.wl > -1e8) {
       const wn = makeWaterNormal(this.seed);
       const wm = new THREE.MeshStandardMaterial({ color: loc.ice ? '#c6d9e3' : '#173843', roughness: loc.ice ? 0.22 : 0.05, metalness: 0, normalMap: wn, normalScale: new THREE.Vector2(loc.ice ? 0.08 : 0.35, loc.ice ? 0.08 : 0.35), envMapIntensity: 1.25 });
@@ -536,7 +539,7 @@ export class World {
       g.setAttribute('color', new THREE.BufferAttribute(cl, 4));
       g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1; m.matrixAutoUpdate = false;
-      this.group.add(m);
+      this.group.add(m); this.roads.push(m);
     }
   }
 
@@ -627,6 +630,7 @@ export class World {
       im.castShadow = this.Q.treeShadow; im.receiveShadow = true;
       im.computeBoundingSphere(); im.matrixAutoUpdate = false;
       this.group.add(im); this.treeMeshes.push(im);
+      this.standing.push({ kind: t.kind, geo: g, items: t.items, sphere: im.boundingSphere, mesh: im });
     }
   }
 
@@ -653,7 +657,64 @@ export class World {
     this.group.add(m); this.flatOnly.push(m);
   }
 
-  // 2D mode: paint the gantry names on the road, always cast tree shadows, and leave out the grass blades around the 3D camera
+  // '3d': models. '2d': flat pictures of the same models, for the views shared with 3D. 'flat': seen straight from above
+  setArt(art) {
+    this.art = art;
+    this.setFlat(art === 'flat');
+    this.usePictures(art === '2d');
+  }
+
+  usePictures(on) {
+    if (on && !this.pictures) this.makePictures();
+    const P = this.pictures; if (!P) return;
+    for (const m of P.meshes) m.visible = on;
+    for (const m of P.models) m.layers.set(on ? LAYER_HIDDEN : 0); // hidden models still cast their shadows
+    for (const m of this.ground) m.material = on ? P.terrain : this.terrainMat;
+    for (const m of this.roads) m.material = on ? P.road : this.roadMat;
+  }
+
+  makePictures() {
+    const P = this.pictures = { sets: [], meshes: [], models: [...this.treeMeshes, ...this.crowdMeshes], terrain: flatTerrainMaterial(), road: flatRoadMaterial(this.roadMat, 2 * this.hw * 4) };
+    const add = m => { m.visible = false; this.group.add(m); P.meshes.push(m); };
+    const set = (variants, opt) => { const s = new SpriteSet(this.renderer, variants, opt); P.sets.push(s); return s; };
+    // trees and rocks: four different sides of each kind
+    const kinds = new Map();
+    for (const t of this.standing) {
+      let s = kinds.get(t.kind);
+      if (!s) kinds.set(t.kind, s = set([0, 1, 2, 3].map(k => ({ geo: t.geo, yaw: k * 1.7 })), { cell: t.kind === 'rock' ? 128 : 256 }));
+      const m = s.mesh(t.items.length), { A, B } = m.userData;
+      t.items.forEach((it, k) => { const rock = t.kind === 'rock'; A.setXYZW(k, it[0], it[1] - (rock ? it[3] * 0.25 : 0), it[2], it[3] * (rock ? 0.88 : 1)); B.setXYZW(k, Math.floor(it[4] / 6.284 * 4), it[5], it[5], it[5]); });
+      m.geometry.boundingSphere = t.sphere.clone(); m.geometry.boundingSphere.radius += s.R;
+      add(m);
+    }
+    if (this.crowdData) {
+      const s = set(this.crowdData.figures(), { cell: 128, rows: 4 }), pp = this.crowdData.people, tN = this.timeN;
+      const m = s.mesh(pp.length), { A, B } = m.userData;
+      pp.forEach((p, k) => { A.setXYZW(k, p[0], p[1], p[2], p[4]); B.setXYZW(k, k % s.cols, 1, 1, 1); });
+      m.frustumCulled = false; add(m);
+    }
+    // cars on the interstates, from 16 sides. The long trucks stay as models: one flat picture can't stand in for 21 metres
+    const T = this.traffic;
+    if (T) {
+      T.pics = {};
+      for (const kind of ['sedan', 'suv', 'pickup']) if (T.meshes[kind]) {
+        const s = set(Array.from({ length: 16 }, (_, k) => ({ geo: T.models[kind].geo, yaw: k * Math.PI / 8 })), { cell: 192, rows: 4, yaws: 16, glow: true });
+        const m = s.mesh(T.meshes[kind].im.instanceMatrix.count, { night: this.nightU, dynamic: true });
+        m.frustumCulled = false; T.pics[kind] = m; add(m); P.models.push(T.meshes[kind].im);
+      }
+    }
+    // stripes: each point of the land near the road knows how far along the stage it is
+    for (const m of this.ground) {
+      const pos = m.geometry.attributes.position, b = new Float32Array(pos.count * 2);
+      if (pos.count < 22500 || m !== this.ground[this.ground.length - 1]) for (let k = 0; k < pos.count; k++) {
+        const x = pos.getX(k), z = pos.getZ(k); if (this.roadDist(x, z) > 60) continue;
+        const q = this.roadNearest(x, z); if (q) { b[k * 2] = (q.i + q.t) * DS; b[k * 2 + 1] = 1 - smooth(22, 48, q.d); }
+      }
+      m.geometry.setAttribute('aBand', new THREE.BufferAttribute(b, 2));
+    }
+  }
+
+  // seen from above: paint the gantry names on the road, always cast tree shadows, and leave out the grass blades around the 3D camera
   setFlat(on) {
     for (const m of this.flatOnly) m.visible = on;
     for (const m of this.treeMeshes) m.castShadow = on || this.Q.treeShadow;
@@ -774,9 +835,10 @@ export class World {
         const im = new THREE.InstancedMesh(g, m, people.length);
         const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
         people.forEach((p, k) => { q.setFromAxisAngle(Y, p[3]); m4.compose(v.set(p[0], p[1], p[2]), q, s.setScalar(p[4])); im.setMatrixAt(k, m4); if (colored) im.setColorAt(k, c.set(jackets[k % jackets.length])); });
-        im.castShadow = true; im.computeBoundingSphere(); this.group.add(im);
+        im.castShadow = true; im.computeBoundingSphere(); this.group.add(im); this.crowdMeshes.push(im);
       };
       mk(body, true); mk(rest, false);
+      this.crowdData = { people, figures: () => jackets.map(j => ({ geo: mergeGeometries([paint(body.clone(), j), rest]) })) };
     }
   }
 
@@ -811,7 +873,7 @@ export class World {
       const s = p.dir > 0 ? this.startS + 300 + rng() * (L - this.startS - 400) : rng() * L;
       fleet.push({ im: slot.im, k, kind: p.kind, dir: p.dir, lat, v, cur: v, s, r: M.r, rad: M.rad, truck: !!M.truck, x: 0, z: 0, h: 0, color: c.clone() });
     }
-    this.traffic = { fleet, L, m4: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), Y: new THREE.Vector3(0, 1, 0) };
+    this.traffic = { fleet, L, meshes, models, m4: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), Y: new THREE.Vector3(0, 1, 0) };
     this.updateTraffic(0, this.startS, 0, 0, this.X[this.startIdx], this.Z[this.startIdx]);
   }
 
@@ -847,11 +909,14 @@ export class World {
       T.m4.compose(T.p.set(v.x, lerp(this.Y[i], this.Y[i + 1], t) + 0.03, v.z), T.q, T.one);
       const n = slots.get(v.im) || 0; slots.set(v.im, n + 1);
       v.im.setMatrixAt(n, T.m4); v.im.setColorAt(n, v.color);
+      const pic = T.pics && T.pics[v.kind];
+      if (pic) { const { A, B } = pic.userData; A.setXYZW(n, T.p.x, T.p.y, T.p.z, 1); B.setXYZW(n, v.h, v.color.r, v.color.g, v.color.b); }
     }
     for (const im of new Set(T.fleet.map(v => v.im))) {
       im.count = slots.get(im) || 0;
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     }
+    if (T.pics) for (const [kind, pic] of Object.entries(T.pics)) { pic.geometry.instanceCount = slots.get(T.meshes[kind].im) || 0; pic.visible = pic.geometry.instanceCount > 0 && this.art === '2d'; pic.userData.A.needsUpdate = pic.userData.B.needsUpdate = true; }
   }
 
   // the player bounces off traffic; returns impact speed

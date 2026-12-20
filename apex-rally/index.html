@@ -146,7 +146,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <div class="lbl">Controls</div>
     <div class="keys">
       <kbd>W / ↑</kbd><span>Throttle</span><kbd>S / ↓</kbd><span>Brake, hold to reverse</span><kbd>A D / ← →</kbd><span>Steer</span>
-      <kbd>Space</kbd><span>Handbrake</span><kbd>V or C / Shift</kbd><span>Next / previous camera (324 views in 3D, 6 in 2D)</span><kbd>[ ]</kbd><span>Previous / next film style</span><kbd>T</kbd><span>Switch between 3D and 2D</span><kbd>R</kbd><span>Reset to road (+5 s)</span>
+      <kbd>Space</kbd><span>Handbrake</span><kbd>V or C / Shift</kbd><span>Next / previous camera (324 views in 3D; 2D has the same 324 plus 6 flat ones)</span><kbd>[ ]</kbd><span>Previous / next film style</span><kbd>T</kbd><span>Switch between 3D and 2D</span><kbd>R</kbd><span>Reset to road (+5 s)</span>
       <kbd>Esc / P</kbd><span>Pause</span><kbd>H</kbd><span>Hide the HUD</span><kbd>F</kbd><span>Show the frame rate</span><kbd>Gamepad</kbd><span>RT/LT, stick, A handbrake, LB / RB previous / next view, D-pad up / down film style, D-pad left HUD, D-pad right 2D / 3D, X reset, Start pause</span><kbd>Gamepad menus</kbd><span>D-pad/stick move, A select, B back, LB/RB tabs, Start drive</span>
     </div>
   </section>
@@ -234,10 +234,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .card{background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(460px,100%);max-height:100%;overflow:auto}
 #pause.set{place-items:stretch start;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0}
 #pSet{width:min(440px,100vw);height:100%;display:flex;flex-direction:column;background:rgba(10,11,14,.9);border-right:1px solid var(--line);padding-top:env(safe-area-inset-top)}
-#pSet header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px 12px;border-bottom:1px solid var(--line)}
+#pSet header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:48px 20px 12px;border-bottom:1px solid var(--line)}
 #pSet h2{font:italic 800 36px/1 "Barlow Condensed",sans-serif;margin:0}
 #pSetBody{flex:1;min-height:0;display:flex;flex-direction:column}
-@media (max-width:700px){#pause.set{place-items:end stretch}#pSet{width:100vw;height:62vh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}}
+@media (max-width:700px){#pSet header{padding-top:16px}#pause.set{place-items:end stretch}#pSet{width:100vw;height:62vh;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}}
 .card h2{font:italic 800 40px/1 "Barlow Condensed",sans-serif;margin:0 0 6px}
 .card h2 span{color:var(--acc)}
 .card .sub{color:var(--dim);margin:0 0 16px}
