@@ -117,14 +117,15 @@ export class Snowfall {
     const base = new Float32Array(count * 3);
     for (let k = 0; k < count; k++) { base[k * 3] = Math.random() * 60; base[k * 3 + 1] = Math.random() * 30; base[k * 3 + 2] = Math.random() * 60; }
     this.cam = uniform(new THREE.Vector3()); this.time = uniform(0); this.light = uniform(new THREE.Color(1, 1, 1));
+    this.spread = uniform(1); this.size = uniform(0.07); // 2D mode spreads larger flakes over the whole screen
     const b = instancedBufferAttribute(new THREE.InstancedBufferAttribute(base, 3)), t = this.time;
     const box = vec3(60, 30, 60);
     const drift = vec3(sin(t.mul(0.7).add(b.z)).mul(1.5).add(t.mul(0.6)), t.mul(-2.2), 0);
-    const w = this.cam.add(mod(b.add(drift).sub(this.cam).add(box.mul(0.5)), box)).sub(box.mul(0.5));
+    const w = this.cam.add(mod(b.add(drift).sub(this.cam.div(this.spread)).add(box.mul(0.5)), box).sub(box.mul(0.5)).mul(this.spread));
     const mat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
-    mat.positionNode = w; mat.scaleNode = float(0.07);
+    mat.positionNode = w; mat.scaleNode = this.size;
     mat.colorNode = vec4(this.light, 1);
-    mat.opacityNode = smoothstep(0.5, 0.1, length(uv().sub(0.5))).mul(float(1).sub(smoothstep(6, 30, length(w.sub(this.cam))))).mul(0.85);
+    mat.opacityNode = smoothstep(0.5, 0.1, length(uv().sub(0.5))).mul(float(1).sub(smoothstep(6, 30, length(w.sub(this.cam)).div(this.spread)))).mul(0.85);
     this.mat = mat;
     this.points = new THREE.Sprite(mat); this.points.count = count; this.points.frustumCulled = false;
   }

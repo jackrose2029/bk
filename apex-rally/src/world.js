@@ -35,7 +35,7 @@ export class World {
   }
 
   async build({ loc, seed, quality, route = null }, progress = () => {}) {
-    this.dispose(); this.traffic = null;
+    this.dispose(); this.traffic = null; this.treeMeshes = []; this.flatOnly = [];
     this.group = new THREE.Group(); this.scene.add(this.group);
     this.loc = loc; this.seed = seed; this.Q = quality;
     const rng = mulberry32(seed);
@@ -626,8 +626,38 @@ export class World {
       });
       im.castShadow = this.Q.treeShadow; im.receiveShadow = true;
       im.computeBoundingSphere(); im.matrixAutoUpdate = false;
-      this.group.add(im);
+      this.group.add(im); this.treeMeshes.push(im);
     }
+  }
+
+  // 2D mode: a gantry is only a thin line from above, so its name is painted on the road just past it
+  roadSign(i, text, color) {
+    const hw = this.hw, rows = 4, cols = 5, pos = [], uvs = [], idx = [], nor = [];
+    const cv = makeCanvas(1024, 512), ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1024, 512);
+    ctx.fillStyle = '#141414'; for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) if ((x + y) % 2) ctx.fillRect(x * 64, 384 + y * 64, 64, 64);
+    ctx.fillStyle = color; ctx.fillRect(0, 0, 1024, 384);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    let px = 300; do { ctx.font = `italic 800 ${px}px "Barlow Condensed", Arial Narrow, sans-serif`; px -= 10; } while (ctx.measureText(text).width > 940);
+    ctx.fillText(text, 512, 205);
+    for (let r = 0; r < rows; r++) { const k = Math.min(this.n - 1, i + r), h = this.HD[k]; for (let c = 0; c < cols; c++) {
+      const u = c / (cols - 1), lat = (u * 2 - 1) * hw * 0.94;
+      pos.push(this.X[k] - Math.cos(h) * lat, this.Y[k] + lat * this.B[k] + 0.06, this.Z[k] + Math.sin(h) * lat); uvs.push(u, r / (rows - 1)); nor.push(0, 1, 0);
+      if (r < rows - 1 && c < cols - 1) { const a = r * cols + c, b = a + 1, d = a + cols; idx.push(a, b, d, b, d + 1, d); }
+    } }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.06 }));
+    m.renderOrder = 1.5; m.receiveShadow = true; m.visible = false;
+    this.group.add(m); this.flatOnly.push(m);
+  }
+
+  // 2D mode: paint the gantry names on the road, always cast tree shadows, and leave out the grass blades around the 3D camera
+  setFlat(on) {
+    for (const m of this.flatOnly) m.visible = on;
+    for (const m of this.treeMeshes) m.castShadow = on || this.Q.treeShadow;
+    if (this.grass) this.grass.visible = !on;
   }
 
   // tree / rock collision against the car; returns impact speed
@@ -680,6 +710,7 @@ export class World {
       const banner = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 1.2, 0.12), bm); banner.position.y = 5.0; banner.castShadow = true; g.add(banner);
       g.position.set(this.X[i], this.Y[i], this.Z[i]); g.rotation.y = h + Math.PI;
       this.group.add(g);
+      this.roadSign(i, text, color);
     };
     gantry(this.startIdx, 'START', '#d8341e');
     gantry(Math.round(this.splits[0] / DS), 'SPLIT 1', '#1f4fd6');
@@ -1031,6 +1062,8 @@ function makeRoadTextures(loc, seed) {
   for (let k = 0; k < W * H; k++) { const v = clamp(rough[k], 0.05, 1) * 255; rimg.data[k * 4] = rimg.data[k * 4 + 1] = rimg.data[k * 4 + 2] = v; rimg.data[k * 4 + 3] = 255; }
   rctx.putImageData(rimg, 0, 0);
   const roughT = new THREE.CanvasTexture(rc); roughT.wrapS = THREE.ClampToEdgeWrapping; roughT.wrapT = THREE.RepeatWrapping;
+  // loose surfaces mirror past the road's edge, so the soft verge shows gravel or snow instead of one stretched pixel
+  if (surf !== 'tarmac') map.wrapS = normal.wrapS = roughT.wrapS = THREE.MirroredRepeatWrapping;
   return { map, normal, rough: roughT };
 }
 

@@ -15,6 +15,7 @@ import { Particles, Skids, Snowfall, makeStars } from './fx.js';
 import { AudioFX } from './audio.js';
 import { initGPU } from './gpu.js';
 import { CAMS, CAM_GROUPS } from './cameras.js';
+import { Flat2D, VIEWS2D } from './flat2d.js';
 import { clamp, lerp, hashStr, wrapAngle } from './util.js';
 
 const $ = id => document.getElementById(id);
@@ -54,7 +55,9 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('apexrally.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('apexrally.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
-const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', cam: 0, look: 'off' }, store.get('settings', {}));
+const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', cam: 0, look: 'off', mode: '3d', cam2: 0 }, store.get('settings', {}));
+{ const q = new URLSearchParams(location.search); if (q.has('2d')) S.mode = '2d'; else if (q.has('3d')) S.mode = '3d'; } // links can open either mode: ?2d or ?3d
+const is2D = () => S.mode === '2d';
 // new defaults (v2): a rally car rather than the motorhome, co-driver voice off, Low graphics. Applied once to saved settings too.
 if ((S.defv || 0) < 2) { S.defv = 2; S.voice = false; S.quality = 'low'; if (CARS[S.car]?.cls === 'rv' || !CARS[S.car]) S.car = 0; store.set('settings', S); }
 const saveSettings = () => store.set('settings', S);
@@ -74,6 +77,8 @@ $('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
 scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
+const flat = new Flat2D(); // the camera for 2D mode
+const viewCam = () => is2D() ? flat.cam : camera;
 
 let qKey = S.quality === 'auto' ? (isTouch ? 'low' : 'medium') : (QUALITY[S.quality] ? S.quality : 'low');
 let Q = { ...QUALITY[qKey] };
@@ -96,11 +101,12 @@ function makePipeline() {
   if (pipeline) pipeline.dispose();
   renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
   texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr));
-  const scenePass = pass(scene, camera, { samples: Q.ao ? 0 : Q.msaa });
-  if (Q.ao) scenePass.setMRT(mrt({ output, normal: normalView }));
+  const useAO = Q.ao && !is2D(); // ambient occlusion is tuned for the 3D camera
+  const scenePass = pass(scene, viewCam(), { samples: useAO ? 0 : Q.ao ? 4 : Q.msaa });
+  if (useAO) scenePass.setMRT(mrt({ output, normal: normalView }));
   const col = scenePass.getTextureNode('output');
   let c = col.rgb;
-  if (Q.ao) {
+  if (useAO) {
     const aoPass = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
     aoPass.resolutionScale = Q.aoScale; aoPass.radius.value = 1.1; aoPass.thickness.value = 1.5; aoPass.samples.value = 12;
     c = c.mul(mix(float(1), aoPass.getTextureNode().sample(screenUV).r, 0.85));
@@ -130,11 +136,12 @@ const hemi = new THREE.HemisphereLight(0xbcd3ee, 0x4a4030, 0.5); scene.add(hemi)
 const lightDir = new THREE.Vector3(0, 1, 0);
 const lightInfo = { sun: new THREE.Color(), amb: new THREE.Color(), fogC: new THREE.Color(), fogD: 0.0005 };
 function setupShadow() {
-  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  sun.shadow.mapSize.set(Q.shadow, Q.shadow);
-  const sc = sun.shadow.camera, R = Q.shadowR;
+  // seen from above, shadows have to reach the edges of the screen
+  const size = is2D() ? Math.max(2048, Q.shadow) : Q.shadow;
+  sun.shadow.mapSize.set(size, size);
+  const sc = sun.shadow.camera, R = is2D() ? Flat2D.reach(VIEWS2D[S.cam2] || VIEWS2D[0]) : Q.shadowR;
   sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 900; sc.updateProjectionMatrix();
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = is2D() ? 0.12 : 0.05; sun.shadow.radius = 2;
 }
 setupShadow();
 let nightLevel = 0;
@@ -155,17 +162,21 @@ function applyAtmosphere() {
   const mspec = T.moon || T.moonSky, mdir = mspec ? new THREE.Vector3(Math.cos(mspec.el * D) * Math.sin((mspec.az + ((loc.id.charCodeAt(2) * 7) % 20) - 10) * D), Math.sin(mspec.el * D), Math.cos(mspec.el * D) * Math.cos((mspec.az + ((loc.id.charCodeAt(2) * 7) % 20) - 10) * D)) : null;
   if (T.moon) lightDir.copy(mdir);
   else lightDir.copy(sdir);
+  // straight down, a sun on the horizon leaves the ground black: 2D keeps its colour and direction but lifts it
+  const flatLight = is2D() ? { morning: [38, 1.15, 1.8], noon: [58, 0.95, 1.1], sunset: [36, 1.9, 3.6], night: [48, 3, 9] }[tk] : null;
+  if (flatLight) { const y = Math.max(lightDir.y, Math.sin(flatLight[0] * D)), m = Math.sqrt(1 - y * y) / Math.max(1e-3, Math.hypot(lightDir.x, lightDir.z)); lightDir.set(lightDir.x * m, y, lightDir.z * m); }
   sunMoon.set(sdir, mdir, tk === 'night', !!loc.overcast, tk === 'sunset' || tk === 'morning');
   world.grassSun.value.copy(sun.color).multiplyScalar(sun.intensity * 0.3 * Math.max(0.15, lightDir.y + 0.35)); world.grassAmbC.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.55).addScalar(tk === 'night' ? 0 : 0.04);
   sun.color.set(T.sun); sun.intensity = T.sunI * (loc.overcast ? 0.4 : 1);
   hemi.color.set(T.hemi); hemi.groundColor.set(loc.col.g1).multiplyScalar(0.45); hemi.intensity = T.hemiI * (loc.overcast ? 2.2 : 1);
+  if (flatLight) { const soft = loc.overcast && tk !== 'night'; sun.intensity *= soft ? 1 : flatLight[1]; hemi.intensity *= soft ? 0.6 + flatLight[2] * 0.1 : flatLight[2]; }
   const fogc = new THREE.Color(T.fog);
   if (loc.overcast && tk !== 'night') fogc.set('#9aa2a6');
   if (loc.surface === 'snow' && tk !== 'night') fogc.lerp(new THREE.Color('#dfe8f0'), 0.4);
   scene.fog.color.copy(fogc);
   scene.fog.density = 0.00042 * loc.fog * (tk === 'night' ? 1.5 : 1);
   renderer.toneMappingExposure = T.exp * (loc.surface === 'snow' ? 0.82 : 1);
-  stars.visible = tk === 'night';
+  stars.visible = tk === 'night' && !is2D();
   world.nightU.value = tk === 'night' ? 1 : tk === 'sunset' ? 0.35 : 0;
   nightLevel = tk === 'night' ? 1 : tk === 'sunset' ? 0.25 : 0;
   if (envRT) envRT.dispose();
@@ -284,6 +295,7 @@ const stageKey = () => isWVI() ? `wvi-${S.stage}` : isWV() ? `wva-${S.county}-${
 let building = false, pending = false;
 async function loadStage() {
   if (building) { pending = true; return; }
+  const mid = race && ['race', 'countdown', 'finished'].includes(state) ? { i: carIdx, t: rec.length } : null; // a graphics change in the middle of a stage
   building = true; $('goBtn').disabled = true; $('gen').hidden = false; if (carMesh) carMesh.root.visible = false;
   let loc = LOCATIONS[S.loc], route = null;
   if (loc.real === 'interstate') {
@@ -301,10 +313,12 @@ async function loadStage() {
   // put the car on the new start line before anything simulates again; physics stays frozen until then
   skids.clear(); particles.clear();
   snowfall.points.visible = !!loc.snowfall;
+  world.setFlat(is2D());
   applyAtmosphere();
   buildMinimap();
-  placeAtStart(); rig.init = false; carMesh.root.visible = true;
-  try { await renderer.compileAsync(scene, camera); } catch (e) {}
+  if (mid) { carIdx = clamp(mid.i, 2, world.n - 3); resetCar(0); syncCar(0); } else placeAtStart();
+  rig.init = false; flat.reset(); carMesh.root.visible = true;
+  try { await renderer.compileAsync(scene, viewCam()); } catch (e) {}
   building = false;
   if (pending) { pending = false; return loadStage(); }
   $('gen').hidden = true; $('goBtn').disabled = false;
@@ -336,7 +350,9 @@ const input = {
         if (gt < 0.04) gt = 0; if (gb < 0.04) gb = 0; // resting triggers on some pads report a little pressure
         if (p.buttons[0]?.pressed || p.buttons[1]?.pressed) hb = true;
         if (pressed(3)) onKey('KeyC'); if (pressed(2)) onKey('KeyR'); if (pressed(9)) onKey('Escape');
-        if (pressed(12) || pressed(13)) onKey('KeyH');
+        if (pressed(4)) stepCam(-1); if (pressed(5)) stepCam(1); // bumpers: previous / next view
+        if (pressed(12)) stepLook(1); if (pressed(13)) stepLook(-1); // D-pad up / down: next / previous film style
+        if (pressed(14)) onKey('KeyH'); if (pressed(15)) onKey('KeyT'); // D-pad left: HUD, right: 2D / 3D
         if (Math.abs(gs) > 0.01 || gt > 0.02 || gb > 0.02) this.analog = true;
       }
       this.gpPrev = p.buttons.map(b => b.pressed);
@@ -356,7 +372,7 @@ const input = {
   },
 };
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || (e.target.tagName === 'SELECT' && e.code !== 'Escape' && (paused || state === 'menu'))) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (!e.repeat) onKey(e.code);
   input.keys.add(e.code);
@@ -390,6 +406,7 @@ function padSetFocus(el) {
 function padStart(root) {
   const items = padItems(root);
   if (root.id === 'menu') return $('goBtn');
+  if (pauseSet) return $('modeRow2').querySelector('.on');
   return items.find(b => b.classList.contains('go')) || items[0];
 }
 function padMove(root, dx, dy) {
@@ -441,7 +458,8 @@ function padMenu(p, root, pressed, dt) {
     if (pressed(1)) padSetFocus([...$('tabs').children].find(t => t.classList.contains('on')));
     if (pressed(3)) $('randBtn').click();
   } else if (root.id === 'pause') {
-    if (pressed(1) || pressed(9)) { padSetFocus(null); setPaused(false); }
+    if (pressed(1) && pauseSet) pauseSettings(false);
+    else if (pressed(1) || pressed(9)) { padSetFocus(null); setPaused(false); }
   } else if (root.id === 'results') {
     if (pressed(9)) { padSetFocus(null); $('rRetry').click(); }
     if (pressed(1)) { padSetFocus(null); $('rMenu').click(); }
@@ -572,8 +590,8 @@ function startRace() {
   $('hDelta').textContent = ''; $('hNotes').innerHTML = ''; lastNotesKey = '';
   for (const u of $('hProg').querySelectorAll('u')) u.remove();
   for (const s of world.splits) { const u = document.createElement('u'); u.style.left = ((s - world.startS) / (world.finishS - world.startS) * 100) + '%'; $('hProg').appendChild(u); }
-  $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · R reset · Esc pause';
-  rig.init = false; state = 'countdown'; cdT = 3.6; lastBeep = 4; paused = false;
+  $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · [ ] style · T 2D / 3D · R reset · Esc pause';
+  rig.init = false; flat.reset(); state = 'countdown'; cdT = 3.6; lastBeep = 4; paused = false;
   if (world.notes[0]) setTimeout(() => state === 'countdown' && audio.say('Stage ' + stageName() + '. ' + world.notes[0].text), 300);
 }
 
@@ -620,36 +638,80 @@ function resetCar(pen = 5) {
 }
 
 function toMenu() {
+  if (pauseSet) pauseSettings(false);
   state = 'menu'; paused = false; photo = false;
   $('hud').hidden = true; $('touch').hidden = true; $('pause').hidden = true; $('results').hidden = true; $('replayBar').hidden = true; $('photoHint').hidden = true;
   $('menu').hidden = false; audio.stopVoice();
   if (ghostMesh) ghostMesh.root.visible = false;
-  placeAtStart(); rig.init = false;
+  placeAtStart(); rig.init = false; flat.reset();
   renderMenu();
 }
 
+let pauseSet = false;
+function pauseSettings(on) {
+  const pane = $('tab-opts'); pauseSet = on;
+  if (on) { $('pSetBody').appendChild(pane); pane.hidden = false; pane.scrollTop = 0; renderTod(); renderQ(); renderCams(); syncChips(); }
+  else { $('tab-car').after(pane); pane.hidden = !$('tabs').querySelector('[data-tab="opts"]').classList.contains('on'); }
+  $('pMain').hidden = on; $('pSet').hidden = !on; $('pause').classList.toggle('set', on);
+  padSetFocus(padSeen ? (on ? padStart($('pause')) : $('pSettings')) : null); // a controller keeps its place
+}
 function setPaused(p) {
   if (!['race', 'countdown', 'finished'].includes(state)) return;
+  if (!p && building) return; // the stage is being rebuilt after a graphics change
+  if (pauseSet) pauseSettings(false);
   paused = p; $('pause').hidden = !p;
   if (p) { $('pauseSub').textContent = `${stageName()} · ${fmt(race.t + race.pen)}`; syncChips(); audio.stopVoice(); }
   photo = false; $('photoHint').hidden = true;
 }
 
 function setCam(i) {
+  if (is2D()) {
+    S.cam2 = (i + VIEWS2D.length) % VIEWS2D.length; saveSettings(); setupShadow(); flat.reset();
+    if (state !== 'menu') showMsg(`<small>2D · ${esc(VIEWS2D[S.cam2].name.toUpperCase())} · ${S.cam2 + 1}/${VIEWS2D.length}</small>`, 1100);
+    renderCams(); return;
+  }
   S.cam = (i + CAMS.length) % CAMS.length; saveSettings(); rig.init = false; rig.trk = null;
   if (state !== 'menu') showMsg(`<small>${esc(CAMS[S.cam].name.toUpperCase())} · ${S.cam + 1}/${CAMS.length}</small>`, 1100);
   renderCams();
+}
+function stepCam(d) { if (!paused) setCam((is2D() ? S.cam2 : S.cam) + d); }
+function stepLook(d) {
+  if (!Looks || paused) return;
+  const n = Looks.list.length + 1, i = (Looks.list.findIndex(l => l.id === Looks.id) + 1 + d + n) % n - 1, l = Looks.list[i]; // wraps round, with Off between the last and the first
+  useLook(l ? l.id : 'off');
+  if (state !== 'menu') showMsg(`<small>STYLE · ${l ? `${esc(l.name.toUpperCase())} · ${i + 1}/${Looks.list.length}` : 'OFF'}</small>`, 1100);
+}
+// switch between 3D and 2D at any time, even in the middle of a stage
+function applyMode() {
+  const on = is2D();
+  sky.visible = !on; stars.visible = !on && timeKey() === 'night';
+  snowfall.spread.value = on ? 2.6 : 1; snowfall.size.value = on ? 0.2 : 0.07;
+  if (world.T) { world.setFlat(on); applyAtmosphere(); }
+  rig.init = false; rig.trk = null; flat.reset();
+  makePipeline(); setupShadow();
+}
+function setMode(m) {
+  if (m === S.mode) return;
+  S.mode = m; saveSettings(); applyMode(); renderModes(); renderCams();
+  if (state !== 'menu') showMsg(`<small>${is2D() ? '2D' : '3D'} MODE</small>`, 1100);
+}
+function renderModes() {
+  for (const id of ['modeRow', 'modeRow2', 'pMode']) $(id).innerHTML = [['3d', '3D'], ['2d', '2D']].map(([k, l]) => `<button class="chip${S.mode === k ? ' on' : ''}" data-m="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('');
+  $('photoHint').textContent = is2D() ? 'Photo mode · drag to turn · scroll or pinch to zoom · Esc to return' : 'Photo mode · drag to orbit · scroll or pinch to zoom · Esc to return';
 }
 function onKey(code) {
   if (code === 'Escape' || code === 'KeyP') {
     if (photo) { photo = false; $('photoHint').hidden = true; $('pause').hidden = false; $('hud').classList.toggle('off', hudOff); return; }
     if (state === 'replay') { endReplay(); return; }
+    if (pauseSet) { pauseSettings(false); return; }
     if (['race', 'countdown', 'finished'].includes(state)) setPaused(!paused);
     return;
   }
-  if ((code === 'KeyC' || code === 'KeyV') && !paused) setCam(S.cam + (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1));
+  if (code === 'KeyC' || code === 'KeyV') stepCam(input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1);
+  if (code === 'BracketRight') stepLook(1); if (code === 'BracketLeft') stepLook(-1);
   if (code === 'KeyR' && state === 'race' && !paused) resetCar(5);
   if (code === 'KeyH') { hudOff = !hudOff; $('hud').classList.toggle('off', hudOff); }
+  if (code === 'KeyT' && !building && !paused) setMode(is2D() ? '3d' : '2d');
   if (code === 'KeyF') { const f = $('hFps'); f.hidden = !f.hidden; }
   if (code === 'Enter' && state === 'menu' && !building) startRace();
 }
@@ -891,7 +953,8 @@ function tick(dt, draw) {
       const p = veh.pos; camera.position.set(p.x + Math.sin(rig.orbit) * 9, p.y + 2.5, p.z + Math.cos(rig.orbit) * 9); camera.lookAt(p); rig.setFov(45);
     } else rig.update(dt, S.cam);
     if (testLook) { camera.lookAt(camera.position.x + testLook[0], camera.position.y + testLook[1], camera.position.z + testLook[2]); rig.setFov(testLook[3] || camera.fov); }
-  } else if (photo) {
+  } else if (paused && !rig.init && state !== 'replay') rig.update(1, S.cam); // show a camera picked in the pause menu
+  else if (photo) {
     const p = veh.pos, o = photoCam;
     camera.position.set(p.x + Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist, p.y + Math.sin(o.pitch) * o.dist + 0.4, p.z + Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist);
     const g = world.height(camera.position.x, camera.position.z) + 0.3; if (camera.position.y < g) camera.position.y = g;
@@ -904,15 +967,25 @@ function tick(dt, draw) {
   else if (state === 'menu') camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight);
   else if (camera.view && camera.view.enabled) camera.clearViewOffset();
 
+  if (is2D()) {
+    const fw = _v1.set(0, 0, 1).applyQuaternion(veh.q), q = { pos: veh.pos, yaw: Math.atan2(fw.x, fw.z), speed: veh.speed, vel: veh.vel };
+    if (state === 'replay') q.speed = pose.speed;
+    const still = state === 'menu' || state === 'results', i = Math.min(world.n - 1, carIdx + 6 + Math.round(Math.abs(q.speed) * 0.35));
+    const off = state !== 'menu' ? null : innerWidth > 700 ? [-Math.min(440, innerWidth) * 0.45, 0] : [0, innerHeight * 0.2];
+    if (!paused || photo || !flat.init) flat.update(dt, VIEWS2D[S.cam2] || VIEWS2D[0], q, { state: photo ? 'photo' : still ? 'menu' : 'drive', roadYaw: world.HD[i], shake: still || photo ? 0 : rig.shake,
+      scale: Math.max(1, veh.dims.L / 4.2), spin: photo ? photoCam.yaw : world.HD[carIdx] + Math.sin(rig.orbit * 0.5) * 0.5, zoom: photoCam.dist }, innerWidth / innerHeight, off);
+    if (state === 'replay') $('replayCam').textContent = '2D · ' + (VIEWS2D[S.cam2] || VIEWS2D[0]).name;
+  }
+
   // sun & shadow follow the car, snapped to texels to stop shimmering
-  const R = Q.shadowR, texel = 2 * R / Q.shadow;
-  const tx = Math.round(veh.pos.x / texel) * texel, tz = Math.round(veh.pos.z / texel) * texel;
+  const mid = is2D() ? flat.focus : veh.pos, texel = 2 * sun.shadow.camera.right / sun.shadow.mapSize.x;
+  const tx = Math.round(mid.x / texel) * texel, tz = Math.round(mid.z / texel) * texel;
   sun.target.position.set(tx, veh.pos.y, tz);
   sun.position.copy(sun.target.position).addScaledVector(lightDir, 400);
   sun.target.updateMatrixWorld();
 
   if (!paused || photo) particles.update(dt, world);
-  snowfall.cam.value.copy(camera.position); snowfall.time.value = clockT;
+  if (is2D()) snowfall.cam.value.copy(flat.focus).setY(flat.focus.y + 20); else snowfall.cam.value.copy(camera.position); snowfall.time.value = clockT;
   world.update(clockT, camera);
   if (!paused || photo) {
     const ps = race && state !== 'menu' ? race.s : world.startS ?? 0;
@@ -988,7 +1061,7 @@ renderer.domElement.addEventListener('pointerup', ptrUp); renderer.domElement.ad
 renderer.domElement.addEventListener('wheel', e => { if (!photo) return; e.preventDefault(); photoCam.dist = clamp(photoCam.dist * (1 + Math.sign(e.deltaY) * 0.08), 3, 40); }, { passive: false });
 
 // ---------------- menu ----------------
-function renderMenu() { renderLooks(); renderCams(); renderLocs(); renderStageList(); renderTod(); renderCls(); renderCars(); renderStats(); renderQ(); syncChips(); renderSelInfo(); }
+function renderMenu() { renderModes(); renderLooks(); renderCams(); renderLocs(); renderStageList(); renderTod(); renderCls(); renderCars(); renderStats(); renderQ(); syncChips(); renderSelInfo(); }
 function renderLocs() {
   $('locList').innerHTML = LOCATIONS.map((l, i) => (l.real === true && !WV) || (l.real === 'interstate' && !WVI) ? '' : `<button class="loc${i === S.loc ? ' on' : ''}" data-i="${i}"><i style="background:${l.road.base}"></i><b>${l.name}</b><small>${l.title}</small></button>`).join('');
 }
@@ -1024,7 +1097,7 @@ function renderStageList() {
 }
 function renderTod() {
   const opts = [['auto', 'Rally default'], ...Object.entries(TIMES).map(([k, v]) => [k, v.label])];
-  $('todRow').innerHTML = opts.map(([k, l]) => `<button class="chip${S.time === k ? ' on' : ''}" data-t="${k}">${l}</button>`).join('');
+  $('todRow').innerHTML = $('todRow2').innerHTML = opts.map(([k, l]) => `<button class="chip${S.time === k ? ' on' : ''}" data-t="${k}">${l}</button>`).join('');
 }
 let clsSel = CARS[S.car].cls;
 function renderCls() { $('clsRow').innerHTML = Object.entries(CLASSES).map(([k, c]) => `<button class="chip${clsSel === k ? ' on' : ''}" data-c="${k}">${c.name}</button>`).join(''); }
@@ -1039,6 +1112,11 @@ function renderStats() {
 let camGroup = null;
 function renderCams() {
   if (!$('camGroups')) return;
+  if (is2D()) {
+    $('camGroups').innerHTML = '';
+    $('camList').innerHTML = VIEWS2D.map((c, i) => `<button class="chip${i === S.cam2 ? ' on' : ''}" data-i="${i}">${esc(c.name)}</button>`).join('');
+    $('camNow').textContent = `${VIEWS2D[S.cam2].name} (2D view ${S.cam2 + 1} of ${VIEWS2D.length})`; return;
+  }
   const g = camGroup || CAMS[S.cam]?.group || 'Classic';
   $('camGroups').innerHTML = CAM_GROUPS.map(n => `<button class="chip${n === g ? ' on' : ''}" data-g="${n}">${n} <small>${CAMS.filter(c => c.group === n).length}</small></button>`).join('');
   $('camList').innerHTML = CAMS.map((c, i) => c.group !== g ? '' : `<button class="chip${i === S.cam ? ' on' : ''}" data-i="${i}">${esc(c.name)}</button>`).join('');
@@ -1073,9 +1151,10 @@ $('stageList').addEventListener('click', e => { const b = e.target.closest('butt
 $('seed').addEventListener('change', () => { const v = parseInt($('seed').value, 10); if (isFinite(v) && v >= 0) { S.seed = v % 1e9; saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); } });
 $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 $('randBtn').addEventListener('click', () => { S.seed = 10000 + Math.floor(Math.random() * 89999); saveSettings(); renderStageList(); renderSelInfo(); scheduleLoad(); });
-$('todRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.time = b.dataset.t; saveSettings(); renderTod(); if (world.T) applyAtmosphere(); });
+for (const id of ['todRow', 'todRow2']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.time = b.dataset.t; saveSettings(); renderTod(); if (world.T) applyAtmosphere(); });
 $('clsRow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; clsSel = b.dataset.c; renderCls(); renderCars(); });
 $('carList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.car = +b.dataset.i; saveSettings(); renderCars(); renderStats(); renderSelInfo(); spawnCar(); });
+for (const id of ['modeRow', 'modeRow2', 'pMode']) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && !building) setMode(b.dataset.m); });
 $('camGroups').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; camGroup = b.dataset.g; renderCams(); });
 $('camList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setCam(+b.dataset.i); });
 $('qRow').addEventListener('click', e => {
@@ -1091,8 +1170,9 @@ $('optSound').onclick = $('pSound').onclick = () => toggle('sound');
 $('optUnits').onclick = () => { S.units = S.units === 'mph' ? 'kmh' : 'mph'; saveSettings(); syncChips(); };
 $('goBtn').onclick = () => { if (!building) startRace(); };
 $('pResume').onclick = () => setPaused(false);
-$('pRestart').onclick = () => { setPaused(false); startRace(); };
-$('pMenu').onclick = () => toMenu();
+$('pSettings').onclick = () => pauseSettings(true); $('pSetBack').onclick = () => pauseSettings(false);
+$('pRestart').onclick = () => { if (building) return; setPaused(false); startRace(); };
+$('pMenu').onclick = () => { if (!building) toMenu(); };
 $('pPhoto').onclick = () => { photo = true; $('pause').hidden = true; $('photoHint').hidden = false; $('hud').classList.add('off'); const fw = veh.fwdFlat; photoCam.yaw = Math.atan2(fw.x, fw.z) + 2.4; photoCam.pitch = 0.2; photoCam.dist = 7.5; };
 $('rRetry').onclick = () => startRace();
 $('rNext').onclick = () => { if (isWVI()) S.stage = (S.stage + 1) % WVI.length; else if (isWV()) { if (++S.stage >= WV[S.county].stages.length) { S.stage = 0; S.county = (S.county + 1) % WV.length; } } else if (S.seed != null) S.seed = 10000 + Math.floor(Math.random() * 89999); else S.stage = (S.stage + 1) % LOCATIONS[S.loc].stages.length; saveSettings(); $('results').hidden = true; toMenu(); loadStage().then(() => startRace()); };
@@ -1109,7 +1189,8 @@ window.claude?.hot?.snapshot?.(() => ({ ...S }));
 
 async function start(data) {
   if (data && typeof data === 'object') for (const k of Object.keys(S)) if (k in data) S[k] = data[k];
-  if (!CARS[S.car]) S.car = 0; if (!LOCATIONS[S.loc]) S.loc = 0; if (!CAMS[S.cam]) S.cam = 0;
+  if (!CARS[S.car]) S.car = 0; if (!LOCATIONS[S.loc]) S.loc = 0; if (!CAMS[S.cam]) S.cam = 0; if (!VIEWS2D[S.cam2]) S.cam2 = 0; if (S.mode !== '2d') S.mode = '3d';
+  applyMode();
   $('modelInfo').textContent = `${countParameters(Object.keys(CLASSES), Object.keys(STYLES))} tuned values drive the physics: air density by altitude, quadratic and sideways aero drag, rolling resistance and loose-surface plowing, engine braking, turbo lag, active centre and limited-slip differentials, weight distribution, progressive springs, bump and rebound damping, anti-roll bars, Ackermann steering, toe and camber, tyre load sensitivity, relaxation, temperature and wear, loose road edges and ice or mud patches, brake bias, heat and fade, damage, and hill hold.`;
   bootProg(0.03, 'Loading West Virginia roads');
   await loadWVIndex();
@@ -1142,6 +1223,6 @@ async function start(data) {
   $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500);
   window.__apex = { world, get veh() { return veh; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
     advance(sec, draw = true) { manual = true; const n = Math.round(sec * 60); for (let i = 0; i < n; i++) tick(1 / 60, false); if (draw) tick(1 / 60, true); },
-    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, get race() { return race; }, initGPU };
+    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, initGPU };
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
