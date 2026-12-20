@@ -51,7 +51,8 @@
     <div class="looks"><button class="chip" id="lookPrev" aria-label="Previous look">◀</button><select id="lookSel" aria-label="Film look"></select><button class="chip" id="lookNext" aria-label="Next look">▶</button></div>
     <p style="color:var(--dim);font-size:13px;margin:6px 0 0">99 film styles from <a href="https://github.com/lemomo-ai/lemo-opuscar" target="_blank" rel="noopener" style="color:var(--ink)">Lemo-Opuscar</a> by Lemomo (LemoLab), adapted as a live filter (style docs CC BY-NC 4.0, code MIT). Off by default; ◀ ▶ step through them.</p>
     <div class="lbl">Camera</div>
-    <p style="color:var(--dim);font-size:13px;margin:0 0 8px">Now: <b id="camNow" style="color:var(--ink)"></b>. In a stage, Y on a controller, or V and Shift+V, step through all of them.</p>
+    <p style="color:var(--dim);font-size:13px;margin:0 0 8px">Now: <b id="camNow" style="color:var(--ink)"></b>. In a stage, Y on a controller, or V and Shift+V, step through all of them. 0 or Home, holding Y, or holding the CAM button goes straight back to the first view.</p>
+    <div class="chips"><button class="chip" id="firstView">Back to the first view</button></div>
     <div class="chips" id="camGroups"></div>
     <div class="chips counties" id="camList" style="margin-top:8px"></div>
     <div class="lbl">Stage generation</div>
@@ -71,10 +72,13 @@
     <div class="lbl">Driving model</div>
     <p id="modelInfo" style="color:var(--dim);font-size:13px;margin:0"></p>
     <p style="color:var(--dim);font-size:13px;margin:8px 0 0">Sound: every category has its own engine, built cylinder by cylinder in its real firing order (inline 3, 4, 5 and 6, flat-4, V6, cross-plane V8, V10, diesels and electric), ringing through its own exhaust. Tyres, stones, snow and wind are all made the same way, live, from what the car is doing.</p>
+    <div class="lbl">Reset</div>
+    <div class="chips"><button class="chip" id="resetAll">Reset all to default</button></div>
+    <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Puts every setting back as it was the first time you opened the game: rally, car, camera, graphics, sound, film look and controls. Best times, ghosts and downloaded stages are kept.</p>
     <div class="lbl">Controls</div>
     <div class="keys">
       <kbd>W / ↑</kbd><span>Throttle</span><kbd>S / ↓</kbd><span>Brake, hold to reverse</span><kbd>A D / ← →</kbd><span>Steer</span>
-      <kbd>Space</kbd><span>Handbrake</span><kbd>V or C / Shift</kbd><span>Next / previous camera (324 views in 3D; 2D has the same 324 plus 6 flat ones)</span><kbd>[ ]</kbd><span>Previous / next film style</span><kbd>T</kbd><span>Switch between 3D and 2D</span><kbd>R</kbd><span>Reset to road (+5 s)</span>
+      <kbd>Space</kbd><span>Handbrake</span><kbd>V or C / Shift</kbd><span>Next / previous camera (325 views in 3D, including the TV drone; 2D has the same 325 plus 6 flat ones</span><kbd>0 / Home</kbd><span>Back to the first view)</span><kbd>[ ]</kbd><span>Previous / next film style</span><kbd>T</kbd><span>Switch between 3D and 2D</span><kbd>R</kbd><span>Reset to road (+5 s)</span>
       <kbd>Esc / P</kbd><span>Pause</span><kbd>H</kbd><span>Hide the HUD</span><kbd>F</kbd><span>Show the frame rate</span><kbd>E / Q</kbd><span>Shift up / down (manual gears)</span><kbd>L</kbd><span>Headlights</span><kbd>I</kbd><span>Wipers</span><kbd>J</kbd><span>Change a punctured tyre (stopped)</span><kbd>B (hold)</kbd><span>Look back</span><kbd>K</kbd><span>Cutaway: see the cockpit, boot and engine bay</span><kbd>Controller</kbd><span>Left stick steer · RT accelerate · LT brake / reverse · B handbrake · A / X shift up / down · Y change view · right stick move camera · click right stick look back · RB headlights · LB wipers · D-pad down reset · D-pad up repair puncture · Menu pause · View hide HUD · D-pad left film style · D-pad right 2D / 3D</span><kbd>Replays</kbd><span>A pause · LT / RT rewind / forward · D-pad left / right slower / faster · B exit</span><kbd>Photo mode</kbd><span>Left stick move · right stick look · LT / RT down / up · LB / RB roll · X camera mode · Y reset camera · D-pad down cutaway · View show or hide help · B exit</span><kbd>Gamepad menus</kbd><span>D-pad/stick move, A select, B back, LB/RB tabs, Start drive</span>
     </div>
   </section>
@@ -126,6 +130,7 @@
 <script src="src/looks.js"></script>
 <script src="src/extras.js"></script>
 <script src="src/parts.js"></script>
+<script src="src/drone.js"></script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

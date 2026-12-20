@@ -109,6 +109,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 $('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+const drone = window.RallyDrone ? window.RallyDrone.create(THREE) : null; // the TV drone that follows the car
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
 scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
 const flat = new Flat2D(); // the camera for 2D mode
@@ -419,7 +420,8 @@ const input = {
         if (gt < 0.04) gt = 0; if (gb < 0.04) gb = 0; // resting triggers on some pads report a little pressure
         if (btn(1)) hb = true;                                   // B: handbrake
         if (pressed(0)) shiftGear(1); if (pressed(2)) shiftGear(-1); // A / X: shift up / down
-        if (pressed(3)) onKey('KeyC');                           // Y: change view
+        if (pressed(3)) onKey('KeyC');                           // Y: change view; hold it to go back to the first view
+        if (btn(3)) { this.yT = (this.yT || 0) + dt; if (this.yT > 0.7 && !this.yDone) { this.yDone = true; firstView(); } } else { this.yT = 0; this.yDone = false; }
         this.camX = dz(p.axes[2] || 0); this.camY = dz(p.axes[3] || 0); // right stick: move the camera
         this.lookBack = btn(11);                                 // click right stick: look back
         if (pressed(5)) onKey('KeyL');                           // RB: headlights
@@ -598,6 +600,10 @@ const rig = {
         camera.lookAt(p.x, p.y, p.z); fov = spec.fov || 45;
         break;
       }
+      case 'drone':
+        if (drone) { fov = drone.view(camera, { x: p.x, y: p.y, z: p.z, yaw: yawCar }); break; }
+        follow(_v2.set(p.x - dx * 10, p.y + 6, p.z - dz * 10), 3); camera.lookAt(p.x, p.y, p.z); fov = 50;
+        break;
       case 'top':
         follow(_v2.set(p.x, p.y + spec.h, p.z), 6, 6);
         camera.up.set(dx, 0, dz); camera.lookAt(p.x + dx * 0.01, p.y, p.z + dz * 0.01); camera.up.set(0, 1, 0);
@@ -678,7 +684,7 @@ function startRace() {
   $('hDelta').textContent = ''; $('hNotes').innerHTML = ''; lastNotesKey = '';
   for (const u of $('hProg').querySelectorAll('u')) u.remove();
   for (const s of world.splits) { const u = document.createElement('u'); u.style.left = ((s - world.startS) / (world.finishS - world.startS) * 100) + '%'; $('hProg').appendChild(u); }
-  $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · [ ] style · T 2D / 3D · R reset · Esc pause';
+  $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · 0 first view · [ ] style · T 2D / 3D · R reset · Esc pause';
   rig.init = false; flat.reset(); state = 'countdown'; cdT = 3.6; lastBeep = 4; paused = false;
   if (world.notes[0]) setTimeout(() => state === 'countdown' && audio.say('Stage ' + stageName() + '. ' + world.notes[0].text), 300);
 }
@@ -766,6 +772,18 @@ function setCam(i) {
   renderCams();
 }
 function stepCam(d) { if (!paused) setCam((is2D() ? S.v2 : S.cam) + d); }
+// back to the first view (Chase) in one go: 0 or Home on the keyboard, hold Y on a controller, hold the CAM button
+function firstView() { setCam(0); camTurn.yaw = 0; camTurn.pitch = 0; }
+// the drone flies during a run and in replays, and is hidden in its own view and on the flat map
+function flyDrone(dt) {
+  if (!drone) return;
+  const on = !isFlat() && !!veh && ['race', 'countdown', 'finished', 'replay'].includes(state);
+  if (!on) { drone.group.visible = false; drone.reset(); return; }
+  if (drone.group.parent !== scene) drone.attach(scene);
+  const fw = _v1.set(0, 0, 1).applyQuaternion(veh.q);
+  drone.update(dt, { x: veh.pos.x, y: veh.pos.y, z: veh.pos.z, yaw: Math.atan2(fw.x, fw.z) }, (x, z) => world.height(x, z));
+  drone.group.visible = !(state !== 'replay' && CAMS[camNow()] && CAMS[camNow()].t === 'drone');
+}
 function stepLook(d) {
   if (!Looks || paused) return;
   const n = Looks.list.length + 1, i = (Looks.list.findIndex(l => l.id === Looks.id) + 1 + d + n) % n - 1, l = Looks.list[i]; // wraps round, with Off between the last and the first
@@ -873,6 +891,7 @@ function onKey(code) {
     return;
   }
   if (code === 'KeyC' || code === 'KeyV') stepCam(input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1);
+  if ((code === 'Digit0' || code === 'Numpad0' || code === 'Home') && !paused) firstView();
   if (code === 'BracketRight') stepLook(1); if (code === 'BracketLeft') stepLook(-1);
   if (code === 'KeyR' && state === 'race' && !paused && !tyreT) resetCar(5);
   if (code === 'KeyK' && carMesh && carMesh.fromModel) showMsg('<small>NO CUTAWAY FOR THIS CAR</small>', 900);
@@ -1066,7 +1085,7 @@ function tick(dt, draw) {
       for (const w of veh.wheels) { w.vl = pose.speed; w.len = veh.rest - 0.13; w.contact = true; }
       veh.vel.copy(tmpV.set(0, 0, pose.speed).applyQuaternion(pose.q));
       syncCar(dt, pose.steer); wheelFx(dt, true);
-      replayCamera(dt);
+      flyDrone(dt); replayCamera(dt);
     }
   } else if (!paused && state !== 'boot') {
     // inputs for this frame
@@ -1128,6 +1147,7 @@ function tick(dt, draw) {
       }
     } else if (state === 'finished') finT += dt;
 
+    flyDrone(dt);
     // camera
     if (state === 'menu') {
       rig.orbit += dt * 0.12;
@@ -1399,7 +1419,17 @@ $('rReplay').onclick = () => startReplay();
 $('rMenu').onclick = () => toMenu();
 $('replayExit').onclick = () => endReplay();
 $('hPause').onclick = () => setPaused(true);
-$('hCam').onclick = () => onKey('KeyC');
+{ let camHold = 0, camLong = false; const hc = $('hCam');
+  hc.addEventListener('pointerdown', () => { camLong = false; clearTimeout(camHold); camHold = setTimeout(() => { camLong = true; firstView(); }, 650); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hc.addEventListener(ev, () => clearTimeout(camHold));
+  hc.onclick = () => { if (camLong) { camLong = false; return; } onKey('KeyC'); }; }
+// Settings > Reset: everything back as it was the first time the game opened (best times, ghosts and downloaded data stay)
+$('resetAll').onclick = () => {
+  if (!confirm('Reset every setting to its default? Your best times, ghosts and downloaded stages are kept.')) return;
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('apexrally.') && !/^apexrally\.(best\.|ghostKeys|offline)/.test(k)) localStorage.removeItem(k); } catch (e) {}
+  location.reload();
+};
+$('firstView').onclick = () => { firstView(); renderCams(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'race' || state === 'countdown')) setPaused(true); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); });
 

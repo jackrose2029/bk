@@ -1,4 +1,4 @@
-// 324 camera views: the 4 classics plus chase variants, onboard mounts, fixed-angle "TV" orbits,
+// 325 camera views: the 4 classics plus chase variants, onboard mounts, fixed-angle "TV" orbits,
 // helicopters, top-down and trackside directors. Positions for onboard mounts are in car space
 // (x left, y up, z forward, origin at the centre of gravity) and are worked out from each car's size.
 const LIFT = 0.07; // ride-height lift in car.js
@@ -106,5 +106,8 @@ for (const [h, hn] of [[90, 'very high'], [130, 'news chopper']]) for (const [ba
 for (const [h, n] of [[100, 'satellite'], [200, 'high satellite']]) add('Top-down', `Top-down ${n}`, { t: 'top', h });
 // more trackside directors: 5
 for (const [spacing, zoom, n] of [[110, 4.2, 'corner marshal'], [150, 7, 'photographer'], [70, 12, 'fans'], [220, 2.6, 'long lens'], [60, 6, 'hedge']]) add('Trackside', `Trackside ${n}`, { t: 'track', spacing, zoom });
+
+// the TV drone you can see from the other views; this one looks through its camera
+add('Drone', 'TV drone · its own camera', { t: 'drone' });
 
 export const CAM_GROUPS = ['Classic', 'Chase', 'Cinematic', 'Onboard', 'Cockpit', 'Orbit', 'Drone', 'Ground', 'Helicopter', 'Top-down', 'Trackside'];
