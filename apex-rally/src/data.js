@@ -132,6 +132,16 @@ LOCATIONS.push({ id: 'ri', name: 'Rhode Island', title: 'Real roads · 5 countie
   road: { base: '#968268', dark: '#655544', light: '#b9a68c' }, dust: '#ac9a80',
   mu: 0.78, B: 6, offMu: 0.55, rough: 0.05, bankK: 0, snowBank: 0, mountains: 180, fog: 0.9,
   sky: { t: 4, r: 1.35 }, time: 'morning', stages: [] });
+// Vermont: real county roads from OpenStreetMap; the Green Mountains, maple and birch woods, plenty of dirt roads
+LOCATIONS.push({ id: 'vt', name: 'Vermont', title: 'Real roads · 14 counties', real: true, dir: 'vt', surface: 'gravel', roadW: 5.6, len: [0, 0],
+  amp: 90, scale: 850, ridgeAmp: 40, detail: 2.6, smoothM: 22, maxGrade: 0.13, crests: 1.2, crestH: 1.1,
+  curves: { rmin: 25, rmax: 180, straight: 0.25, slen: 1, hairpin: 0.05 }, water: 0.12,
+  trees: { types: ['birch', 'oak', 'spruce', 'birch', 'pine', 'spruce'], density: 1.1, far: 0.8 }, rocks: 0.4,
+  grass: { density: 0.9, base: '#2a4a1c', tip: '#86a648' },
+  col: { g1: '#456e2a', g2: '#64823a', rock: '#74706a', verge: '#7a6e50', bed: '#5a5244' },
+  road: { base: '#94806a', dark: '#635444', light: '#b7a48a' }, dust: '#aa9880',
+  mu: 0.76, B: 6, offMu: 0.52, rough: 0.06, bankK: 0, snowBank: 0, mountains: 700, fog: 0.85,
+  sky: { t: 3, r: 1.3 }, time: 'morning', stages: [] });
 // Greenland: the roads in and around its towns, by municipality; rocky tundra, no trees, snow on the hills
 LOCATIONS.push({ id: 'gl', name: 'Greenland', title: 'Real roads · 6 municipalities', real: true, dir: 'gl', unit: 'Municipality', surface: 'gravel', roadW: 5.6, len: [0, 0],
   amp: 60, scale: 600, ridgeAmp: 34, detail: 3.0, smoothM: 20, maxGrade: 0.14, crests: 1.0, crestH: 1.0,
