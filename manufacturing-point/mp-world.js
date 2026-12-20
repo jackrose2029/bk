@@ -429,7 +429,7 @@ function hall(p){if(p.bld&&BLD[p.bld])return BLD[p.bld](p);const [cx,cz]=p.pos,[
  }
  // labels
  const el=document.createElement('div');el.className='lbl';el.style.setProperty('--c',p.color);el.innerHTML=`<span class="dot"></span><b>${p.code}</b>${p.short}<small></small>`;el.addEventListener('click',e=>{e.stopPropagation();SIM.selectPlant(p.id);});
- const lb=new CSS2DObject(el);lb.position.set(cx,(p.lab?11:15.5)+(p.y||0),cz);scene.add(lb);WS.plants[p.id]={g,cx,cz,y:p.y||0,L,Wd,lb,el,lab:!!p.lab};
+ const lb=new CSS2DObject(el);lb.position.set(cx,(p.lab?11:15.5)+(p.y||0),cz);scene.add(lb);lb.visible=false;WS.plants[p.id]={g,cx,cz,y:p.y||0,L,Wd,lb,el,lab:!!p.lab};
  // walls collision AABBs (gaps at end doors and front centre)
  if(!p.lab){WS.aabb.push([cx-L/2,cz-Wd/2-.5,cx+L/2,cz-Wd/2+.1],[cx-L/2,cz+Wd/2,cx-2.5,cz+Wd/2+.6],[cx+2.5,cz+Wd/2,cx+L/2,cz+Wd/2+.6]);for(const s of [-1,1]){const x=cx+s*L/2;WS.aabb.push([x-.4,cz-Wd/2,x+.4,cz-3.2],[x-.4,cz+3.2,x+.4,cz+Wd/2]);}}
  else WS.aabb.push([cx-L/2,cz-Wd/2-.3,cx+L/2,cz-Wd/2+.3],[cx-L/2-.3,cz-Wd/2,cx-L/2+.3,cz+Wd/2],[cx+L/2-.3,cz-Wd/2,cx+L/2+.3,cz+Wd/2],[cx-L/2,cz+Wd/2-.2,cx-2,cz+Wd/2+.2],[cx+2,cz+Wd/2-.2,cx+L/2,cz+Wd/2+.2]);
@@ -523,7 +523,7 @@ let w_hb=null;function placeStations(p){const P=WS.plants[p.id];const hp=p.id===
   if(!p.lab&&!d.fw)hazardBorder(g,fw,fd-.6,fcz-.1);
   const lamps=andon(g,inline?fw/2-.3:3.7,inline?-1.6:1.9,inline?2.4:2.7);const lock=disconnect(g,inline?-fw/2+.3:-3.8,inline?-1.6:1.6);
   const hb=mk(G.box(fw,h+.6,fd),M.hit,g,0,(h+.6)/2,fcz);hb.castShadow=false;hb.receiveShadow=false;hb.userData.keep=true;hb.userData.st=d.id;hb.layers.set(1);WS.hit.push(hb);w_hb=hb;
-  const el=document.createElement('div');el.className='lbl st';el.textContent=`${d.id} · ${d.n}`;el.addEventListener('click',e=>{e.stopPropagation();SIM.select(d.id);});const lb=new CSS2DObject(el);lb.position.set(0,h+.9,fcz);g.add(lb);
+  const el=document.createElement('div');el.className='lbl st';el.textContent=`${d.id} · ${d.n}`;el.addEventListener('click',e=>{e.stopPropagation();SIM.select(d.id);});const lb=new CSS2DObject(el);lb.position.set(0,h+.9,fcz);g.add(lb);lb.visible=false;
   WS.st[d.id]={g,b,lamps,lock,lb,el,k:0,h,fcz,v:'STOP',hb:w_hb};g.updateMatrixWorld(true);
   if(!hp&&!p.lab){try{const o=PFX.decorate({pid:p.id},d,g);if(o)PFL.push({id:d.id,g,o});}catch(e){console.warn('plantfx',d.id,e);}}
   if(!p.lab||d.id!=='Q5'){const wpos=new THREE.Vector3(0,0,fcz);g.localToWorld(wpos);if(d.id!=='Q5')WS.aabb.push([wpos.x-fw/2+.3,wpos.z-fd/2+.3,wpos.x+fw/2-.3,wpos.z+fd/2-.3,(d.at&&d.at[2])||0]);}
@@ -726,8 +726,8 @@ const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();ray.layers.enable(1);let
 function pick(cx,cy){const r=renderer.domElement.getBoundingClientRect();ndc.set((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);const h=ray.intersectObjects(WS.hit,false)[0];return h?h.object.userData.st:null;}
 renderer.domElement.addEventListener('click',e=>{
  if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)return;const id=pick(e.clientX,e.clientY);if(id)SIM.select(id,true);});
-renderer.domElement.addEventListener('dblclick',e=>{if(mode==='walk')return;const id=pick(e.clientX,e.clientY);if(id)SIM.select(id,true);});
-const tip=$('#tip');function hoverAt(e){if(mode!=='orbit'||touch)return;const now=performance.now();if(now-hoverT<110||e.buttons)return;hoverT=now;const id=pick(e.clientX,e.clientY);if(POL)POL.hover(id);renderer.domElement.style.cursor=id?'pointer':'';
+renderer.domElement.addEventListener('pointerleave',()=>{if(WS.hovSt){WS.hovSt=null;labels();}});renderer.domElement.addEventListener('dblclick',e=>{if(mode==='walk')return;const id=pick(e.clientX,e.clientY);if(id)SIM.select(id,true);});
+const tip=$('#tip');function hoverAt(e){if(mode!=='orbit'||touch)return;const now=performance.now();if(now-hoverT<110||e.buttons)return;hoverT=now;const id=pick(e.clientX,e.clientY);if(POL)POL.hover(id);if(WS.hovSt!==(id||null)){WS.hovSt=id||null;labels();}renderer.domElement.style.cursor=id?'pointer':'';
  if(id){const s=SIM.st[id];tip.hidden=false;tip.textContent=`${id} · ${s.def.n} — ${({RUN:'running',IDLE:'idle',FAULT:'FAULT',LOTO:'locked out',STOP:'stopped',ESTOP:'E-stop'})[SIM.vis(id)]}`;tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+12)+'px';}else tip.hidden=true;}
 
 // ---------- selection ring ----------
@@ -788,8 +788,8 @@ function frame(){requestAnimationFrame(frame);const raw=(clock.update&&clock.upd
  vwAcc+=rdt;if(vwAcc>2){vwAcc=0;drawVW();}
  __b=performance.now();__F.lab+=__b-__a;__a=__b;const menu=(window.MPPHONE&&MPPHONE.isOpen())||!$('#modal').hidden||!!(window.QU&&QU.ovOpen&&QU.ovOpen());FR.menuN=menu?FR.menuN+1:0;const behind=!!(SS0.el&&!SS0.el.hidden);const skip=WS.qBusy||behind||(menu&&FR.menuN%6!==1);if(!skip)try{if(composer)composer.render(rdt);else renderer.render(scene,camera);}catch(e){console.warn(e);composer=null;}__F.rend+=performance.now()-__a;
  if(POL&&!skip)try{POL.after();}catch(e){}if(!skip||FR.menuN%6===1)labelR.render(scene,camera);window.KPC&&KPC.afterFrame&&KPC.afterFrame();}
-function labels(){const cp=camera.position;for(const id in WS.st){const w=WS.st[id];if(w.wp)tmpV.copy(w.wp);else w.g.getWorldPosition(tmpV);const d=tmpV.distanceTo(cp);const sel=SIM.selSt===id;w.lb.visible=SIM.kpTags==='all'?(mode!=='walk'?(sel||d<48):(d<14||sel)):sel;w.el.classList.toggle('sel',sel);}
- for(const pid in WS.plants){const P=WS.plants[pid];if(P.stub)continue;const d=Math.hypot(cp.x-P.cx,cp.z-P.cz);P.lb.visible=!!SIM.kpTags&&SIM.kpTags!=='off'&&!P.hidden&&mode!=='walk'&&(d>60||camera.position.y>40);const st=SIM.plantStatus(pid);P.el.querySelector('.dot').className='dot '+st;const o=SIM.oee(pid);P.el.querySelector('small').textContent=P.lab?'':'OEE '+(o.O*100).toFixed(0)+'%';}}
+function labels(){/* floating titles show only for the hovered or selected station and plant, unless Tags is set to plants or all */const cp=camera.position;const tags=SIM.kpTags;const hs=WS.hovSt&&SIM.st[WS.hovSt]?WS.hovSt:null;const hp=hs?(SIM.st[hs].def.plant||SIM.st[hs].pid||null):null;for(const id in WS.st){try{const w=WS.st[id];const sel=SIM.selSt===id,hov=hs===id;let near=false;if(tags==='all'){if(w.wp)tmpV.copy(w.wp);else w.g.getWorldPosition(tmpV);const d=tmpV.distanceTo(cp);near=mode!=='walk'?d<48:d<14;}w.lb.visible=sel||hov||near;w.el.classList.toggle('sel',sel);}catch(e){}}
+ for(const pid in WS.plants){try{const P=WS.plants[pid];if(P.stub)continue;const d=Math.hypot(cp.x-P.cx,cp.z-P.cz);const pick=pid===SIM.selPlant||pid===hp;P.lb.visible=!P.hidden&&(pick||(!!tags&&tags!=='off'&&mode!=='walk'&&(d>60||camera.position.y>40)));if(!P.lb.visible)continue;const st=SIM.plantStatus(pid);P.el.querySelector('.dot').className='dot '+st;const o=SIM.oee(pid);const sm=P.el.querySelector('small');if(sm)sm.textContent=P.lab?'':'OEE '+(o.O*100).toFixed(0)+'%';}catch(e){}}}
 
 addEventListener('resize',()=>{W=innerWidth;H=innerHeight;camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H);labelR.setSize(W,H);if(composer)composer.setSize(W,H);if(bloom)bloom.setSize(W,H);EMIT.forEach(e=>e.pts.material.uniforms.scale.value=H*renderer.getPixelRatio()*1.1);});
 
@@ -956,7 +956,7 @@ function kpSign1(p){const P=WS.plants[p.id];if(!P||!P.g||P.stub)return;try{const
 function kpSigns(){D.PLANTS.forEach(kpSign1);}
 KPSIGN.tick=day=>{const v=day>.6?.05:.05+(1-day/.6)*1.1;KPSIGN.mats.forEach(m=>m.emissiveIntensity=v);};
 const BLD={};
-function labelFor(p,cx,cz,y,h){const el=document.createElement('div');el.className='lbl';el.style.setProperty('--c',p.color);el.innerHTML=`<span class="dot"></span><b>${p.code}</b>${p.short}<small></small>`;el.addEventListener('click',e=>{e.stopPropagation();SIM.selectPlant(p.id);});const lb=new CSS2DObject(el);lb.position.set(cx,y+h,cz);scene.add(lb);return {lb,el};}
+function labelFor(p,cx,cz,y,h){const el=document.createElement('div');el.className='lbl';el.style.setProperty('--c',p.color);el.innerHTML=`<span class="dot"></span><b>${p.code}</b>${p.short}<small></small>`;el.addEventListener('click',e=>{e.stopPropagation();SIM.selectPlant(p.id);});const lb=new CSS2DObject(el);lb.position.set(cx,y+h,cz);scene.add(lb);lb.visible=false;return {lb,el};}
 function signPlate(g,t1,t2,x,y,z,w,ry,bg,fg){const m=mk(G.plane(w,w*.16),new THREE.MeshStandardMaterial({map:tex(signCanvas(t1,t2||'',bg||'#11181e',fg||'#ffcf1f',1280,205)),roughness:.6}),g,x,y,z,0,ry||0,0);m.castShadow=false;return m;}
 function reg(p,g,cx,cz,y,L,Wd,h){const {lb,el}=labelFor(p,cx,cz,y,h);WS.plants[p.id]={g,cx,cz,y,L,Wd,lb,el,lab:false,big:L>100||Wd>50};}
 // ---------- warehouse ----------
