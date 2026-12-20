@@ -587,6 +587,16 @@ export function buildCar(def, opts = {}) {
   for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 14), headMat); l.rotation.x = Math.PI / 2; l.position.set((k - 1.5) * W * 0.17, 0.02, 0.06); pod.add(l); }
   pod.position.set(0, H * 0.6, L / 2 - 0.15); pod.visible = false; model.add(pod);
 
+  // the rest of the rally build from the shared parts list (parts.js): only what this builder doesn't already fit
+  if (!opts.ghost && globalThis.RallyParts) {
+    const P = {
+      paint: plainPaint, trim, chrome: new THREE.MeshStandardMaterial({ color: '#cfd2d6', roughness: 0.2, metalness: 1 }), black: new THREE.MeshStandardMaterial({ color: '#0d0e10', roughness: 0.6, metalness: 0.2 }),
+      rubber: new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.95 }), glass, dark: new THREE.MeshStandardMaterial({ color: '#33363a', roughness: 0.5, metalness: 0.5 }),
+      head: new THREE.MeshStandardMaterial({ color: '#fff6e0', emissive: '#fff1d0', emissiveIntensity: 0.6 }), tail: new THREE.MeshStandardMaterial({ color: '#c0141b', roughness: 0.4 }),
+      white: new THREE.MeshStandardMaterial({ color: '#f2f2ee', roughness: 0.8 }), glow: new THREE.MeshStandardMaterial({ color: '#2a6cff', emissive: '#1a4cff', emissiveIntensity: 0.5 }),
+    };
+    try { globalThis.RallyParts.fit(THREE, { body: model, wheels: wheels.map(w => ({ group: w.pivot, spin: w.spin, x: w.pivot.position.x, z: w.pivot.position.z, r, w: tw, side: w.left ? 1 : -1 })), mat: n => P[n] || P.black, skip: RallyParts.APEX_HAS, seed: def.name, num: def.num, front: 1 }); } catch (e) { console.warn('rally parts', e); }
+  }
   // shift model so the centre of gravity sits between the axles at the origin
   const cogH = st.cogH || 0.47;
   // gravel-spec ride height: the body sits higher on its wheels; wheel centres stay where the physics puts them

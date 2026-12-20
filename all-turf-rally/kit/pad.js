@@ -80,6 +80,11 @@
   // the season of a "Seasons and weather" time grades the whole picture
   const GRADE = { spring: 'saturate(1.15) hue-rotate(-4deg)', summer: 'saturate(1.08) sepia(.12) brightness(1.03)', autumn: 'sepia(.28) saturate(1.35) hue-rotate(-14deg)', winter: 'saturate(.7) brightness(1.06) contrast(.96) hue-rotate(8deg)' };
   setInterval(() => { try { const c = A.X.canvas(), g = GRADE[A.job && A.job.Q && A.job.Q.season] || ''; if (c && c.style.filter !== g) c.style.filter = g; } catch (e) { /* not ready */ } }, 500);
+  // K: cutaway of every vehicle (shell hidden: cockpit, boot and engine bay show). Snow studs show on snow and ice.
+  let cut = false;
+  const bodies = () => { const l = []; try { const sc = A.X.scene(); if (sc) sc.traverse((q) => { if (q.userData && q.userData.rallyParts) l.push(q); }); } catch (e) { /* none */ } return l; };
+  G.addEventListener('keydown', (e) => { if (e.code !== 'KeyK' || e.repeat || e.ctrlKey || e.metaKey) return; cut = !cut; for (const b of bodies()) G.RallyParts.cutaway(b, cut); toast(cut ? 'Cutaway on: K again to close' : 'Cutaway off'); });
+  setInterval(() => { if (!G.RallyParts) return; let s = ''; try { s = String(A.X.surf() || '').toLowerCase(); } catch (e) { return; } const on = /snow|ice/.test(s); for (const b of bodies()) for (const m of b.userData.rallyStuds || []) m.visible = on; }, 2000);
   const prev = [];
   let last = performance.now();
   setInterval(() => {

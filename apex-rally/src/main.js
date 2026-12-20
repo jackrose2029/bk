@@ -247,6 +247,9 @@ function disposeObj(o) {
   o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
 }
 let lightsSet = null; // null: automatic
+let cutOn = false;
+// snow studs on the tyres for snow, ice and winter weather
+function setStuds() { if (!carMesh || !window.RallyParts) return; const l = LOCATIONS[S.loc], T = TIMES[timeId()] || {}; RallyParts.studs(carMesh.model, l.surface === 'snow' || !!l.ice || !!(T.wx && T.wx.snow) || T.season === 'winter'); }
 function updateHeadlights() {
   if (!carMesh) return;
   const on = lightsSet ?? nightLevel > 0.5;
@@ -271,7 +274,7 @@ function spawnCar() {
     l.target.position.set(x * 0.6, k === 2 ? -1.6 : -1.2, d.frontZ + 30);
     carMesh.root.add(l, l.target);
   });
-  updateHeadlights();
+  updateHeadlights(); cutOn = false; setStuds();
   if (world.T) placeAtStart();
 }
 function placeAtStart(idx = world.startIdx - 5) {
@@ -803,6 +806,7 @@ function padPhoto(p, pressed, dt, dz) {
   if (p.buttons[4]?.pressed) o.roll -= dt * 0.8; if (p.buttons[5]?.pressed) o.roll += dt * 0.8;
   if (pressed(2)) { o.free = !o.free; showMsg(`<small>${o.free ? 'FREE CAMERA' : 'ORBIT CAMERA'}</small>`, 900); }
   if (pressed(3)) photoReset();
+  if (pressed(13)) onKey('KeyK'); // D-pad down: cutaway
   if (pressed(8)) $('photoHint').hidden = !$('photoHint').hidden;
   if (pressed(1) || pressed(9)) onKey('Escape');
 }
@@ -833,6 +837,7 @@ function onKey(code) {
   if (code === 'KeyC' || code === 'KeyV') stepCam(input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1);
   if (code === 'BracketRight') stepLook(1); if (code === 'BracketLeft') stepLook(-1);
   if (code === 'KeyR' && state === 'race' && !paused && !tyreT) resetCar(5);
+  if (code === 'KeyK' && carMesh && window.RallyParts) { cutOn = !cutOn; RallyParts.cutaway(carMesh.model, cutOn); showMsg(`<small>CUTAWAY ${cutOn ? 'ON' : 'OFF'}</small>`, 900); }
   if (code === 'KeyE') shiftGear(1); if (code === 'KeyQ') shiftGear(-1);
   if (code === 'KeyL' && veh && !paused && state !== 'menu') { lightsSet = !(lightsSet ?? nightLevel > 0.5); updateHeadlights(); showMsg(`<small>HEADLIGHTS ${lightsSet ? 'ON' : 'OFF'}</small>`, 900); }
   if (code === 'KeyI' && !paused && state !== 'menu' && window.RallyExtras) RallyExtras.toggleWipers();
@@ -1243,6 +1248,7 @@ function renderStageList() {
     return `<button class="stg${S.seed == null && i === S.stage ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${n}</span><span class="m">${b ? 'Best ' + fmt(b.t) : 'Code ' + seed}</span></button>`;
   }).join('');
   $('seed').value = S.seed != null ? S.seed : '';
+  setStuds();
 }
 function renderTod() {
   const opts = [['auto', 'Rally default'], ...Object.entries(TIMES).map(([k, v]) => [k, v.label])];
