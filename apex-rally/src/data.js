@@ -222,6 +222,10 @@ LOCATIONS.push({ id: 'wvi', name: 'WV Interstates', title: '20 real runs · no s
   mu: 1.1, B: 11, offMu: 0.5, rough: 0.008, bankK: 0, snowBank: 0, mountains: 650, fog: 0.6,
   sky: { t: 3, r: 1.3 }, time: 'noon', stages: [] });
 // paved West Virginia stages swap in tarmac grip and colours
+// Charleston and Clendenin, West Virginia: real roads in the Kanawha valley from OpenStreetMap (same hills, trees and soil as West Virginia)
+{ const wv = LOCATIONS.find(l => l.id === 'wva');
+  LOCATIONS.push({ ...wv, id: 'chs', name: 'Charleston, WV', title: 'Real roads · up Hillcrest Drive East', dir: 'chs', unit: 'Area', surface: 'tarmac', time: 'morning', stages: [] });
+  LOCATIONS.push({ ...wv, id: 'cln', name: 'Clendenin, WV', title: 'Real roads · 25 courses', dir: 'cln', unit: 'Area', time: 'morning', stages: [] }); }
 export const WV_TARMAC = { surface: 'tarmac', road: { base: '#3f4043', dark: '#26272a', light: '#58595c', lines: 'center' }, dust: '#a0a0a0', mu: 1.08, B: 11, rough: 0.014, bankK: 3 };
 
 export const TIMES = {

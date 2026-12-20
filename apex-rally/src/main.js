@@ -68,6 +68,8 @@ const flatView = () => VIEWS2D[S.v2 - CAMS.length] || VIEWS2D[0];
 const camNow = () => isDrawn() ? S.v2 : S.cam;            // which of the shared views is on
 // new defaults (v2): a rally car rather than the motorhome, co-driver voice off, Low graphics. Applied once to saved settings too.
 if ((S.defv || 0) < 2) { S.defv = 2; S.voice = false; S.quality = 'low'; if (CARS[S.car]?.cls === 'rv' || !CARS[S.car]) S.car = 0; store.set('settings', S); }
+// v3: the default stage is the road from the Kanawha River up Hillcrest Drive East in Charleston, WV. Applied once to saved settings too.
+if ((S.defv || 0) < 3) { const i = LOCATIONS.findIndex(l => l.id === 'chs'); if (i >= 0) { S.defv = 3; S.loc = i; S.county = 0; S.stage = 0; S.seed = null; S.countyBy = { ...(S.countyBy || {}), chs: 0 }; store.set('settings', S); } }
 const saveSettings = () => store.set('settings', S);
 // film looks (Lemo-Opuscar): off by default, chosen in Settings
 const Looks = window.OpuscarLooks || null;
