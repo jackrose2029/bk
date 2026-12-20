@@ -81,3 +81,5 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{padding:7px 10px;
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pad button{min-height:58px;background:#fff;border:1.5px solid var(--line);font:750 23px/1 Archivo;text-align:center}.pad button:hover{border-color:var(--ink)}
 @media(max-height:560px){.pin>div{padding:14px 18px;gap:9px}.pad button{min-height:44px}}
 #hub-back{font-family:Archivo,sans-serif!important}
+
+#lookSel{min-height:42px;max-width:420px;width:100%;padding:8px 10px;border:1.5px solid var(--line);background:#fff;font-weight:600}#lookSel.rk-focus{outline:3px solid var(--go);outline-offset:2px}

@@ -1,4 +1,4 @@
-// AllTurfRally: 200 extra camera views for every engine, every vehicle and both games. Each is a line in a table: where the
+// AllTurfRally: 300 extra camera views for every engine, every vehicle and both games. Each is a line in a table: where the
 // camera sits, what it looks at, how it moves and how wide the lens is, measured in vehicle lengths and heights so a hoverboard
 // and a tank are both framed properly. Produced by Jack Orville Rose Jr
 (function (G) {
@@ -213,6 +213,115 @@ Corner of the sky, far|h=52 turn=0 tilt=45 f=36
 Corner of the sky, long lens|h=90 turn=0 tilt=50 f=12
 Toy box|h=44 turn=0 tilt=38 f=20
 Toy box, following|h=44 turn=1 tilt=38 f=20`);
+  // 100 more: cinematic chase, cockpit, more helicopters and drones, roadside spots and overheads
+  add('Cinematic', 'rig', `
+Cinematic, right shoulder|az=22 d=1.7 h=1.3 f=58 k=7 lag=2.4 ahead=5
+Cinematic, left shoulder|az=-22 d=1.7 h=1.3 f=58 k=7 lag=2.4 ahead=5
+Cinematic, low right|az=30 d=1.3 h=0.4 f=70 k=10 up=0.6 ahead=3
+Cinematic, low left|az=-30 d=1.3 h=0.4 f=70 k=10 up=0.6 ahead=3
+Cinematic, wide right|az=48 d=3 h=1.8 f=48 k=6 lag=1.8
+Cinematic, wide left|az=-48 d=3 h=1.8 f=48 k=6 lag=1.8
+Cinematic, telephoto chase|d=9 h=2 f=18 k=8 ahead=2
+Cinematic, telephoto low|d=8 h=0.5 f=20 k=8 up=0.6
+Cinematic, wide angle|d=0.9 h=1.2 f=100 k=11 ahead=3
+Cinematic, banking|d=2 h=1.5 f=64 k=7 lag=2.6 roll=0.9 ahead=3
+Cinematic, swing out|d=2.2 h=1.4 f=60 k=4 lag=1 ahead=2
+Cinematic, hard follow|d=1.5 h=1.2 f=70 k=30 lag=30 ahead=3
+Cinematic, floating|d=2.6 h=2.2 f=56 k=2 lag=1.1 bob=0.5
+Cinematic, breathing|d=2 h=1.6 f=62 k=8 breathe=0.7
+Cinematic, rising|d=2.2 h=2 f=60 k=7 surge=0.6
+Cinematic, side swing|weave=30 wrate=0.5 d=2 h=1.3 f=60 k=8
+Cinematic, three quarter front left|az=-150 d=2.4 h=1.2 f=52 k=8
+Cinematic, three quarter front right|az=150 d=2.4 h=1.2 f=52 k=8
+Cinematic, chase from above|d=2.4 h=4.4 f=58 k=7 ahead=6
+Cinematic, speed stretch wide|d=1.2 h=1.3 f=72 k=9 stretch=1 ahead=4`);
+  add('Cockpit', 'mount', `
+Driver's eyes|x=-0.18 z=0.02 y=0.82 pitch=-3 f=70
+Driver's eyes, wide|x=-0.18 z=0.02 y=0.82 pitch=-3 f=95
+Driver's eyes, narrow|x=-0.18 z=0.02 y=0.82 pitch=-2 f=52
+Co-driver's eyes|x=0.18 z=0.02 y=0.82 pitch=-3 f=72
+Helmet cam|x=-0.18 z=-0.02 y=0.88 pitch=-6 f=84
+Co-driver helmet cam|x=0.18 z=-0.02 y=0.88 yaw=8 pitch=-14 f=84
+Behind the seats|z=-0.22 y=0.86 pitch=-4 f=88
+Dash cam, facing the crew|z=0.22 y=0.78 yaw=180 pitch=-6 f=86
+Steering column|x=-0.18 z=0.12 y=0.62 yaw=180 pitch=12 f=78
+Footwell|x=-0.18 z=0.1 y=0.38 pitch=-8 f=90
+Left pillar, across the cabin|x=-0.4 z=0.16 y=0.9 yaw=140 pitch=-12 f=84
+Right pillar, across the cabin|x=0.4 z=0.16 y=0.9 yaw=-140 pitch=-12 f=84
+Rear window, looking forward|z=-0.32 y=0.95 pitch=-6 f=80
+Roof camera mast|z=0 y=1.7 pitch=-14 f=92
+Roof camera mast, looking back|z=0 y=1.7 yaw=180 pitch=-16 f=92
+Gear lever|z=-0.02 y=0.55 yaw=200 pitch=-30 f=88
+Mirror, inside|z=0.2 y=0.92 yaw=180 pitch=-4 f=70
+Left B-pillar, looking out|x=-0.45 z=-0.05 y=0.85 yaw=-70 f=76
+Right B-pillar, looking out|x=0.45 z=-0.05 y=0.85 yaw=70 f=76
+Bonnet badge|z=0.48 y=0.55 pitch=-2 f=76`);
+  add('Helicopter', 'rig', `
+Helicopter, behind and low|d=8 h=9 f=38 k=1.9 lag=0.8 bob=1.2 m=1
+Helicopter, behind and high|d=10 h=24 f=36 k=1.6 lag=0.7 bob=1.6 m=1
+Helicopter, left and high|az=-80 d=12 h=24 f=34 k=1.6 lag=0.7 bob=1.6 m=1
+Helicopter, right and high|az=80 d=12 h=24 f=34 k=1.6 lag=0.7 bob=1.6 m=1
+Helicopter, ahead and high|az=180 d=13 h=24 f=34 k=1.6 lag=0.7 bob=1.6 m=1
+Helicopter, rear left|az=-40 d=10 h=15 f=36 k=1.8 lag=0.8 bob=1.4 m=1
+Helicopter, rear right|az=40 d=10 h=15 f=36 k=1.8 lag=0.8 bob=1.4 m=1
+Helicopter, news chopper|d=20 h=46 f=22 k=1.3 lag=0.5 bob=2 m=1
+Helicopter, circling slow|spin=4 d=13 h=20 f=36 k=1.8 bob=1.6 m=1
+Helicopter, tight follow|d=5 h=7 f=50 k=2.6 lag=1.2 bob=0.8 m=1`);
+  add('Drone', 'rig', `
+Drone, low and fast|d=2 h=1.2 f=86 k=6 lag=3 roll=0.8
+Drone, chase high and wide|d=5.5 h=7 f=60 k=2.6 lag=1.2 bob=0.6
+Drone, left orbit|spin=10 d=4 h=3 f=58 k=6 bob=0.4
+Drone, right orbit|spin=-10 d=4 h=3 f=58 k=6 bob=0.4
+Drone, hovering ahead|az=180 d=5 h=3.2 f=56 k=3 lag=1.4 bob=0.5
+Drone, scouting ahead high|d=5 h=9 f=58 k=2.6 lag=1.2 ahead=24
+Drone, side by side left|az=-90 d=3 h=1.6 f=60 k=5 lag=2 bob=0.3
+Drone, side by side right|az=90 d=3 h=1.6 f=60 k=5 lag=2 bob=0.3
+Drone, pull back|d=4 h=3 f=56 k=3 breathe=1 bob=0.5
+Drone, treetop weave|d=5 h=10 f=54 k=2.6 lag=1.2 weave=40`);
+  add('Roadside TV', 'post', `
+Corner marshal|side=6.2 alt=1 h=1.7 ahead=1.4 size=3.4
+Photographer, crouching|side=4.8 alt=1 h=0.6 ahead=1.3 size=2.8
+Fans on the bank, left|side=-11 h=4 ahead=1.8 size=4.4
+Fans on the bank, right|side=11 h=4 ahead=1.8 size=4.4
+Long lens across the valley|side=40 alt=1 h=8 ahead=2.4 size=4
+Hedge, very close|side=3.4 alt=1 h=1 ahead=1.1 size=2.4
+Tree house|side=8 alt=1 h=9 ahead=1.8 size=4.6
+Water splash camera|side=4 alt=1 h=0.25 ahead=1.2 size=2.6
+Jump landing|side=7 alt=1 h=0.5 ahead=1.4 size=3.2
+Cable cam over the road|side=0 h=11 drift=6 ahead=2 size=5`);
+  add('Overhead', 'top', `
+Overhead, very close|h=9 turn=1 f=50
+Overhead, chase tilt|h=18 turn=1 tilt=30 lead=4 f=50
+Overhead, high tilt|h=40 turn=1 tilt=30 f=44
+Overhead, north up, tilted|h=28 turn=0 tilt=30 f=44
+Overhead, map view|h=200 turn=0 f=36
+Overhead, map view following|h=200 turn=1 f=36
+Overhead, seeing very far ahead|h=110 turn=1 lead=45 f=46
+Toy box, close|h=30 turn=0 tilt=38 f=20
+Toy box, chase|h=30 turn=1 tilt=38 f=20
+Overhead, slow spin|h=40 turn=1 spin=4 f=46`);
+  add('Chase', 'rig', `
+Chase, bumper height|d=1.3 h=0.7 f=70 k=10 ahead=2 up=0.7
+Chase, tall and close|d=1 h=2 f=72 k=10 ahead=2
+Chase, far and low|d=4 h=0.9 f=44 k=7 ahead=2
+Chase, medium wide|d=1.8 h=1.6 f=84 k=8 ahead=2
+Chase, medium narrow|d=3.6 h=1.8 f=38 k=8 ahead=2
+Chase, swinging|d=2 h=1.5 f=64 k=3 lag=1.2 ahead=2
+Chase, tight rigid|d=1.2 h=1.2 f=72 k=60 lag=60 ahead=2
+Chase, over the roof|d=1.4 h=2.4 f=66 k=9 ahead=8
+Chase, high and far|d=4 h=4.5 f=52 k=6 ahead=4
+Chase, lazy|d=2.4 h=1.8 f=60 k=1.8 lag=0.8 ahead=1`);
+  add('Angles', 'rig', `
+Left quarter, mid height|az=-60 d=2.2 h=1.6 f=54 k=8
+Right quarter, mid height|az=60 d=2.2 h=1.6 f=54 k=8
+Left quarter, long lens|az=-55 d=7 h=1.4 f=22 k=8
+Right quarter, long lens|az=55 d=7 h=1.4 f=22 k=8
+Left front, high|az=-130 d=2.4 h=3 f=52 k=8
+Right front, high|az=130 d=2.4 h=3 f=52 k=8
+Left side, wheel height|az=-90 d=1.8 h=0.3 f=62 k=11 up=0.5
+Right side, wheel height|az=90 d=1.8 h=0.3 f=62 k=11 up=0.5
+Head-on, low|az=180 d=2.2 h=0.5 f=56 k=9 up=0.6
+Head-on, long lens|az=180 d=12 h=1.2 f=12 k=9`);
   add('Film', 'cut', `
 Film, on board|set=1
 Film, roadside|set=2
@@ -223,7 +332,7 @@ Film, long takes|set=5 len=10
 Film, portraits|set=6
 Film, anything goes|set=7`);
   Kit.VIEWS = V; Kit.viewById = Object.fromEntries(V.map((v) => [v.id, v])); Kit.VIEW_GROUPS = [...new Set(V.map((v) => v.g))];
-  const SETS = { 1: (v) => v.g === 'On board', 2: (v) => v.g === 'Roadside TV', 3: (v) => ['Drone', 'Helicopter'].includes(v.g), 4: (v) => v.g === 'Low to the ground', 5: (v) => v.t === 'rig' || v.t === 'post', 6: (v) => ['Looking back', 'Orbit', 'Angles'].includes(v.g), 7: (v) => v.t !== 'cut' };
+  const SETS = { 1: (v) => v.g === 'On board', 2: (v) => v.g === 'Roadside TV', 3: (v) => ['Drone', 'Helicopter'].includes(v.g), 8: (v) => ['Cinematic', 'Cockpit'].includes(v.g), 4: (v) => v.g === 'Low to the ground', 5: (v) => v.t === 'rig' || v.t === 'post', 6: (v) => ['Looking back', 'Orbit', 'Angles'].includes(v.g), 7: (v) => v.t !== 'cut' };
 
   // ------------------------------------------------------------------ flying them. s: {x,y,z,yaw,v,L,W,H} on the ground; ground(x,z); road(metres ahead, sideways) -> [x,y,z]. Gives back the lens angle.
   const st = { id: '', t: 0, yaw: 0, p: null, post: null, side: 1, cut: null, cutT: 0, r: 0, dy: 0 };

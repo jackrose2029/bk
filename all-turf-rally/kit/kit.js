@@ -51,7 +51,12 @@
   // o: { root() -> active menu element or null, back(), start(), x(), y(), tabs: css of tab strips, sel: css of things to focus, cls: focus class, keys: handle the keyboard too, sound(), onFocus(el), busy() }
   const navs = []; let prevBtns = [], lastDir = '', holdT = 0, polling = false;
   const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected !== false); } catch (e) { return []; } };
-  const pickPad = () => { const l = pads(); return l.find((p) => p.mapping === 'standard') || l[0] || null; }; Kit.pad = pickPad;
+  // every connected controller counts: some systems list a phantom or virtual pad first (Steam, DS4Windows), so buttons are
+  // merged from all of them and each stick reads whichever pad is pushed furthest
+  const pickPad = () => { const l = pads(); if (l.length < 2) return l[0] || null; const std = l.filter((p) => p.mapping === 'standard'), use = std.length ? std : l, n = Math.max(...use.map((p) => p.buttons.length)), m = Math.max(...use.map((p) => p.axes.length)), b = [], a = [];
+    for (let i = 0; i < n; i++) { let pr = false, v = 0; for (const p of use) { const q = p.buttons[i]; if (q) { pr = pr || q.pressed; v = Math.max(v, q.value || 0); } } b.push({ pressed: pr, touched: pr, value: v }); }
+    for (let i = 0; i < m; i++) { let v = 0; for (const p of use) { const q = p.axes[i] || 0; if (Math.abs(q) > Math.abs(v)) v = q; } a.push(v); }
+    const f = use[0]; return { id: f.id, index: f.index, connected: true, mapping: f.mapping, timestamp: Math.max(...use.map((p) => p.timestamp || 0)), buttons: b, axes: a, vibrationActuator: f.vibrationActuator }; }; Kit.pad = pickPad;
   const keyOf = (e) => e.id ? '#' + e.id : [e.tagName, e.name || '', e.className.toString().replace(/\b(rk-fx|rk-focus|focus|sel|on|selected|active|pri)\b/g, '').trim(), ...[...e.attributes].filter((a) => a.name.startsWith('data-')).map((a) => a.name + '=' + a.value), e.children.length > 3 ? '' : (e.textContent || '').trim().slice(0, 30)].join('|');
   class Nav {
     constructor(o) { this.o = Object.assign({ cls: 'rk-focus', sel: 'button:not([disabled]),a[href],input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea,summary,[tabindex]:not([tabindex="-1"])' }, o); this.cur = null; this.key = ''; this.rect = null; this.used = false; navs.unshift(this); if (!polling) { polling = true; requestAnimationFrame(poll); addEventListener('keydown', onKey); } }
@@ -81,7 +86,7 @@
   const live = () => navs.find((n) => { if (n.off) return false; const r = n.o.root(); return r && (!n.o.busy || !n.o.busy()); });
   function poll() {
     requestAnimationFrame(poll); const g = pickPad(); const n = live(); if (n) { const r = n.o.root(); if (n.cur && !r.contains(n.cur) || !n.cur && (n.used || g)) n.keep(r); else if (n.root !== r && n.cur) n.keep(r); } if (!g) { prevBtns = []; return; }
-    const now = performance.now(), b = (i) => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)), hit = {}; for (let i = 0; i < g.buttons.length; i++) { const p = b(i); if (p && prevBtns[i] === false) hit[i] = true; prevBtns[i] = p; }
+    const now = performance.now(), b = (i) => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > 0.5)), hit = {}; for (let i = 0; i < g.buttons.length; i++) { const p = b(i); if (p && prevBtns[i] !== true) hit[i] = true; prevBtns[i] = p; }
     if (!n) { lastDir = ''; return; }
     const ax = g.axes[0] || 0, ay = g.axes[1] || 0; let d = ''; if (b(14) || ax < -0.55) d = 'l'; else if (b(15) || ax > 0.55) d = 'r'; else if (b(12) || ay < -0.55) d = 'u'; else if (b(13) || ay > 0.55) d = 'd';
     if (d && (d !== lastDir || now > holdT)) { holdT = now + (d !== lastDir ? 340 : 110); n.used = true; n.move(d === 'l' ? -1 : d === 'r' ? 1 : 0, d === 'u' ? -1 : d === 'd' ? 1 : 0); } lastDir = d;

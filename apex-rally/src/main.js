@@ -54,10 +54,15 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('apexrally.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('apexrally.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
-const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', cam: 0 }, store.get('settings', {}));
+const S = Object.assign({ renderer: 'webgpu', loc: 0, stage: 0, county: 19, seed: null, time: 'auto', car: 0, quality: 'low', voice: false, sound: true, units: 'kmh', cam: 0, look: 'off' }, store.get('settings', {}));
 // new defaults (v2): a rally car rather than the motorhome, co-driver voice off, Low graphics. Applied once to saved settings too.
 if ((S.defv || 0) < 2) { S.defv = 2; S.voice = false; S.quality = 'low'; if (CARS[S.car]?.cls === 'rv' || !CARS[S.car]) S.car = 0; store.set('settings', S); }
 const saveSettings = () => store.set('settings', S);
+// film looks (Lemo-Opuscar): off by default, chosen in Settings
+const Looks = window.OpuscarLooks || null;
+function renderLooks() { const sel = $('lookSel'); if (!sel || !Looks) return; if (!sel.options.length) sel.innerHTML = '<option value="off">Off</option>' + Looks.list.map((l) => `<option value="${l.id}">${String(l.num).padStart(2, '0')} · ${l.name}</option>`).join(''); sel.value = Looks.id || 'off'; }
+function useLook(id) { if (!Looks) return; S.look = Looks.set(id) || 'off'; saveSettings(); renderLooks(); }
+if (Looks) { Looks.set(S.look); $('lookSel').addEventListener('change', (e) => useLook(e.target.value)); $('lookPrev').onclick = () => { Looks.step(-1); useLook(Looks.id); }; $('lookNext').onclick = () => { Looks.step(1); useLook(Looks.id); }; }
 const isTouch = matchMedia('(pointer:coarse)').matches;
 const timeKey = () => S.time === 'auto' ? LOCATIONS[S.loc].time : S.time;
 
@@ -941,6 +946,7 @@ function tick(dt, draw) {
 
   if (!draw) return;
   pipeline.render();
+  Looks && Looks.frame(renderer.domElement); // Lemo-Opuscar film look, drawn over the frame just rendered
 
   // adaptive resolution: hold frame rate by trading pixels
   ftAcc += dt; ftN++; adaptT += dt;
@@ -982,7 +988,7 @@ renderer.domElement.addEventListener('pointerup', ptrUp); renderer.domElement.ad
 renderer.domElement.addEventListener('wheel', e => { if (!photo) return; e.preventDefault(); photoCam.dist = clamp(photoCam.dist * (1 + Math.sign(e.deltaY) * 0.08), 3, 40); }, { passive: false });
 
 // ---------------- menu ----------------
-function renderMenu() { renderCams(); renderLocs(); renderStageList(); renderTod(); renderCls(); renderCars(); renderStats(); renderQ(); syncChips(); renderSelInfo(); }
+function renderMenu() { renderLooks(); renderCams(); renderLocs(); renderStageList(); renderTod(); renderCls(); renderCars(); renderStats(); renderQ(); syncChips(); renderSelInfo(); }
 function renderLocs() {
   $('locList').innerHTML = LOCATIONS.map((l, i) => (l.real === true && !WV) || (l.real === 'interstate' && !WVI) ? '' : `<button class="loc${i === S.loc ? ' on' : ''}" data-i="${i}"><i style="background:${l.road.base}"></i><b>${l.name}</b><small>${l.title}</small></button>`).join('');
 }

@@ -91,6 +91,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .padf{outline:3px solid var(--acc)!important;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,90,31,.25)}
 .padhint{color:var(--ink)!important;font-size:13px!important;background:rgba(255,90,31,.16);border:1px solid rgba(255,90,31,.4);border-radius:8px;padding:6px 10px;margin-top:8px!important}
 @media (max-width:700px){#menu header .padhint{display:block}}
+.looks{display:flex;gap:6px;align-items:center}.looks select{flex:1;min-height:40px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 10px;font:15px Barlow,sans-serif}.looks select option{background:#15171b;color:#f4f1ea}
 .ghostbtn{border:1px solid var(--line);border-radius:10px;padding:11px 18px;font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;min-height:48px}
 @media (max-width:700px){
   #menu{top:auto;height:62vh;width:100vw;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}
@@ -124,6 +125,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <div class="chips" id="rendRow"></div>
     <p id="rendInfo" style="color:var(--dim);font-size:13px;margin:6px 0 0"></p>
     <p style="color:var(--dim);font-size:13px;margin:4px 0 0">Changing the renderer reloads the page. Press F while driving to see the frame rate.</p>
+    <div class="lbl">Film look</div>
+    <div class="looks"><button class="chip" id="lookPrev" aria-label="Previous look">◀</button><select id="lookSel" aria-label="Film look"></select><button class="chip" id="lookNext" aria-label="Next look">▶</button></div>
+    <p style="color:var(--dim);font-size:13px;margin:6px 0 0">99 film styles from <a href="https://github.com/lemomo-ai/lemo-opuscar" target="_blank" rel="noopener" style="color:var(--ink)">Lemo-Opuscar</a> by Lemomo (LemoLab), adapted as a live filter (style docs CC BY-NC 4.0, code MIT). Off by default; ◀ ▶ step through them.</p>
     <div class="lbl">Camera</div>
     <p style="color:var(--dim);font-size:13px;margin:0 0 8px">Now: <b id="camNow" style="color:var(--ink)"></b>. In a stage, V, C, the CAM button or Select on a controller cycles through all of them, Shift+V goes back.</p>
     <div class="chips" id="camGroups"></div>
@@ -274,6 +278,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 <div id="photoHint" class="hbox" hidden>Photo mode · drag to orbit · scroll or pinch to zoom · Esc to return</div>
 <div id="replayBar" class="hbox" hidden><b>REPLAY</b><span id="replayCam" style="color:var(--dim);font-size:14px">Trackside</span><button class="chip" id="replayExit">Done</button></div>
 
+<script src="src/looks.js"></script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

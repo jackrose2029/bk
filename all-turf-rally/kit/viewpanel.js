@@ -21,7 +21,13 @@
   const step = (d) => { const l = all(), i = l.indexOf(idNow()); use(l[(i + d + l.length) % l.length]); };
   Kit.viewDims = () => { try { return A.dims(X.vid()); } catch (e) { return null; } };
   // a chosen starting view is put on as each race begins
-  let scene = null; setInterval(() => { if (A.idle) return; let st, sc; try { st = X.state(); sc = X.scene(); } catch (e) { return; } if (sc !== scene && (st.counting || st.live)) { scene = sc; const v = A.opt && A.opt.view; if (v) use(v, true); } btn.style.display = st.paused ? 'block' : 'none'; if (!racing() && box) close(); }, 250);
+  // helicopter and overhead views: the timer and the corner calls move to the bottom left, out of the way of the road ahead
+  const HELI_CSS = { s: 'body.atr-heli .h-tl{top:auto!important;bottom:232px!important;left:22px!important}body.atr-heli #rkNx{bottom:122px}',
+    w: 'body.atr-heli .h-timer{position:fixed!important;left:16px!important;bottom:162px!important;top:auto!important;background:rgba(8,12,15,.78);border-radius:8px;padding:6px 14px;z-index:21}body.atr-heli .h-split{position:fixed!important;left:16px!important;bottom:224px!important;top:auto!important;right:auto!important;transform:none!important}body.atr-heli #rkNx{bottom:62px}',
+    o: 'body.atr-heli .hud-time{position:fixed!important;left:16px!important;bottom:262px!important;top:auto!important;transform:none!important;background:rgba(8,12,15,.78);border-radius:8px;padding:6px 14px;z-index:21}body.atr-heli .hud-notes{position:fixed!important;left:16px!important;bottom:330px!important;top:auto!important;transform:none!important}body.atr-heli #rkNx{bottom:156px}' }[E] || '';
+  const hc = D.createElement('style'); hc.textContent = HELI_CSS + 'body.atr-heli #rkNx{left:16px!important;right:auto!important;top:auto!important;transform:none!important;transform-origin:left bottom}'; D.head.appendChild(hc);
+  const heli = () => { const id = idNow(); return id[0] === 'x' && /^(Helicopter|Overhead)$/.test((Kit.viewById[id.slice(2)] || {}).g || ''); };
+  let scene = null; setInterval(() => { try { D.body.classList.toggle('atr-heli', racing() && heli()); } catch (e) { /* next time */ } if (A.idle) return; let st, sc; try { st = X.state(); sc = X.scene(); } catch (e) { return; } if (sc !== scene && (st.counting || st.live)) { scene = sc; const v = A.opt && A.opt.view; if (v) use(v, true); } btn.style.display = st.paused ? 'block' : 'none'; if (!racing() && box) close(); }, 250);
 
   // ------------------------------------------------------------------ the list itself
   const css = D.createElement('style'); css.textContent = `#atr-vb{position:fixed;right:18px;bottom:18px;z-index:70;display:none;background:#f3f5ee;color:#0d1b2e;border:2px solid #0d1b2e;font:700 16px Archivo,system-ui,sans-serif;padding:11px 18px;cursor:pointer}
