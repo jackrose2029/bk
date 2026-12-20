@@ -12,7 +12,7 @@ const load=()=>{try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){
 const demos=()=>{try{return JSON.parse(localStorage.getItem(DK)||'[]')}catch(e){return []}};
 const saveDemos=a=>{try{localStorage.setItem(DK,JSON.stringify(a))}catch(e){}};
 // single start: God mode (campaign modes removed)
-$('#kp-ll').onclick=()=>{if(window.__mpPrebuilt){rebootTo('go=ll');return;}KPC.mode='ll';document.body.classList.add('ty-on');$('#kp-start').hidden=true;import('./ll.js?v=12').then(()=>window.KPLessons.start(window.__lld)).catch(e=>{alert('Lessons Learned failed to load: '+e.message);location.href=location.pathname;});};
+$('#kp-ll').onclick=()=>{if(window.__mpPrebuilt){rebootTo('go=ll');return;}KPC.mode='ll';document.body.classList.add('ty-on');$('#kp-start').hidden=true;import('./ll.js?v=13').then(()=>window.KPLessons.start(window.__lld)).catch(e=>{alert('Lessons Learned failed to load: '+e.message);location.href=location.pathname;});};
 $('#kp-ty').onclick=()=>{if(window.__mpPrebuilt){rebootTo('go=ty');return;}KPC.mode='tycoon';document.body.classList.add('ty-on');$('#kp-start').hidden=true;import('./tycoon.js?v=5').then(()=>window.KPTycoon.start()).catch(e=>{alert('Tycoon mode failed to load: '+e.message);location.reload();});};
 
 // ---- Campuses: Master Campus (every site) or a single-plant campus; Lessons Learned "run this plant" uses the same path ----
@@ -47,7 +47,7 @@ $('#kp-key').onclick=()=>{if(window.__mpPrebuilt||!window.MPSetup){startGo();ret
  if(q.has('lld')){window.__lld=+q.get('lld');setTimeout(()=>$('#kp-ll').click(),50);}
  if(q.has('campus')){const c=q.get('campus');if(c==='master')setTimeout(()=>$('#kp-go').click(),0);else if(c==='qu'||def(c))setTimeout(()=>startSingle(c),0);}
  if(q.has('qu')){try{localStorage.setItem('qu.pending',JSON.stringify({id:q.get('qu')||'__cat',from:+(q.get('qf')||0)}));}catch(e){}}
- if(q.has('llp')&&def('llp')){startSingle('llp',{mode:'llp',pre:()=>import('./ll.js?v=12'),toast:'Running the campus from the demo — the same buildings, tanks and structures. Every station has live process tags, hazards and standards. The red-flagged station is where this case went wrong.'});}})();
+ if(q.has('llp')&&def('llp')){startSingle('llp',{mode:'llp',pre:()=>import('./ll.js?v=13'),toast:'Running the campus from the demo — the same buildings, tanks and structures. Every station has live process tags, hazards and standards. The red-flagged station is where this case went wrong.'});}})();
 // ---- hide unselected plants before geometry is merged ----
 KPC.hide=WS=>{if((KPC.mode!=='campaign'&&KPC.mode!=='llp'&&KPC.mode!=='campus'))return;for(const id in WS.plants){if(KPC.sel.has(id))continue;const P=WS.plants[id];P.hidden=true;if(P.g)P.g.visible=false;if(P.lb)P.lb.visible=false;}};
 // ---- campaign tabs, nav and catalog filters ----

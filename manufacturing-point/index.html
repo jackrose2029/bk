@@ -9,7 +9,7 @@
 <!-- Manufacturing Point Plant Simulator — Release 1.0 (official). Produced by Jack Orville Rose Jr. -->
 <meta charset="utf-8">
 <script>/* build stamp: if a newer build is on the server than this (possibly cached) page, reload once with a cache-busting query */
-window.MP_BUILD='2026-12-20-r44';window.MP_RELEASE='1.1.0';window.MP_UPDATED='2026-12-20T05:20:00Z';(function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||!j.build||j.build===window.MP_BUILD)return;var k='mp.reloadFor';if(sessionStorage.getItem(k)===j.build)return;sessionStorage.setItem(k,j.build);var u=new URL(location.href);u.searchParams.set('b',j.build);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
+window.MP_BUILD='2026-12-20-r45';window.MP_RELEASE='1.1.0';window.MP_UPDATED='2026-12-20T05:45:00Z';(function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j||!j.build||j.build===window.MP_BUILD)return;var k='mp.reloadFor';if(sessionStorage.getItem(k)===j.build)return;sessionStorage.setItem(k,j.build);var u=new URL(location.href);u.searchParams.set('b',j.build);location.replace(u.toString());}).catch(function(){});}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Manufacturing Point Plant Simulator</title>
 <meta name="description" content="Manufacturing Point: a 3D industrial campus simulator. Run production lines, answer alarms, explore over 2,000 stations and learn quality and safety with practice games and courses.">
@@ -180,12 +180,12 @@ body.estop #top{box-shadow:inset 0 -3px 0 var(--bad)}
 @media (prefers-reduced-motion:reduce){.dot.bad{animation:none}#panel,#nav,.toast{transition:none}}
 </style>
 <script defer src="ll-data.js"></script><script defer src="ql-data.js"></script>
-<script>/* Graphics engine. Auto uses WebGPU (Three.js r187 WebGPURenderer, gpu/*.js) when the browser has it and WebGL otherwise.
+<script>/* Graphics engine. Auto uses WebGL for now; WebGPU (Three.js r187 WebGPURenderer, gpu/*.js) is a beta you pick in the Engine menu or with ?gpu=webgpu.
  Choice: Engine menu, ?gpu=webgpu|webgl|auto, saved as mp.gpu. A browser whose WebGPU failed once is remembered (mp.gpu.bad) and uses WebGL. */
 (function(){var LS={};try{LS.p=localStorage.getItem('mp.gpu');LS.b=localStorage.getItem('mp.gpu.bad');}catch(e){}
 var q=new URLSearchParams(location.search).get('gpu');if(q&&!/^(auto|webgpu|webgl)$/.test(q))q=null;
 var pref=q||LS.p||'auto',has=!!(navigator.gpu&&window.isSecureContext),bad=LS.b===navigator.userAgent;
-var use=has&&!bad&&pref!=='webgl';
+var use=has&&!bad&&pref==='webgpu';   /* Auto stays on WebGL until WebGPU is proven on real devices */
 window.MP_GPU={pref:pref,want:use,api:use?'webgpu':'webgl',has:has,bad:bad};
 var B='./vendor/three-r187/build/',A='./vendor/three-r187/addons/',L='./vendor/libs/';
 var im={"three/webgpu":B+"three.webgpu.min.js","three/tsl":B+"three.tsl.min.js","three/addons/":A,"three/examples/jsm/":A,
@@ -198,7 +198,7 @@ else im["three"]=B+"three.module.min.js";
 document.write('<script type="importmap">'+JSON.stringify({imports:im})+'<\/script>');
 document.addEventListener('DOMContentLoaded',function(){var sel=document.getElementById('gpuSel');if(!sel)return;var G=window.MP_GPU;
  sel.value=G.pref;var run=G.api==='webgpu'?'WebGPU':'WebGL';
- sel.parentNode.title='Graphics engine — running '+run+(G.pref!=='webgl'&&G.api==='webgl'?(G.has?' (WebGPU failed on this browser)':' (this browser has no WebGPU)'):'')+'. Changing it reloads the page.';
+ sel.parentNode.title='Graphics engine — running '+run+(G.pref==='webgpu'&&G.api==='webgl'?(G.has?' (WebGPU failed on this browser)':' (this browser has no WebGPU)'):'')+'. Changing it reloads the page.';
  sel.addEventListener('change',function(){var v=sel.value;if(!confirm('Switch the graphics engine to '+sel.options[sel.selectedIndex].text+'? The page will reload.')){sel.value=G.pref;return;}
   try{localStorage.setItem('mp.gpu',v);if(v!=='webgl')localStorage.removeItem('mp.gpu.bad');}catch(e){}var u=new URL(location.href);u.searchParams.delete('gpu');location.replace(u.href);});
  var note;try{note=sessionStorage.getItem('mp.gpu.note');sessionStorage.removeItem('mp.gpu.note');}catch(e){}
@@ -217,7 +217,7 @@ document.addEventListener('DOMContentLoaded',function(){var sel=document.getElem
  <div id="kpis" class="kpis"></div>
  <div class="ctl">
   <div class="seg" role="group" aria-label="Simulation speed"><button data-act="speed" data-v="0" aria-label="Pause">❚❚</button><button data-act="speed" data-v="1" class="on">1×</button><button data-act="speed" data-v="5">5×</button><button data-act="speed" data-v="20">20×</button><button data-act="speed" data-v="60">60×</button><button data-act="skipShift" title="Skip ahead to the next shift change">⏭</button></div>
-  <label class="qsel" title="Render quality — [ and ] step down and up"><span>Render</span><select id="qSel" aria-label="Render quality"><option value="potato">Potato</option><option value="vlow">Very low</option><option value="low">Low</option><option value="high">High</option><option value="ultra">Ultra</option><option value="extreme">Extreme</option><option value="max">Maximum</option></select></label>   <label class="qsel gpu" title="Graphics engine"><span>Engine</span><select id="gpuSel" aria-label="Graphics engine"><option value="auto">Auto</option><option value="webgpu">WebGPU</option><option value="webgl">WebGL</option></select></label>
+  <label class="qsel" title="Render quality — [ and ] step down and up"><span>Render</span><select id="qSel" aria-label="Render quality"><option value="potato">Potato</option><option value="vlow">Very low</option><option value="low">Low</option><option value="high">High</option><option value="ultra">Ultra</option><option value="extreme">Extreme</option><option value="max">Maximum</option></select></label>   <label class="qsel gpu" title="Graphics engine"><span>Engine</span><select id="gpuSel" aria-label="Graphics engine"><option value="auto">Auto (WebGL)</option><option value="webgpu">WebGPU (beta)</option><option value="webgl">WebGL</option></select></label>
   <div class="seg" role="group" aria-label="Camera mode" id="modeSeg"><button data-act="mode" data-v="orbit" class="on">Orbit</button><button data-act="mode" data-v="walk">Walk</button><button data-act="mode" data-v="tour">Tour</button></div>
   <button id="startAll" class="btn ok sm" data-act="startall" hidden>Restart lines</button>
   <button id="estop" class="estop" data-act="estop" aria-label="Emergency stop">E-STOP</button>
@@ -297,16 +297,16 @@ body.kp-play #kp-modebtn{display:none}
 </div>
 <div id="kp-ctl"><button data-act="mkNav" data-v="-1" aria-label="Previous step">◀</button><button data-act="mkAuto" id="kp-auto">▶ Auto</button><button data-act="mkNav" data-v="1" aria-label="Next step">▶</button><button data-kpn="toggle" title="Narration on/off (N)">🔇 Narration</button><button data-kpn="voice" title="Change voice (Y)">🗣</button><button data-act="mkRec" id="kp-recbtn" title="Play the whole run and save it as a video">⏺ Export MP4</button><button data-act="mkStop">Exit</button></div><div id="kp-rec" hidden><span class="rd"></span><b id="kp-rec-t">Recording</b> <button data-act="mkRecStop">Cancel</button></div><button id="kp-hudtog">▾ Hide steps</button><button id="kp-modebtn" hidden>☰ Menu</button>
 <script>/* start-screen clicks made before the game code has loaded are remembered and replayed by mp-ready.js */
-(function(){var ids=['kp-go','kp-ty','kp-ll','kp-qu','kp-key'];document.addEventListener('click',function(e){if(window.__mpReady)return;var b=e.target.closest&&e.target.closest('button');if(!b||ids.indexOf(b.id)<0)return;e.preventDefault();e.stopImmediatePropagation();if(b.id==='kp-ll'){window.__llEarly=true;var st=document.getElementById('kp-start');document.body.classList.add('ty-on');st.hidden=true;(function w(){if(!window.LLDATA||!window.QLDATA)return setTimeout(w,30);import('./ll.js?v=12').then(function(){window.KPLessons.start(window.__lld);}).catch(function(err){alert('Lessons Learned failed to load: '+err.message);location.href=location.pathname;});})();return;}window.__startQ=b.id;document.querySelectorAll('#kp-start .mp-wait').forEach(function(x){x.classList.remove('mp-wait');});b.classList.add('mp-wait');},true);})();</script>
-<script defer src="mp-start.js?v=8"></script>
+(function(){var ids=['kp-go','kp-ty','kp-ll','kp-qu','kp-key'];document.addEventListener('click',function(e){if(window.__mpReady)return;var b=e.target.closest&&e.target.closest('button');if(!b||ids.indexOf(b.id)<0)return;e.preventDefault();e.stopImmediatePropagation();if(b.id==='kp-ll'){window.__llEarly=true;var st=document.getElementById('kp-start');document.body.classList.add('ty-on');st.hidden=true;(function w(){if(!window.LLDATA||!window.QLDATA)return setTimeout(w,30);import('./ll.js?v=13').then(function(){window.KPLessons.start(window.__lld);}).catch(function(err){alert('Lessons Learned failed to load: '+err.message);location.href=location.pathname;});})();return;}window.__startQ=b.id;document.querySelectorAll('#kp-start .mp-wait').forEach(function(x){x.classList.remove('mp-wait');});b.classList.add('mp-wait');},true);})();</script>
+<script defer src="mp-start.js?v=9"></script>
 
 <script defer src="ui-polish.js?v=9"></script>
 <script defer src="learn-data.js"></script><script defer src="learn.js?v=3"></script><script defer src="host.js"></script><script defer src="narr.js?v=8"></script>
 <script defer src="qu.js?v=26"></script>
 <script defer src="mp-panels.js?v=1"></script><script defer src="mp-sound.js?v=1"></script>
-<script defer src="mp-setup.js?v=8"></script>
-<script defer src="mp-ready.js?v=6"></script>
-<script type="module" src="mp-world.js?v=15"></script>
+<script defer src="mp-setup.js?v=9"></script>
+<script defer src="mp-ready.js?v=7"></script>
+<script type="module" src="mp-world.js?v=16"></script>
 <script defer src="mp-improve.js?v=2"></script>
 <div id="lastUpdateStamp" style="position:fixed;right:6px;bottom:4px;font-size:8pt;line-height:1.2;color:#777;background:transparent;border-radius:0;z-index:2147483647;pointer-events:none;user-select:none;margin:0;padding:0">Last updated: 2026-12-04 20:38 EST</div>
 <div id="jorj-credit" style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2147483000;font:12px/1.2 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:10px;pointer-events:none;transition:opacity 1.5s;opacity:.9">Produced by Jack Orville Rose Jr</div>
