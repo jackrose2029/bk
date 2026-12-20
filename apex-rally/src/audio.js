@@ -101,10 +101,10 @@ class RoadProc extends AudioWorkletProcessor {
       let y = this.r2 * tar * v * 0.55;
       // gravel crunch: many tiny resonant clicks
       if (rnd(this.seed) < rate) { const sn = snow > 0.5; this.cl.push({ t: 0, f: (sn ? 900 : 1500) + rnd(this.seed) * (sn ? 1500 : 4200), a: (0.08 + rnd(this.seed) * 0.25) * (sn ? 0.6 : 1), d: sn ? 0.004 : 0.0025 + rnd(this.seed) * 0.003 }); }
-      if (rnd(this.seed) < ping) this.cl.push({ t: 0, f: 2200 + rnd(this.seed) * 1600, a: 0.35, d: 0.05 });
+      
       for (let k = this.cl.length - 1; k >= 0; k--) {
         const c = this.cl[k], t = c.t / SR;
-        y += Math.sin(6.2832 * c.f * t) * Math.exp(-t / c.d) * c.a;
+        y += (rnd(this.seed) * 2 - 1) * Math.exp(-t / c.d) * c.a * 0.7;
         if (++c.t > c.d * SR * 6) this.cl.splice(k, 1);
       }
       if (this.cl.length > 160) this.cl.splice(0, this.cl.length - 160);
@@ -121,7 +121,7 @@ class RoadProc extends AudioWorkletProcessor {
       this.q1 += 0.25 * (w - this.q1); y += (w - this.q1) * br * v * 0.12;
       const squeal = br * Math.max(0, 1 - sp / 9) * (sp > 0.6 ? 1 : 0);
       this.bs += 4100 * 6.2832 / SR; if (this.bs > 6.2832) this.bs -= 6.2832;
-      y += Math.sin(this.bs) * squeal * 0.045;
+      
       // snow: a squeaky, compressed crunch
       this.ss += 0.18 * (w - this.ss); y += this.ss * snow * v * 0.35;
       out[i] = Math.tanh(y * 1.4) * g;
