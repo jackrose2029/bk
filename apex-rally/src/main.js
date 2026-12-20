@@ -1152,12 +1152,8 @@ function tick(dt, draw) {
     while (acc >= DT && steps < 40) { ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); veh.step(DT, world); acc -= DT; steps++; }
     if (steps >= 40) acc = 0;
     const hit = Math.max(world.collide(veh), world.trafficHit(veh));
-<<<<<<< Updated upstream
     showInterpolated();
-    if (hit > 3) { audio.impact(hit); rig.shake = Math.min(3, rig.shake + hit * 0.15); }
-=======
     if (hit > 3) { audio.impact(hit); if (life) life.impact(hit); rig.shake = Math.min(3, rig.shake + hit * 0.15); }
->>>>>>> Stashed changes
     // suspension jolts feed the camera shake
     let jolt = 0; for (const w of veh.wheels) jolt = Math.max(jolt, Math.abs(w.compVel));
     rig.shake = Math.min(3, rig.shake + Math.max(0, jolt - 0.6) * 0.04 + veh.scrape * 2);
