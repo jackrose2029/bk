@@ -29,7 +29,7 @@ const view=$('#view');
 let W=innerWidth,H=innerHeight;
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.debug.checkShaderErrors=false;/* the check makes the game wait for the graphics card after every shader */renderer.setSize(W,H);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.95;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap/* soft PCF since r186 */;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=(+THREE.REVISION>=186?THREE.PCFShadowMap:THREE.PCFSoftShadowMap)/* soft PCF since r186 */;
 view.appendChild(renderer.domElement);
 const labelR=new CSS2DRenderer();labelR.setSize(W,H);Object.assign(labelR.domElement.style,{position:'absolute',left:'0',top:'0',pointerEvents:'none'});view.appendChild(labelR.domElement);
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xbfc9d1,420,2400);
@@ -751,11 +751,11 @@ function drawVW(){const g=vwg;g.fillStyle='#262b2f';g.fillRect(0,0,1280,330);g.f
  if(vwTex)vwTex.needsUpdate=true;}
 
 // ---------- animate ----------
-const clock=new THREE.Timer();let at=0,uiAcc=0,skyAcc=9,vwAcc=9;const tmpQ=new THREE.Quaternion();
+const clock=new (THREE.Timer||THREE.Clock)();let at=0,uiAcc=0,skyAcc=9,vwAcc=9;const tmpQ=new THREE.Quaternion();
 let fpsT=0,fpsN=0,fpsWarned=false;const FR={near:[],t:0,lt:0,pr:null,lo:0,hi:0,menuN:0};const _fr=new THREE.Frustum(),_pm=new THREE.Matrix4(),_sp=new THREE.Sphere();
 function detailRange(){return {potato:160,vlow:190,low:230,high:320,ultra:420,extreme:560,max:800}[SIM.quality]||320;}
 function nearRange(){return {potato:85,vlow:100,low:120,high:150,ultra:180,extreme:210,max:240}[SIM.quality]||150;}
-function frame(){requestAnimationFrame(frame);const raw=(clock.update(),clock.getDelta());if(window.MPSound&&MPSound.on)MPSound.tick(camera.position,yaw,WS,raw);const rdt=Math.min(.05,raw);fpsT+=raw;fpsN++;if(fpsT>2){const fps=fpsN/fpsT;fpsT=0;fpsN=0;FR.fps=fps;if(!document.hidden&&!WS.qBusy&&SIM.autoRes!==false){const base=renderer._mpBase||renderer.getPixelRatio();renderer._mpBase=base;const pr=renderer.getPixelRatio();if(fps<28){FR.lo++;FR.hi=0;if(FR.lo>=2&&pr>Math.max(.45,base*.65)+.01){const n=Math.max(.45,base*.65,pr*.85);renderer.setPixelRatio(n);if(composer){composer.setPixelRatio(n);composer.setSize(W,H);}FR.lo=0;if(!fpsWarned){fpsWarned=true;SIM.toast('Lowering resolution a little to keep the view smooth (Settings → Auto resolution)');}}}else if(fps>52){FR.hi++;FR.lo=0;if(FR.hi>=3&&pr<base){const n=Math.min(base,pr*1.12);renderer.setPixelRatio(n);if(composer){composer.setPixelRatio(n);composer.setSize(W,H);}FR.hi=0;}}else{FR.lo=0;FR.hi=0;}}}const vs=SIM.speed?Math.min(SIM.speed,3):0;const dt=rdt*vs;at+=dt;
+function frame(){requestAnimationFrame(frame);const raw=(clock.update&&clock.update(),clock.getDelta());if(window.MPSound&&MPSound.on)MPSound.tick(camera.position,yaw,WS,raw);const rdt=Math.min(.05,raw);fpsT+=raw;fpsN++;if(fpsT>2){const fps=fpsN/fpsT;fpsT=0;fpsN=0;FR.fps=fps;if(!document.hidden&&!WS.qBusy&&SIM.autoRes!==false){const base=renderer._mpBase||renderer.getPixelRatio();renderer._mpBase=base;const pr=renderer.getPixelRatio();if(fps<28){FR.lo++;FR.hi=0;if(FR.lo>=2&&pr>Math.max(.45,base*.65)+.01){const n=Math.max(.45,base*.65,pr*.85);renderer.setPixelRatio(n);if(composer){composer.setPixelRatio(n);composer.setSize(W,H);}FR.lo=0;if(!fpsWarned){fpsWarned=true;SIM.toast('Lowering resolution a little to keep the view smooth (Settings → Auto resolution)');}}}else if(fps>52){FR.hi++;FR.lo=0;if(FR.hi>=3&&pr<base){const n=Math.min(base,pr*1.12);renderer.setPixelRatio(n);if(composer){composer.setPixelRatio(n);composer.setSize(W,H);}FR.hi=0;}}else{FR.lo=0;FR.hi=0;}}}const vs=SIM.speed?Math.min(SIM.speed,3):0;const dt=rdt*vs;at+=dt;
  if(tw){tw.k+=rdt/tw.dur;const e=ease(Math.min(1,tw.k));camera.position.lerpVectors(tw.p0,tw.p1,e);camera.position.y+=Math.sin(e*PI)*tw.h;controls.target.lerpVectors(tw.t0,tw.t1,e);if(tw.k>=1)tw=null;}
  if(mode==='walk')walkStep(rdt);else if(mode!=='drive')controls.update();
  skyAcc+=rdt;if(skyAcc>(POL&&POL.skyBusy()?.04:.5)){skyAcc=0;updateSky();}shadowFollow();sky.position.copy(camera.position);
