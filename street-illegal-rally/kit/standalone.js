@@ -31,6 +31,34 @@
     };
     const b0 = A.before; A.before = (t) => { if (b0) b0(t); fly(t); };
 
+    // ---------------- the world around the stage (rallylife.js): birds, animals, marshals, the media helicopter and more
+    let life = null, lifeScene = null, roadSrc = null, road = null, lifeLast = 0, hud = { t: 0, wet: false, storm: false, night: 0 };
+    const findPath = (root, depth = 3, seen = new Set()) => { if (!root || typeof root !== 'object' || seen.has(root) || depth < 0) return null; seen.add(root);
+      if (root.px && root.pz && root.px.length > 10 && root.px.length === root.pz.length) return root;
+      for (const k of Object.keys(root)) { let v; try { v = root[k]; } catch (e) { continue; } if (v && typeof v === 'object' && !ArrayBuffer.isView(v) && !Array.isArray(v) && !(v.isObject3D || v.isMaterial || v.isBufferGeometry)) { const r = findPath(v, depth - 1, seen); if (r) return r; } }
+      return null; };
+    const roadNow = () => { try {
+        if (A.engine === 'w') { const st = G.WRC.session && G.WRC.session.st; if (!st) return null; if (st === roadSrc) return road; roadSrc = st;
+          const p0 = findPath(st, 2); if (p0) road = G.RallyLife.polyRoad(p0.px, p0.pz, X.ground);
+          else { const xs = [], zs = []; for (let s = 0; s < st.length - 1; s += 4) { const p = st.posAt(s, 0); xs.push(p.x); zs.push(p.z); } road = G.RallyLife.polyRoad(xs, zs, X.ground); }
+          road.hw = st.hw || 3.6; return road; }
+        const root = A.engine === 's' ? G.__game.tr : G.__turfburner.race; if (!root) return null; if (root === roadSrc) return road; roadSrc = root;
+        const p = findPath(root, 3); if (!p) { road = null; return null; } road = G.RallyLife.polyRoad(p.px, p.pz, X.ground); road.hw = p.hw || p.halfW || 3.6; return road;
+      } catch (e) { return null; } };
+    const life2 = (t) => {
+      const dt = lifeLast ? Math.min(0.1, (t - lifeLast) / 1000) : 0; lifeLast = t; if (!(dt > 0) || !G.RallyLife) return;
+      let st = null, sc = null; try { if (live()) { st = X.state(); sc = X.scene(); } } catch (e) { st = null; }
+      if (!st || !sc || !Number.isFinite(st.x)) { if (life) life.visible = false; return; }
+      try {
+        if (!life || lifeScene !== sc) { if (life) life.dispose(); life = G.RallyLife.create(X.T(), sc); lifeScene = sc; roadSrc = null; G.__rallyLife = life; }
+        const r = roadNow(); if (!r) { life.visible = false; return; } life.setRoad(r); life.visible = true;
+        if ((hud.t -= dt) < 0) { hud.t = 2; const txt = (D.body.innerText || '').slice(0, 3000); hud.wet = /rain|wet|storm|shower|drizzle/i.test(txt); hud.storm = /storm|thunder/i.test(txt); hud.night = /night/i.test(txt) ? 1 : 0; let sf = ''; try { sf = String(X.surf ? X.surf() : ''); } catch (e) { /* no surface */ } hud.region = /snow|ice/i.test(sf + txt.slice(0, 200)) ? 'snow' : /sand|desert|dune/i.test(sf) ? 'desert' : 'farm'; }
+        if (!st.paused) life.update(dt, { x: st.x, y: Number.isFinite(st.y) ? st.y : X.ground(st.x, st.z), z: st.z, yaw: st.yaw, v: st.v || 0, air: !!st.air, L: st.L > 2.2 ? st.L : 4, W: st.W > 1.3 ? st.W : 1.8 },
+          { hw: r.hw, wet: hud.wet, storm: hud.storm, night: hud.night, region: hud.region, roadLift: 0.1 });
+      } catch (e) { if (life) life.visible = false; }
+    };
+    const b2 = A.before; A.before = (t) => { if (b2) b2(t); life2(t); };
+
     // ---------------- back to the first view: 0 or Home, or hold Y on a controller
     const firstView = () => { try { if (!A.views || !live()) return; A.views.use(A.views.all()[0]); } catch (e) { /* not in a race */ } };
     G.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; if ((e.code === 'Digit0' || e.code === 'Numpad0' || e.code === 'Home') && live()) { firstView(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);

@@ -110,6 +110,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 $('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const drone = window.RallyDrone ? window.RallyDrone.create(THREE) : null; // the TV drone that follows the car
+let life = null, lifeRoad = null, lifeX = null; // birds, animals, marshals, the media helicopter and more, from rallylife.js
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
 scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
 const flat = new Flat2D(); // the camera for 2D mode
@@ -797,7 +798,28 @@ function stepCam(d) { if (!paused) setCam((is2D() ? S.v2 : S.cam) + d); }
 // back to the first view (Chase) in one go: 0 or Home on the keyboard, hold Y on a controller, hold the CAM button
 function firstView() { setCam(0); camTurn.yaw = 0; camTurn.pitch = 0; }
 // the drone flies during a run and in replays, and is hidden in its own view and on the flat map
+function lifeRegion(loc) {
+  if (loc.surface === 'snow' || loc.ice) return 'snow';
+  const tr = loc.trees || {}, ty = tr.types || [];
+  if (ty.includes('eucalyptus') && (loc.grass || {}).density > 1) return 'tropical';
+  if ((tr.density || 0) < 0.25 && (loc.rocks || 0) > 0.5) return 'desert';
+  if ((loc.amp || 0) >= 100) return 'mountain';
+  if ((tr.density || 0) < 0.7) return 'farm';
+  return loc.water > 0.18 ? 'coast' : 'forest';
+}
+function flyLife(dt) {
+  if (!window.RallyLife || !world.X) return;
+  const on = !isFlat() && !!veh && ['race', 'countdown', 'finished', 'replay'].includes(state);
+  if (!life) { life = window.RallyLife.create(THREE, scene); window.__apexLife = life; }
+  if (!on) { life.visible = false; return; }
+  if (lifeX !== world.X) { lifeX = world.X; lifeRoad = window.RallyLife.polyRoad(world.X, world.Z, (x, z) => world.height(x, z)); life.setRoad(lifeRoad); }
+  life.visible = true;
+  const fw = _v1.set(0, 0, 1).applyQuaternion(veh.q), loc = world.loc || LOCATIONS[S.loc], wx = wxNow();
+  life.update(dt, { x: veh.pos.x, y: veh.pos.y - 0.35, z: veh.pos.z, yaw: Math.atan2(fw.x, fw.z), v: state === 'replay' ? Math.abs(pose.speed) : Math.abs(veh.speed), air: !!veh.airborne, scrape: veh.scrape || 0, L: veh.dims.L, W: veh.dims.W },
+    { hw: world.hw, wet: !!loc.wet || (wx.rain || 0) > 0.2, storm: (wx.rain || 0) >= 0.7, night: nightLevel, region: lifeRegion(loc) });
+}
 function flyDrone(dt) {
+  flyLife(dt);
   if (!drone) return;
   const on = !isFlat() && !!veh && ['race', 'countdown', 'finished', 'replay'].includes(state);
   if (!on) { drone.group.visible = false; drone.reset(); return; }
@@ -1130,8 +1152,12 @@ function tick(dt, draw) {
     while (acc >= DT && steps < 40) { ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); veh.step(DT, world); acc -= DT; steps++; }
     if (steps >= 40) acc = 0;
     const hit = Math.max(world.collide(veh), world.trafficHit(veh));
+<<<<<<< Updated upstream
     showInterpolated();
     if (hit > 3) { audio.impact(hit); rig.shake = Math.min(3, rig.shake + hit * 0.15); }
+=======
+    if (hit > 3) { audio.impact(hit); if (life) life.impact(hit); rig.shake = Math.min(3, rig.shake + hit * 0.15); }
+>>>>>>> Stashed changes
     // suspension jolts feed the camera shake
     let jolt = 0; for (const w of veh.wheels) jolt = Math.max(jolt, Math.abs(w.compVel));
     rig.shake = Math.min(3, rig.shake + Math.max(0, jolt - 0.6) * 0.04 + veh.scrape * 2);
