@@ -3,6 +3,7 @@
 const SETS = [ // id, tab, label, kind, options, default, what it does
   ['quality', 'Picture', 'Sharpness', 'pick', [['auto', 'Automatic'], ['.5', 'Low'], ['.75', 'Medium'], ['1', 'High'], ['1.4', 'Very high']], 'auto', 'Automatic lowers it if the picture is slow'],
   ['detail', 'Picture', 'Detail', 'pick', [['1', 'Standard'], ['2', 'Double']], '1', 'Double has sharper surfaces and rounder shapes. Standard is faster. Changes the next time you open it'],
+  ['engine', 'Picture', 'Graphics engine', 'pick', [['auto', 'Automatic'], ['webgpu', 'WebGPU (new)'], ['webgl', 'WebGL']], 'auto', 'Automatic is WebGL for now. WebGPU needs a recent browser. Changes the next time you open it'],
   ['fx', 'Picture', 'Soft shading and glow', 'pick', [['off', 'Off'], ['on', 'On']], 'off', 'Shade where things meet and a glow round lights. Needs a fast graphics card'],
   ['bright', 'Picture', 'Brightness', 'slide', [.6, 1.8, .05, '×'], 1, ''],
   ['fov', 'Picture', 'Field of view', 'slide', [50, 100, 1, '°'], 66, 'Wider shows more of the room'],
@@ -52,6 +53,7 @@ const SETS = [ // id, tab, label, kind, options, default, what it does
 const O = {}; for (const s of SETS) O[s[0]] = s[5]; try { Object.assign(O, JSON.parse(localStorage.getItem('console-museum-settings') || '{}')); } catch (e) {}
 const saveO = () => { try { localStorage.setItem('console-museum-settings', JSON.stringify(O)); } catch (e) {} }; let setTab = 'Picture';
 function applyO(k) {
+  if (k === 'engine') try { localStorage.removeItem('console-museum-nogpu'); } catch (e) {} // picking WebGPU again gives it another try
   if (!R3) return; const all = !k; if (all || k === 'quality') { lock = O.quality === 'auto' ? 0 : 1; dprK = O.quality === 'auto' ? Math.min(1, dprK) : +O.quality; needSize = 1; } if (all || k === 'fov') needSize = 1; if (all || k === 'shadows') { sun.castShadow = O.shadows; shadowKey = ''; } if (all || k === 'crt') for (const c of Object.values(chan)) c.mat.uniforms.fx.value = O.crt ? 1 : 0; if (all || k === 'crt') { for (const o of ON.values()) o.mat.uniforms.fx.value = O.crt ? 1 : 0; for (const m of [OFFM, CARDM]) if (m) m.uniforms.fx.value = O.crt ? 1 : 0; }
   if (MG && (all || k === 'vol')) MG.gain.value = S.sound ? O.vol / 140 : 0; if (all || k === 'fps') $('#fps').hidden = !O.fps; if (all || k === 'big') document.documentElement.style.setProperty('--z', O.big); if (all || k === 'hud') document.body.classList.toggle('nohud', !O.hud); if (all || k === 'bots') BOTS.forEach((r, i) => { r.off = O.bots === '0' ? r !== indexBot || true : O.bots === '.5' && i % 2 === 1 && r !== indexBot; if (r.off) r.g.visible = false; }); if (k === 'look' || all) if (typeof paintMe === 'function') paintMe(); if (k === 'talk' && !O.talk && guide) free_();
 }
