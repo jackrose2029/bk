@@ -122,6 +122,26 @@ LOCATIONS.push({ id: 'oh', name: 'Ohio', title: 'Real roads · 88 counties', rea
   road: { base: '#968268', dark: '#655544', light: '#b9a68c' }, dust: '#ac9a80',
   mu: 0.78, B: 6, offMu: 0.55, rough: 0.05, bankK: 0, snowBank: 0, mountains: 260, fog: 0.85,
   sky: { t: 4, r: 1.35 }, time: 'noon', stages: [] });
+// Greenland: the roads in and around its towns, by municipality; rocky tundra, no trees, snow on the hills
+LOCATIONS.push({ id: 'gl', name: 'Greenland', title: 'Real roads · 6 municipalities', real: true, dir: 'gl', unit: 'Municipality', surface: 'gravel', roadW: 5.6, len: [0, 0],
+  amp: 60, scale: 600, ridgeAmp: 34, detail: 3.0, smoothM: 20, maxGrade: 0.14, crests: 1.0, crestH: 1.0,
+  curves: { rmin: 25, rmax: 160, straight: 0.25, slen: 1, hairpin: 0 }, water: 0.25,
+  trees: { types: [], density: 0, far: 0 }, rocks: 1.2,
+  grass: { density: 0.35, base: '#3a4426', tip: '#9a9a62' },
+  col: { g1: '#6a6e52', g2: '#8a8a6a', rock: '#6e6a62', verge: '#7a7466', bed: '#5c5a52', snow: '#eef2f5' }, snowLine: 90,
+  road: { base: '#8a8274', dark: '#5a554c', light: '#aaa294' }, dust: '#a49c8c',
+  mu: 0.74, B: 5.8, offMu: 0.5, rough: 0.07, bankK: 0, snowBank: 0, mountains: 900, fog: 0.7,
+  sky: { t: 2, r: 1.1 }, time: 'morning', stages: [] });
+// Antarctica: ice roads and the long traverses, grouped by the nearest research station; snow and ice all the way
+LOCATIONS.push({ id: 'aq', name: 'Antarctica', title: 'Real ice roads · 25 stations', real: true, dir: 'aq', unit: 'Station', surface: 'snow', roadW: 7.0, len: [0, 0],
+  amp: 30, scale: 900, ridgeAmp: 12, detail: 1.4, smoothM: 26, maxGrade: 0.08, crests: 0.8, crestH: 1.0,
+  curves: { rmin: 50, rmax: 400, straight: 0.4, slen: 1.2, hairpin: 0 }, water: 0, ice: true,
+  trees: { types: [], density: 0, far: 0 }, rocks: 0.1,
+  grass: { density: 0 },
+  col: { g1: '#eef3f8', g2: '#dfe8f0', rock: '#4c4f54', verge: '#e4ebf1', bed: '#d8e4ec' },
+  road: { base: '#e4eaef', dark: '#9aa2a8', light: '#f8fafc' }, dust: '#f4f8fc',
+  mu: 0.66, B: 5.0, offMu: 0.4, rough: 0.025, bankK: 0, snowBank: 1.0, mountains: 700, fog: 0.9,
+  sky: { t: 1.6, r: 0.9 }, time: 'noon', snowfall: true, stages: [] });
 LOCATIONS.push({ id: 'wvi', name: 'WV Interstates', title: '20 real runs · no speed limit', real: 'interstate', surface: 'tarmac', roadW: 11, dual: 12, topMul: 1.75, len: [0, 0],
   amp: 70, scale: 700, ridgeAmp: 35, detail: 2.4, smoothM: 140, maxGrade: 0.05, crests: 0, crestH: 0,
   curves: { rmin: 300, rmax: 900, straight: 0.5, slen: 1, hairpin: 0 }, water: 0,

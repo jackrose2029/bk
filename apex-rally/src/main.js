@@ -1240,7 +1240,7 @@ function renderCounties() {
 }
 function renderStageList() {
   const loc = LOCATIONS[S.loc], wv = isWV() && WV, wvi = isWVI() && WVI;
-  $('wvBox').hidden = !wv; $('wvCredit').hidden = !(wv || wvi); $('seedRow').hidden = !!(wv || wvi);
+  $('wvBox').hidden = !wv; if (wv) { const u = loc.unit || 'County'; $('wvBox').querySelector('.lbl').textContent = u; $('countyFind').placeholder = 'Find a ' + u.toLowerCase(); } $('wvCredit').hidden = !(wv || wvi); $('seedRow').hidden = !!(wv || wvi);
   if (wvi) {
     $('stageList').innerHTML = WVI.map((st, i) => {
       const b = bestFor(`wvi-${i}`);
@@ -1359,7 +1359,7 @@ async function start(data) {
   bootProg(0.03, 'Loading real county roads');
   await loadWVIndex();
   if (isWV() && !WV) S.loc = 0;
-  if (!REAL.wv && !REAL.oh && LOCATIONS[S.loc].real) S.loc = 0;
+  if (!Object.keys(REAL).length && LOCATIONS[S.loc].real) S.loc = 0;
   if (WV && !WV[S.county]) S.county = 0;
   if (isWV() && !WV[S.county].stages[S.stage]) S.stage = 0;
   if (!WVI && isWVI()) S.loc = 0;
