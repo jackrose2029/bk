@@ -13,6 +13,7 @@ import { classModel, estimateTop, countParameters } from './realism.js';
 import { Vehicle } from './physics.js';
 import { Particles, Skids, Snowfall, Rain, makeStars } from './fx.js';
 import { AudioFX, SOUND_DEFAULTS } from './audio.js';
+import { setupOffline } from './offline.js';
 import { initGPU } from './gpu.js';
 import { CAMS, CAM_GROUPS } from './cameras.js';
 import { Flat2D, VIEWS2D } from './flat2d.js';
@@ -1352,6 +1353,7 @@ $('sndTest').onclick = () => { audio.init(); audio.setMix(S.snd); audio.test(); 
 $('sndReset').onclick = () => { S.snd = { ...SOUND_DEFAULTS }; sndSave(); renderSound(); };
 try { window.speechSynthesis?.addEventListener?.('voiceschanged', renderSound); } catch (e) { /* no speech */ }
 renderSound();
+setupOffline(store);
 $('optVoice').onclick = $('pVoice').onclick = () => toggle('voice');
 $('optSound').onclick = $('pSound').onclick = () => toggle('sound');
 $('optUnits').onclick = () => { S.units = S.units === 'mph' ? 'kmh' : 'mph'; saveSettings(); syncChips(); };

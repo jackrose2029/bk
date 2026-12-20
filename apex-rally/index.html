@@ -138,6 +138,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <div class="chips counties" id="camList" style="margin-top:8px"></div>
     <div class="lbl">Stage generation</div>
     <p id="gpuInfo" style="color:var(--dim);font-size:13px;margin:0">Checking for WebGPU…</p>
+    <div class="lbl">Loading and offline</div>
+    <div id="offBox"><p id="offInfo" style="color:var(--dim);font-size:13px;margin:0 0 8px">Checking…</p>
+    <progress id="offBar" hidden style="width:100%;max-width:520px;accent-color:var(--acc)"></progress>
+    <div class="chips"><button class="chip" id="offGet">Download all game data</button><button class="chip" id="offDel" hidden>Remove downloaded data</button></div></div>
     <div class="lbl">Sound</div>
     <div class="chips"><button class="chip" id="optSound">Sound on</button><button class="chip" id="optVoice">Co-driver voice</button><button class="chip" id="sndComp">Even out loud and quiet</button><button class="chip" id="sndHidden">Silent when the game is hidden</button><button class="chip" id="optUnits">km/h</button></div>
     <div class="snd" id="sndMix"></div>
