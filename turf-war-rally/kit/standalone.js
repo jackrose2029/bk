@@ -95,6 +95,30 @@
       location.reload();
     };
     D.body.appendChild(rb);
+    // ---------------- Light vehicles: every vehicle drawn as a stripped-down version (one piece per paint, tiny parts left out)
+    const LITE_KEY = 'atr.liteCars'; let liteOn = false; try { liteOn = localStorage.getItem(LITE_KEY) === '1' || (G.ATR_WEAK && localStorage.getItem(LITE_KEY) === null); } catch (e) { /* off */ }
+    const lb = D.createElement('button'); lb.id = 'atr-lite'; lb.title = 'Draw every vehicle as a stripped-down version that loads and draws much faster';
+    const lbText = () => { lb.textContent = 'Light vehicles: ' + (liteOn ? 'On' : 'Off'); };
+    lbText(); lb.style.cssText = 'position:fixed;left:170px;bottom:12px;z-index:65;background:#0d1b2ecc;color:#fff;border:1px solid #fff6;font:600 13px Archivo,system-ui,sans-serif;padding:7px 12px;cursor:pointer;border-radius:3px';
+    lb.onclick = () => { liteOn = !liteOn; try { localStorage.setItem(LITE_KEY, liteOn ? '1' : '0'); } catch (e) { /* not kept */ } lbText(); };
+    D.body.appendChild(lb); setInterval(() => { lb.style.display = live() || A.embedded ? 'none' : 'block'; }, 400);
+    const lite = { sc: null, root: null, snap: null, t: 0, done: false };
+    const findCar = (sc, st) => { let best = null, bn = 0; const near = (o) => { const e = o.matrixWorld.elements; return Math.hypot(e[12] - st.x, e[14] - st.z) < 3; };
+      sc.traverse((o) => { if (o === sc || o.isMesh || o.name === 'camera-drone' || o.name === 'rally-life' || !near(o)) return; let n = 0; o.traverse((m) => { if (m.isMesh) n++; }); if (n >= 6 && n < 3000 && n > bn) { bn = n; best = o; } });
+      return best; };
+    const liteTick = (dt) => {
+      if (!liteOn || !G.RallyLife || !G.RallyLife.liteVehicle) return; let st, sc; try { st = X.state(); sc = X.scene(); } catch (e) { return; }
+      if (!sc || !(st.live || st.counting)) return;
+      if (lite.sc !== sc) { Object.assign(lite, { sc, root: null, snap: null, t: 0, done: false }); }
+      if (lite.done) return;
+      if (!lite.root) { lite.root = findCar(sc, st); return; }
+      if (!lite.snap) { if (!st.live || (st.v || 0) < 1) return; lite.snap = new Map(); lite.root.traverse((o) => { if (o !== lite.root) lite.snap.set(o, o.matrix.elements.join()); }); lite.t = 0; return; }
+      if ((lite.t += dt) < 1.2) return;
+      // whatever moved by itself in that second (wheels, steering, suspension) stays separate; everything else is merged
+      const moving = new Set(); lite.root.traverse((o) => { if (o !== lite.root && lite.snap.has(o) && lite.snap.get(o) !== o.matrix.elements.join()) moving.add(o); });
+      try { const T = X.T(); for (const n of [lite.root, ...moving]) if (n.parent) G.RallyLife.liteVehicle(T, n, (o) => o !== n && moving.has(o)); } catch (e) { /* drawn as it was */ }
+      lite.done = true; };
+    let liteLast = 0; const b3 = A.before; A.before = (t) => { if (b3) b3(t); const dt = liteLast ? Math.min(0.1, (t - liteLast) / 1000) : 0; liteLast = t; if (dt > 0) liteTick(dt); };
     // ---------------- menus that run off the screen get a scroll bar: the pause menu, its settings, and the rest
     const fitMenus = () => { let st = null; try { st = X.state(); } catch (e) { /* no race */ } if (st && st.live && !st.paused) return; const H = G.innerHeight;
       for (const b of D.querySelectorAll('button')) { if (!b.offsetParent) continue; let e = b.parentElement, n = 0;

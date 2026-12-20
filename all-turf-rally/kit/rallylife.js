@@ -431,5 +431,36 @@
     };
     return L;
   }
-  G.RallyLife = { create, polyRoad, kit };
+  // Light versions of vehicles: every still part of a vehicle merged into one mesh per material, with the tiny parts
+  // (bolts, badges, clips) left out, so a car that was 80 draws becomes a handful. keep(o): moving parts (wheels, steering)
+  // that must stay separate. Returns how many meshes there were and how many there are now.
+  function liteVehicle(T, root, keep = () => false, minR = 0.045) {
+    root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), M = root.matrixWorld.clone(), byMat = new Map(), gone = []; let before = 0;
+    root.traverse((o) => { if (!o.isMesh) return; before++; if (o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || (o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length)) return;
+      for (let p = o; p && p !== root; p = p.parent) { if (keep(p) || !p.visible) return; }
+      const g = o.geometry; if (!g.attributes.position || !g.attributes.normal) return;
+      if (!g.boundingSphere) g.computeBoundingSphere(); const sc = o.matrixWorld.getMaxScaleOnAxis ? o.matrixWorld.getMaxScaleOnAxis() : 1;
+      gone.push(o); if (g.boundingSphere.radius * sc < minR) return; // tiny: dropped
+      const m = o.material, plain = !m.transparent && !(m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity ?? 1) > 0.05) && !m.isShaderMaterial && !m.isNodeMaterial && m.color && !m.map && !m.vertexColors && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshBasicMaterial);
+      const k = plain ? 'vc' : m; (byMat.get(k) || byMat.set(k, []).get(k)).push(o); });
+    // all the plain painted parts become one mesh with the colours in its vertices; lights, glass and the like keep their own material
+    let vcMat = null; const vc = byMat.get('vc'); if (vc) { let rr = 0, mm = 0, Lit = null; for (const o of vc) { rr += o.material.roughness ?? 0.6; mm += o.material.metalness ?? 0.1; if (!Lit && (o.material.isMeshStandardMaterial)) Lit = o.material.constructor; } Lit = Lit || vc[0].material.constructor; vcMat = new Lit({ vertexColors: true, roughness: rr / vc.length, metalness: Math.min(0.5, mm / vc.length) }); }
+    const out = [];
+    for (const [mat, list] of byMat) {
+      let nv = 0, ni = 0; for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+      const isVC = mat === 'vc', hasUV = !isVC && list.every((o) => o.geometry.attributes.uv), Cc = isVC ? new Float32Array(nv * 3) : null, P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = hasUV ? new Float32Array(nv * 2) : null, I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let vo = 0, io = 0;
+      for (const o of list) { M.multiplyMatrices(inv, o.matrixWorld); const e = M.elements, g = o.geometry, pa = g.attributes.position, na = g.attributes.normal, n = pa.count;
+        for (let i = 0; i < n; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), j = (vo + i) * 3; P[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+          const u = na.getX(i), v = na.getY(i), w = na.getZ(i); let nx = e[0] * u + e[4] * v + e[8] * w, ny = e[1] * u + e[5] * v + e[9] * w, nz = e[2] * u + e[6] * v + e[10] * w; const l = Math.hypot(nx, ny, nz) || 1; N[j] = nx / l; N[j + 1] = ny / l; N[j + 2] = nz / l;
+          if (U) { const ua = g.attributes.uv; U[(vo + i) * 2] = ua.getX(i); U[(vo + i) * 2 + 1] = ua.getY(i); }
+          if (Cc) { const c = o.material.color; Cc[j] = c.r; Cc[j + 1] = c.g; Cc[j + 2] = c.b; } }
+        const ix = g.index; if (ix) for (let i = 0; i < ix.count; i++) I[io + i] = ix.getX(i) + vo; else for (let i = 0; i < n; i++) I[io + i] = vo + i; io += ix ? ix.count : n; vo += n; }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(N, 3)); if (U) geo.setAttribute('uv', new T.BufferAttribute(U, 2)); if (Cc) geo.setAttribute('color', new T.BufferAttribute(Cc, 3)); geo.setIndex(new T.BufferAttribute(I, 1));
+      const m = new T.Mesh(geo, isVC ? vcMat : mat); m.name = 'lite'; m.castShadow = list.some((o) => o.castShadow); m.receiveShadow = true; out.push(m); }
+    for (const o of gone) if (o.parent) o.parent.remove(o);
+    for (const m of out) root.add(m);
+    let after = 0; root.traverse((o) => { if (o.isMesh) after++; });
+    return { before, after };
+  }
+  G.RallyLife = { create, polyRoad, kit, liteVehicle };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

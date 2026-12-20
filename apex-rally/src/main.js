@@ -119,6 +119,7 @@ const viewCam = () => isFlat() ? flat.cam : camera;
 // integrated Intel graphics (HD, UHD and older Iris) can't hold a steady frame rate on Low: start those on Lowest, once
 const gpuName = (() => { try { const g = document.createElement('canvas').getContext('webgl2'), d = g && g.getExtension('WEBGL_debug_renderer_info'); return d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
 const weakGPU = /Intel/i.test(gpuName) && !/Arc|Iris\(R\) Xe|Iris Xe/i.test(gpuName) || /Mali|Adreno [1-5]|PowerVR/i.test(gpuName);
+if (weakGPU && S.liteCars === undefined) { S.liteCars = true; store.set('settings', S); } // light versions of the vehicles, on those chips
 if (weakGPU && !S.weakSet) { S.weakSet = 1; if (S.quality === 'low' || S.quality === 'auto' || S.quality === 'medium') S.quality = 'lowest'; store.set('settings', S); }
 const autoQ = () => weakGPU ? 'lowest' : isTouch ? 'low' : 'medium';
 let qKey = S.quality === 'auto' ? autoQ() : (QUALITY[S.quality] ? S.quality : 'low');
@@ -287,6 +288,13 @@ async function spawnCar() {
   carDef = def; carCls = CLASSES[carDef.cls];
   const fwdBias = classModel(carCls.key).fwdBias;
   carMesh = fromModel ? buildModelCar(carDef, { fwdBias }) : buildCar(carDef, { fwdBias });
+  // light versions: the whole body becomes one mesh per material, tiny parts left out; the wheels still turn and steer
+  if (S.liteCars && window.RallyLife) {
+    const vis = () => { let n = 0; carMesh.root.traverse(o => { if (!o.isMesh) return; for (let p = o; p; p = p.parent) if (!p.visible) return; n++; }); return n; }, before = vis(), L = window.RallyLife.liteVehicle;
+    const keep = new Set([carMesh.pod, ...carMesh.wheels.map(w => w.pivot)].filter(Boolean)); L(THREE, carMesh.model, (o) => keep.has(o));
+    for (const w of carMesh.wheels) { if (w.spin) L(THREE, w.spin, () => false, 0.03); if (w.pivot) L(THREE, w.pivot, (o) => o === w.spin, 0.03); }
+    carMesh.lite = { before, after: vis() };
+  }
   scene.add(carMesh.root);
   veh = new Vehicle(carDef, carCls, carMesh.dims);
   veh.pitchMul = carCls.pitch || 1;
@@ -298,7 +306,7 @@ async function spawnCar() {
     l.target.position.set(x * 0.6, k === 2 ? -1.6 : -1.2, d.frontZ + 30);
     carMesh.root.add(l, l.target);
   });
-  updateHeadlights(); cutOn = false; setStuds(); mudSetup();
+  updateHeadlights(); cutOn = false; setStuds(); mudSetup(); try { liteLabel(); } catch (e) { /* the menu isn't built yet */ }
   if (world.T) placeAtStart();
 }
 // mud (or slush) that builds up on the bodywork over a stage: the paint fades towards the colour of the road
@@ -1525,6 +1533,9 @@ $('resetAll').onclick = () => {
   location.reload();
 };
 $('firstView').onclick = () => { firstView(); renderCams(); };
+const liteLabel = () => { $('liteCars').textContent = S.liteCars ? 'Light versions: On' : 'Light versions: Off'; $('liteCars').classList.toggle('on', !!S.liteCars); $('liteInfo').textContent = carMesh && carMesh.lite && S.liteCars ? `This car: ${carMesh.lite.before} parts drawn as ${carMesh.lite.after}.` : ''; };
+$('liteCars').onclick = async () => { S.liteCars = !S.liteCars; saveSettings(); await spawnCar(); liteLabel(); };
+liteLabel();
 document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'race' || state === 'countdown')) setPaused(true); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); });
 
