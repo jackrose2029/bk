@@ -463,6 +463,39 @@ function buildCamper(model, st, bw, glass, trim, plainPaint) {
   model.add(box(st.W * 0.9, 0.18, 0.16, chrome, 0, 0.13 * H, -L / 2 - 0.02));
 }
 
+// Merge every static mesh under root (not under a kept node, not hidden) into one mesh per material and shadow
+// setting, so a car costs tens of draw calls instead of hundreds. Fitted rally parts stay apart from the shell, so
+// the cutaway can still hide the shell alone.
+export function mergeStatic(root, keep = new Set()) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4();
+  const groups = new Map();
+  root.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.userData.keep) return;
+    let part = false;
+    for (let p = o; p && p !== root; p = p.parent) { if (!p.visible || keep.has(p) || p.userData.wheel) return; if (p.userData.rallyPart) part = true; }
+    const g = o.geometry;
+    if (g.morphAttributes && Object.keys(g.morphAttributes).length) return;
+    const attrs = Object.entries(g.attributes).map(([k, a]) => k + a.itemSize + (a.normalized ? 'n' : '')).sort().join(',');
+    const key = [o.material.uuid, attrs, !!g.index, o.castShadow, o.receiveShadow, part, o.renderOrder].join('|');
+    let e = groups.get(key); if (!e) groups.set(key, e = { list: [], part, mesh: o });
+    e.list.push(o);
+  });
+  let saved = 0;
+  for (const e of groups.values()) {
+    if (e.list.length < 2) continue;
+    const geos = e.list.map(o => o.geometry.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)));
+    let g; try { g = mergeGeometries(geos); } catch (err) { g = null; }
+    if (!g) continue;
+    const src = e.mesh, out = new THREE.Mesh(g, src.material);
+    out.castShadow = src.castShadow; out.receiveShadow = src.receiveShadow; out.renderOrder = src.renderOrder; out.name = 'merged';
+    if (e.part) out.userData.rallyPart = true;
+    for (const o of e.list) o.removeFromParent();
+    root.add(out); saved += e.list.length - 1;
+  }
+  return saved;
+}
+
 export function buildCar(def, opts = {}) {
   const st = { ...STYLES[def.style] };
   if (def.wing) st.wing = def.wing;
@@ -610,6 +643,9 @@ export function buildCar(def, opts = {}) {
     const gm = new THREE.MeshBasicMaterial({ color: '#8fdcff', transparent: true, opacity: 0.26, depthWrite: false });
     root.traverse(o => { if (o.isMesh) { o.material = gm; o.castShadow = false; } });
   }
+  // a car is a few hundred small parts: draw the ones that never move as one mesh per material
+  mergeStatic(model, new Set([pod, ...wheels.map(w => w.pivot)]));
+  for (const w of wheels) { mergeStatic(w.spin); mergeStatic(w.pivot, new Set([w.spin])); } // and each wheel: what spins, and what only steers
   return {
     root, model, wheels, pod, headMat, tailMat, details, rearDetails: dres.rear,
     dims: { L, W, H, r, tw, track, wb: fz - rz, cogH, shift, frontZ: frontZ - (fz + rz) / 2 - shift, frontY: frontY - cogH },

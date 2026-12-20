@@ -260,7 +260,10 @@ function updateHeadlights() {
   const on = lightsSet ?? nightLevel > 0.5;
   headL[0].intensity = headL[1].intensity = on ? (LOCATIONS[S.loc].surface === 'snow' ? 520 : 1000) : 0;
   headL[2].intensity = on ? (LOCATIONS[S.loc].surface === 'snow' ? 320 : 650) : 0;
-  headL[0].visible = headL[1].visible = on; headL[2].visible = on; headL[0].castShadow = on;
+  // the lights stay in the scene with their shadow switched on and only their brightness changes: adding or removing
+  // a light, or a shadow, recompiles every shader in view, which was a visible stutter on L or at dusk
+  headL[0].visible = headL[1].visible = headL[2].visible = true; headL[0].castShadow = true;
+  headL[0].shadow.autoUpdate = on; if (on) headL[0].shadow.needsUpdate = true; // no shadow map work while they're off
   carMesh.pod.visible = on;
   carMesh.headMat.emissiveIntensity = on ? 3 : 0.25;
 }
@@ -294,11 +297,13 @@ async function spawnCar() {
 }
 function placeAtStart(idx = world.startIdx - 5) {
   const i = idx, h = world.HD[i], x = world.X[i], z = world.Z[i];
+  ip.on = false;
   veh.place(x, world.height(x, z) + veh.dims.cogH + 0.2, z, h);
   carIdx = i;
   const hold = { steer: 0, throttle: 0, brake: 1, hb: true, hold: true };
   for (let k = 0; k < 180; k++) { veh.prepare(1 / 240, hold, world, carIdx); veh.step(1 / 240, world); }
   veh.vel.set(0, 0, 0); veh.ang.set(0, 0, 0);
+  ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); acc = 0;
   syncCar(0);
 }
 function syncCar(dt, steerVis) {
@@ -646,6 +651,21 @@ let state = 'boot', booted = false, paused = false, photo = false, hudOff = fals
 let race = null, rec = [], recT = 0, ghost = null, replay = null, cdT = 0, noteIdx = 0, finT = 0, flipT = 0, lastBeep = 0;
 const DT = 1 / 240;
 let acc = 0, clockT = 0;
+// render interpolation: physics runs at a fixed 240 Hz, the screen at whatever the display does (60, 120, 144...).
+// Each frame shows the car where it is between the last two physics steps, so it moves the same distance every
+// frame instead of 3 steps one frame and 5 the next. The physics state is put back before the next steps.
+const ip = { prevP: new THREE.Vector3(), prevQ: new THREE.Quaternion(), physP: new THREE.Vector3(), physQ: new THREE.Quaternion(), shownP: new THREE.Vector3(), shownQ: new THREE.Quaternion(), on: false };
+function restorePhysics() {
+  if (!ip.on || !veh) return; ip.on = false;
+  if (veh.pos.equals(ip.shownP) && veh.q.equals(ip.shownQ)) { veh.pos.copy(ip.physP); veh.q.copy(ip.physQ); } // unless something placed the car meanwhile
+}
+function showInterpolated() {
+  const a = acc / DT;
+  if (ip.disabled || ip.prevP.distanceToSquared(veh.pos) > 25) return; // a reset or teleport: show where it is now
+  ip.physP.copy(veh.pos); ip.physQ.copy(veh.q);
+  veh.pos.lerpVectors(ip.prevP, ip.physP, a); veh.q.slerpQuaternions(ip.prevQ, ip.physQ, a);
+  ip.shownP.copy(veh.pos); ip.shownQ.copy(veh.q); ip.on = true;
+}
 const fmt = t => { if (t == null || !isFinite(t)) return '–'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
 const fmtD = d => (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2);
 
@@ -725,7 +745,9 @@ const spdText = v => S.units === 'mph' ? Math.round(v * 2.237) + ' mph' : Math.r
 function resetCar(pen = 5) {
   const i = clamp(world.nearestIdx(veh.pos.x, veh.pos.z, carIdx, 60), 2, world.n - 3);
   const h = world.HD[i];
+  restorePhysics(); ip.on = false;
   veh.place(world.X[i], world.Y[i] + veh.dims.cogH + 0.35, world.Z[i], h, true);
+  ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); acc = 0;
   carIdx = i; flipT = 0;
   for (let w = 0; w < 4; w++) skids.lift(w);
   if (race && state === 'race' && pen) { race.pen += pen; race.resets++; showMsg(`+${pen}s<small>RESET</small>`, 1200); }
@@ -1095,6 +1117,7 @@ function tick(dt, draw) {
     else if (state === 'countdown') { steerIn.steer = input.steer; steerIn.throttle = input.throttle; steerIn.brake = 1; steerIn.hb = true; }
     else if (state === 'finished' || state === 'results') { steerIn.steer = 0; steerIn.throttle = 0; steerIn.brake = 0.35; steerIn.hb = false; }
     else { steerIn.steer = 0; steerIn.throttle = 0; steerIn.brake = 1; steerIn.hb = true; }
+    restorePhysics();
     carIdx = world.nearestIdx(veh.pos.x, veh.pos.z, carIdx, 40);
     const gy = world.height(veh.pos.x, veh.pos.z);
     if (!Number.isFinite(veh.pos.y + veh.vel.y + veh.ang.y) || veh.pos.y < gy - 3 || veh.pos.y > gy + 80) {
@@ -1103,9 +1126,11 @@ function tick(dt, draw) {
     veh.prepare(dt, steerIn, world, carIdx);
     acc += dt;
     let steps = 0;
-    while (acc >= DT && steps < 40) { veh.step(DT, world); acc -= DT; steps++; }
+    if (!ip.started) { ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); ip.started = true; }
+    while (acc >= DT && steps < 40) { ip.prevP.copy(veh.pos); ip.prevQ.copy(veh.q); veh.step(DT, world); acc -= DT; steps++; }
     if (steps >= 40) acc = 0;
     const hit = Math.max(world.collide(veh), world.trafficHit(veh));
+    showInterpolated();
     if (hit > 3) { audio.impact(hit); rig.shake = Math.min(3, rig.shake + hit * 0.15); }
     // suspension jolts feed the camera shake
     let jolt = 0; for (const w of veh.wheels) jolt = Math.max(jolt, Math.abs(w.compVel));
@@ -1244,13 +1269,16 @@ function tick(dt, draw) {
     fpsNow = Math.round(1 / avg);
     if ($('hFps')) $('hFps').textContent = `${fpsNow} fps · ${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'} · ${Math.round(pr * 100)}% res · ${Q.label}${autoSteps ? ' (auto-lowered)' : ''}`;
     if (avg > 1 / 40 && pr <= 0.65 && S.quality === 'auto' && state !== 'menu') { if (++slowSecs >= 2) { slowSecs = 0; stepDown(); } } else slowSecs = 0;
-    if (avg > 1 / 48 && pr > 0.5) { pr = Math.max(0.5, +(pr - 0.15).toFixed(2)); applyPR(); goodSecs = 0; }
-    else if (avg < 1 / 57) { if (++goodSecs >= 3 && pr < prMax) { pr = Math.min(prMax, +(pr + 0.05).toFixed(2)); applyPR(); goodSecs = 0; } }
-    else goodSecs = 0;
+    // resolution: every change reallocates the render targets (a hitch) and visibly pumps sharpness, so change
+    // only after two slow seconds in a row, climb back only after eight good ones, and never straight after a drop
+    sinceRes++;
+    if (avg > 1 / 50 && pr > 0.5 && state !== 'menu') { if (++slowRes >= 2) { pr = Math.max(0.5, +(pr - 0.1).toFixed(2)); applyPR(); slowRes = 0; goodSecs = 0; sinceRes = 0; } }
+    else if (avg < 1 / 58) { slowRes = 0; if (++goodSecs >= 8 && pr < prMax && sinceRes > 15) { pr = Math.min(prMax, +(pr + 0.05).toFixed(2)); applyPR(); goodSecs = 0; sinceRes = 0; } }
+    else { slowRes = 0; goodSecs = 0; }
   }
 }
 
-let fpsNow = 0, slowSecs = 0, autoSteps = 0;
+let fpsNow = 0, slowSecs = 0, autoSteps = 0, slowRes = 0, sinceRes = 99;
 function stepDown() {
   if (Q.ao) { Q.ao = false; Q.fxaa = true; Q.msaa = 0; makePipeline(); }
   else if (Q.bloom) { Q.bloom = false; makePipeline(); }
@@ -1472,7 +1500,7 @@ async function start(data) {
   $('menu').hidden = false;
   $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500);
   window.__apex = { world, get veh() { return veh; }, get lights() { return lightsSet; }, get tyreT() { return tyreT; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
-    advance(sec, draw = true) { manual = true; const n = Math.round(sec * 60); for (let i = 0; i < n; i++) tick(1 / 60, false); if (draw) tick(1 / 60, true); },
-    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; return spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, initGPU };
+    advance(sec, draw = true, h = 1 / 60) { manual = true; const n = Math.round(sec / h); for (let i = 0; i < n; i++) tick(h, false); if (draw) tick(h, true); },
+    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; return spawnCar(); }, set interp(v) { ip.disabled = !v; }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, initGPU };
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
