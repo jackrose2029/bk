@@ -2009,7 +2009,7 @@ function drawHUD() {
     if (state.count <= 0) text('GO', W / 2, 310, 34, '#38d14a');
   }
   // hints that teach by doing
-  if (state.stageIdx === 0 && state.t < 11 && state.mode === 'rally') text(pad.connected ? 'RT: throttle    LT: brake    Stick: steer    A: handbrake' : 'Up: throttle    Down: brake    Left Right: steer    Space: handbrake', W / 2, H - 150, 19, '#ffffff');
+  if (state.stageIdx === 0 && state.t < 11 && state.mode === 'rally') text(pad.connected ? 'RT: throttle    LT: brake    Stick: steer    B: handbrake    A X: gears' : 'Up: throttle    Down: brake    Left Right: steer    Space: handbrake', W / 2, H - 150, 19, '#ffffff');
   if (!state.finished && (Math.abs(c.d) > tune.roadHalf + 7 || c.stuck > 1.5)) { box(W / 2 - 170, H - 108, 340, 36, PANEL); text(pad.connected ? 'Y: back on the road (+5 s)' : 'R: back on the road (+5 s)', W / 2, H - 90, 19, YEL); }
   if (c.air && c.airT > 0.25) text('AIR', W / 2, 200, 28, '#ffffff');
   { const r = VIEW_BTN; box(r.x, r.y, r.w, r.h, PANEL); outline(r.x, r.y, r.w, r.h, '#3a3d44', 2); // click the arrows to change the view
@@ -2248,7 +2248,7 @@ function renderWorld() {
     m.tail.emissiveIntensity = c.brakeOn ? 4.5 : 0.6; m.rev.emissiveIntensity = c.vf < -0.5 ? 3 : 0; m.disc.emissiveIntensity = c.heat * 1.6;
     rig.flame.visible = c.pop > 0; if (c.pop > 0) rig.flame.scale.set(0.8 + vrng() * 0.5, 0.6 + vrng() * 0.9, 0.8 + vrng() * 0.5);
     rig.antenna.rotation.x = -clamp(Math.abs(c.vf) * 0.012, 0, 0.55) + Math.sin(state.t * 14) * 0.05 * clamp(Math.abs(c.vf) / 10, 0, 1);
-    const wipe = T.st.surface === 'snow' && scene === 'play';
+    const wipe = (T.st.surface === 'snow' || window.__wipers) && scene === 'play'; // snow stages, or LB / I
     for (const wp of rig.wipers) wp.rotation.y = wipe ? -(0.5 - 0.5 * Math.cos(state.t * 4.5)) * 1.5 : 0;
     rig.steerWheel.rotation.z = c.steer * 2.4;
     for (const w of rig.wheels) {
@@ -2331,5 +2331,8 @@ last = clock.now();
 if (params.get('manual') === '1') drawFrame();
 else { requestAnimationFrame(frame); setInterval(timer, 50); }
 </script>
+<script src="extras.js"></script>
+<script src="parts.js"></script>
+<script src="rally-add.js"></script>
 </body>
 </html>
