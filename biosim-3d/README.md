@@ -1,6 +1,6 @@
 # LabSim: five interactive science labs in the browser
 
-A single-page 3D simulator with 556 topics across five labs:
+A single-page 3D simulator with 576 topics across five labs:
 
 | Lab | Topics |
 |---|---|
@@ -8,7 +8,7 @@ A single-page 3D simulator with 556 topics across five labs:
 | **ChemSim**: chemistry | 200 topics in 20 categories |
 | **PhysSim**: physics | 130 topics in 13 categories |
 | **ElecSim**: electricity | 100 topics in 10 categories |
-| **GeoSim**: Earth science | 80 topics in 8 categories (minerals; rocks and the rock cycle; geologic time and fossils; volcanoes; earthquakes; groundwater and oceans; weather; climate) |
+| **GeoSim**: Earth science | 100 topics in 10 categories (minerals; rocks and the rock cycle; geologic time and fossils; plates and mountains; volcanoes; earthquakes; weathering, erosion and landforms; groundwater and oceans; weather; climate) |
 
 Each topic includes:
 - a live 3D simulation with controls
