@@ -102,6 +102,7 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 - [Deep Current](deep-current/): Pilot a small vessel through four dives. Recover three signals on each, watch your oxygen and avoid the hunter.
 - [Deep Signal](deep-signal/): Explore a drowned city by sonar. Every ping shows you the way, and shows the hunter where you are.
 - [Pelagic](pelagic/): A deepwater expedition: find the fragments in the dark with short bursts of sonar.
+- [Steeped · 500 Doors](steeped-500-doors/): A first-person liminal-space horror game: a hall of 500 doors, each opening onto a backrooms-style space from a catalog of 500 levels. The levels are built from `steeped-500-doors/tools/` (see `build.py`).
 - [Glimmer Tide](glimmer-tide/): Carry a lantern over a dark sea. Your light draws in the good things and burns your oil.
 - [Tidewright](tidewright/): Keep a lighthouse lamp burning through the night, wave after wave.
 - [Tide of Cinders](tide-of-cinders/): Lead stranded colonists on an ocean world. Plan expeditions, then fight turn-based operations.
