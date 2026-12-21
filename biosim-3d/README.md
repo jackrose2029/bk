@@ -1,6 +1,6 @@
-# BioSim 3D: four interactive science labs in the browser
+# LabSim: five interactive science labs in the browser
 
-A single-page 3D simulator with 322 topics across four labs:
+A single-page 3D simulator with 556 topics across five labs:
 
 | Lab | Topics |
 |---|---|
@@ -8,6 +8,7 @@ A single-page 3D simulator with 322 topics across four labs:
 | **ChemSim**: chemistry | 200 topics in 20 categories |
 | **PhysSim**: physics | 130 topics in 13 categories |
 | **ElecSim**: electricity | 100 topics in 10 categories |
+| **GeoSim**: Earth science | 80 topics in 8 categories (minerals; rocks and the rock cycle; geologic time and fossils; volcanoes; earthquakes; groundwater and oceans; weather; climate) |
 
 Each topic includes:
 - a live 3D simulation with controls
@@ -18,15 +19,15 @@ Each topic includes:
 - a step-by-step concept animation
 - read-aloud on every section
 
-Search covers all four labs, so you can type a word like *ribosome*, *capacitor* or *half-life* to find the topics that mention it.
+Search covers all five labs, so you can type a word like *ribosome*, *capacitor*, *magma* or *half-life* to find the topics that mention it.
 
 ## Run it
 
-Open `index.html` in a modern browser. No build step or server is needed. Three.js r128 loads from cdnjs.
-
-To host it on GitHub Pages, go to **Settings → Pages**, choose **Deploy from a branch**, then select `main` and `/ (root)`.
+Open `index.html` in a modern browser. No build step or server is needed.
 
 ## Files
 
 - `index.html`: the whole app
 - `demo.mp4`, `demo.vtt` and `demo-poster.jpg`: the BioSim concept film with subtitles, opened from the header's demo button
+
+Produced by Jack Orville Rose Jr.

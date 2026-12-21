@@ -33,7 +33,7 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 - [Offcut Workshop](3d-sims/offcut-workshop/): A walkable 3D woodshop. Mark, saw, drill, plane, sand and finish real projects from 525 plans.
 - [Manufacturing Point](manufacturing-point/): A 3D industrial campus with 257 plants. Run production lines, answer alarms, build a company in Tycoon mode, or take quality courses.
 - [Library](hollowbrook-library/): Walk through a nine-floor library and 40 libraries from around the world.
-- [LabSim](biosim-3d/): Four interactive labs for biology, chemistry, physics and electronics, with 322 topics.
+- [LabSim](biosim-3d/): Five interactive labs for biology, chemistry, physics, electricity and Earth science, with 556 topics.
 - [Calculator Museum](calculator-museum/): Walk a 3D hall of calculators inspired by TI, HP and Casio models, and use them, from four-function to ones that solve algebra.
 
 ### Games
