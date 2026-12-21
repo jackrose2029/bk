@@ -476,10 +476,11 @@ SV.build = function (n, B, G) {
   if (out && !sp.night) { const sun = new THREE.DirectionalLight(SV.kelvin(sp.K || 5600), 1.2 * bright); sun.position.set(80, 140, 40); G.add(sun); }
   const pool = fixtures.length ? new LightPool(G, 8, { color: lightCol, intensity: (out ? 60 : 16) * (0.35 + bright * 0.9), distance: out ? 70 : Math.max(26, Hc * 2.6), decay: 1.5 }) : null;
   const skyCol = new THREE.Color(sp.sky || (out ? (sp.night ? 0x070910 : 0xa8b4c0) : 0x000000));
-  const fogCol = out ? skyCol.clone() : lightCol.clone().multiplyScalar(0.12 + bright * 0.25);
+  const open = out || (!H && sp.sky != null);
+  const fogCol = open ? skyCol.clone() : lightCol.clone().multiplyScalar(0.12 + bright * 0.25);
   const warm = (sp.K || 4000) < 3600, cool = (sp.K || 4000) > 5200;
   const S = {
-    no: n, numberCard: NUM(n), spawn, bg: out ? skyCol.getHex() : fogCol.getHex(), fog: { color: fogCol.getHex(), near: fogFar * 0.2, far: fogFar },
+    no: n, numberCard: NUM(n), spawn, bg: open ? skyCol.getHex() : fogCol.getHex(), fog: { color: fogCol.getHex(), near: fogFar * 0.2, far: fogFar },
     exposure: (sp.exp ?? 1) * (out && !sp.night ? 1 : 1.05 + (1 - Math.min(1, bright)) * 0.25),
     fx: Object.assign({ desat: 0.25, tint: warm ? [1.06, 1, 0.84] : cool ? [0.93, 1, 1.07] : [1.02, 1, 0.95], vig: 0.65, grain: 0.08, vhs: 0.24, ca: 0.5, dark: clamp(0.45 - bright * 0.4, 0.05, 0.5) }, sp.fx || {}),
     bloom: { strength: 0.4, threshold: 0.84 }, reverb: sp.echo ? [clamp(sp.echo, 0.3, 6), 0.4] : a === 'pool' ? [3, 0.5] : out ? [0.4, 0.08] : a === 'plain' || a === 'aisle' ? [1.8, 0.3] : [1.1, 0.25],
