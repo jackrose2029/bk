@@ -99,10 +99,13 @@ function svProps(B, n, r, pal) {
     crib(x, z) { box(x, 0, z, 2.6, 3.4, 4.4, M.white, true); },
     machine(x, z) { box(x, 0, z, 5, 5, 4, M.metal, true); box(x, 5, z, 2, 1.5, 2, M.dark); },
     stage(x, z) { box(x, 0, z, 30, 3, 10, M.wood, true); },
+    lockerz(x, z) { for (let i = 0; i < 6; i++) box(x, 0, z - 3 + i * 1.2, 1.5, 6, 1.15, M.acc); B.col.push([x - 0.75, x + 0.75, z - 3.6, z + 3.6]); },
+    frame(x, z) { box(x, 3.2, z, 0.12, 3, 2.2, M.dark); box(x + Math.sign(-x || 1) * 0.04, 3.4, z, 0.06, 2.6, 1.8, M.acc2); },
+    casez(x, z) { box(x, 0, z, 1.6, 3, 8, M.wood, true); box(x, 3, z, 1.6, 4, 8, M.glassD); for (let k = 0; k < 3; k++) box(x, 3.5 + k * 1.2, z - 2 + k * 2, 0.6, 0.8, 0.6, M.acc); },
   };
   return P;
 }
-const SV_PROP_SIZE = { chair: 2, desk: 4, table: 6, bed: 5, sofa: 5, shelf: 3, locker: 4, vending: 3, plant: 2, tree: 6, tv: 3, counter: 6, bench: 4, booth: 6, car: 9, cart: 3, box: 3, barrel: 2, washer: 3, tub: 4, sink: 2, door: 3, arcade: 3, play: 9, lamp: 2, pillar: 2, pipe: 1, clock: 1, phone: 2, pump: 3, bin: 2, crib: 3, machine: 5, stage: 18 };
+const SV_PROP_SIZE = { lockerz: 4, frame: 1, casez: 4, chair: 2, desk: 4, table: 6, bed: 5, sofa: 5, shelf: 3, locker: 4, vending: 3, plant: 2, tree: 6, tv: 3, counter: 6, bench: 4, booth: 6, car: 9, cart: 3, box: 3, barrel: 2, washer: 3, tub: 4, sink: 2, door: 3, arcade: 3, play: 9, lamp: 2, pillar: 2, pipe: 1, clock: 1, phone: 2, pump: 3, bin: 2, crib: 3, machine: 5, stage: 18 };
 
 /* ---------- inhabitants ---------- */
 function svCreature(desc, col) {
@@ -296,25 +299,25 @@ SV.build = function (n, B, G) {
     scatter(props.length ? props : (corridor ? ['pipe', 'box'] : ['chair', 'plant']), sp.nprops ?? (corridor ? 25 : 40));
     fogFar = Math.max(60, cell * 6);
   } else if (a === 'hall') {
-    const W = SV.fit(sp.w, 4, 16, 7), Lh = SV.fit(sp.fd || sp.len, 220, 700, 420), dsp = SV.fit(sp.dsp, 8, 30, 12);
+    const W = SV.fit(sp.w, 4, 48, 7), Lh = SV.fit(sp.len || sp.fd, 220, 900, 420), dsp = SV.fit(sp.dsp, 8, 60, 12);
     st.cell = W; B.floor(-W / 2, W / 2, -Lh, 6, floorM, 0, 4); B.ceiling(-W / 2, W / 2, -Lh, 6, ceilM, Hc, 2);
     const doors = [];
     for (const s of [-1, 1]) {
       const gz = []; for (let z = -dsp; z > -Lh + dsp; z -= dsp) { const open = r() < (sp.sideP ?? 0.22); doors.push({ s, z, open }); if (open) gz.push(z); }
-      let cur = 6; for (const z of gz) { const top = z + 1.6, bot = z - 1.6; if (cur > top) B.box(s * (W / 2 + 0.2), 0, (cur + top) / 2, 0.4, Hc, cur - top, wallM); B.box(s * (W / 2 + 0.2), 7.2, z, 0.4, Hc - 7.2, 3.2, wallM, { collide: false }); cur = bot; }
+      const gh = (sp.gap || 3.2) / 2, ly = Math.min(Hc - 0.5, sp.gapH || 7.2); let cur = 6; for (const z of gz) { const top = z + gh, bot = z - gh; if (cur > top) B.box(s * (W / 2 + 0.2), 0, (cur + top) / 2, 0.4, Hc, cur - top, wallM); B.box(s * (W / 2 + 0.2), ly, z, 0.4, Hc - ly, gh * 2, wallM, { collide: false }); cur = bot; }
       if (cur > -Lh) B.box(s * (W / 2 + 0.2), 0, (cur - Lh) / 2, 0.4, Hc, cur + Lh, wallM);
     }
     B.box(0, 0, 6.2, W + 0.8, Hc, 0.4, wallM); B.box(0, 0, -Lh - 0.2, W + 0.8, Hc, 0.4, wallM);
-    const room = SV.fit(sp.room, 8, 18, 11);
+    const room = SV.fit(sp.room, 8, 40, 11);
     for (const d of doors) {
-      if (!d.open) { const dm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 7, 3), pal.door); dm.position.set(d.s * (W / 2 - 0.05), 3.5, d.z); G.add(dm); B.interact(dm, 'Try the door', () => { SFX.locked(); say('', pick(['Locked.', 'It doesn’t open.', 'Locked. Something on the other side goes quiet.']), 2.2); }, 6); continue; }
+      if (!d.open) { const gw = sp.closed === 'grille' ? (sp.gap || 3.2) : 3, gy = sp.closed === 'grille' ? Math.min(Hc - 0.5, sp.gapH || 7.2) : 7; const dm = new THREE.Mesh(new THREE.BoxGeometry(0.12, gy, gw), sp.closed === 'grille' ? pal.metal : pal.door); dm.position.set(d.s * (W / 2 - 0.05), gy / 2, d.z); G.add(dm); B.interact(dm, 'Try the door', () => { SFX.locked(); say('', pick(['Locked.', 'It doesn’t open.', 'Locked. Something on the other side goes quiet.']), 2.2); }, 6); continue; }
       const cx = d.s * (W / 2 + room / 2 + 0.4), x1 = cx - room / 2, x2 = cx + room / 2, z1 = d.z - room / 2, z2 = d.z + room / 2;
       B.floor(x1, x2, z1, z2, floorM, 0, 4); B.ceiling(x1, x2, z1, z2, ceilM, Hc, 2);
       B.box(cx, 0, z1 - 0.2, room + 0.4, Hc, 0.4, wallM); B.box(cx, 0, z2 + 0.2, room + 0.4, Hc, 0.4, wallM); B.box(cx + d.s * (room / 2 + 0.2), 0, d.z, 0.4, Hc, room, wallM);
       spots.push(new THREE.Vector3(cx, 0, d.z)); fixtures.push({ x: cx, y: Hc - 0.8, z: d.z, on: 1 }); B.mesh(new THREE.BoxGeometry(2, 0.08, 2), glow(lightCol, 1.6), cx, Hc - 0.06, d.z);
     }
     for (let z = -6; z > -Lh; z -= 14) spots.push(new THREE.Vector3(0, 0, z));
-    if (sp.line) { const ls2 = sp.lsp || 13; let i = 0; for (let z = -8; z > -Lh + 6; z -= ls2) { const k = sp.line[i++ % sp.line.length]; if (P[k]) P[k](sp.lside ? W / 2 - 1.6 : -W / 2 + 1.6, z); } }
+    if (sp.line) { const ls2 = sp.lsp || 13, off = sp.loff ?? 1.6; let i = 0; for (let z = -8; z > -Lh + 6; z -= ls2) { const k = sp.line[i++ % sp.line.length]; if (!P[k]) continue; for (const sd of (sp.lside === 2 ? [-1, 1] : [sp.lside ? 1 : -1])) if (svFree(B, sd * (W / 2 - off), z, 0.5)) P[k](sd * (W / 2 - off), z); } }
     const L = svLights(G, B, sp, -0.1, 0.1, -Lh, 6, Hc, Object.assign({}, lightOpts, { spacing: Math.max(10, lightOpts.spacing) })); fixtures = fixtures.concat(L.fx); flicker = L.fl;
     placeExit(0, 5.8, 0, -1); bounds = [-W / 2 - room - 1, W / 2 + room + 1, -Lh + 1, 6];
     // the far end folds back to the start (a little different each time)
@@ -365,7 +368,7 @@ SV.build = function (n, B, G) {
       for (let x = x1 + 8; x < x2 - 8; x += pitch) for (let z = z1 + 8; z < z2 - 14; z += cross) {
         const len = Math.min(cross - aw, z2 - 14 - z); if (len < 6) continue; const cz = z + len / 2;
         if (what === 'washer') { for (let k = 0; k < len / 3 - 1; k++) P.washer(x, z + 1.5 + k * 3); continue; }
-        B.box(x, 0, cz, sd, sh, len, what === 'server' ? pal.dark : pal.metal); B.box(x, 0.4, cz, sd + 0.1, sh - 0.8, len - 0.4, fillM, { collide: false });
+        B.box(x, 0, cz, sd, sh, len, what === 'server' ? pal.dark : pal.metal); if (what !== 'empty') B.box(x, 0.4, cz, sd + 0.1, sh - 0.8, len - 0.4, fillM, { collide: false }); else for (let k = 1; k < sh / 2.5; k++) B.box(x, k * 2.5, cz, sd + 0.1, 0.12, len - 0.4, pal.metal, { collide: false });
         if (what === 'server') for (let k = 0; k < len / 2; k++) leds.push(new THREE.Vector3(x + (r() < 0.5 ? -1 : 1) * (sd / 2 + 0.06), rand(1, sh - 1), z + k * 2 + 1));
         spots.push(new THREE.Vector3(x + pitch / 2, 0, cz));
       }
