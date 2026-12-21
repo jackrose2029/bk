@@ -300,10 +300,10 @@ SV.build = function (n, B, G) {
     fogFar = Math.max(60, cell * 6);
   } else if (a === 'hall') {
     const W = SV.fit(sp.w, 4, 48, 7), Lh = SV.fit(sp.len || sp.fd, 220, 900, 420), dsp = SV.fit(sp.dsp, 8, 60, 12);
-    st.cell = W; B.floor(-W / 2, W / 2, -Lh, 6, floorM, 0, 4); B.ceiling(-W / 2, W / 2, -Lh, 6, ceilM, Hc, 2);
+    st.cell = W; B.floor(-W / 2, W / 2, -Lh, 6, floorM, 0, 4); if (H) B.ceiling(-W / 2, W / 2, -Lh, 6, ceilM, Hc, 2);
     const doors = [], tw = sp.tracks ? 14 : 0;
     if (tw) { const bed = mat({ map: solidNoiseTexture('svbed', '#2a2622', 0.45), roughness: 1 }), rail = mat({ color: 0x8a8070, metalness: 0.8, roughness: 0.4 }), edge = mat({ color: 0xd8c040, roughness: 0.6 });
-      for (const s of [-1, 1]) { const x1 = s < 0 ? -W / 2 - tw : W / 2, x2 = s < 0 ? -W / 2 : W / 2 + tw; B.floor(x1, x2, -Lh, 6, bed, -0.02, 6); B.ceiling(x1, x2, -Lh, 6, ceilM, Hc, 2); for (const rx of [-2.4, 2.4]) B.box(s * (W / 2 + tw / 2) + rx, 0, (6 - Lh) / 2, 0.25, 0.4, Lh + 6, rail, { collide: false }); B.box(s * (W / 2 - 1), 0, (6 - Lh) / 2, 2, 0.04, Lh + 6, edge, { collide: false }); B.col.push([x1, x2, -Lh, 6]); B.box(s * (W / 2 + tw + 0.2), 0, (6 - Lh) / 2, 0.4, Hc, Lh + 6, wallM); }
+      for (const s of [-1, 1]) { const x1 = s < 0 ? -W / 2 - tw : W / 2, x2 = s < 0 ? -W / 2 : W / 2 + tw; B.floor(x1, x2, -Lh, 6, bed, -0.02, 6); if (H) B.ceiling(x1, x2, -Lh, 6, ceilM, Hc, 2); for (const rx of [-2.4, 2.4]) B.box(s * (W / 2 + tw / 2) + rx, 0, (6 - Lh) / 2, 0.25, 0.4, Lh + 6, rail, { collide: false }); B.box(s * (W / 2 - 1), 0, (6 - Lh) / 2, 2, 0.04, Lh + 6, edge, { collide: false }); B.col.push([x1, x2, -Lh, 6]); B.box(s * (W / 2 + tw + 0.2), 0, (6 - Lh) / 2, 0.4, Hc, Lh + 6, wallM); }
       for (const s of [-1, 1]) for (let z = -6; z > -Lh; z -= 15) B.box(s * (W / 2 + 0.5), 0, z, 0.6, Hc, 0.6, pal.metal); }
     for (const s of (tw ? [] : [-1, 1])) {
       const gz = []; for (let z = -dsp; z > -Lh + dsp; z -= dsp) { const open = r() < (sp.sideP ?? 0.22); doors.push({ s, z, open }); if (open) gz.push(z); }
