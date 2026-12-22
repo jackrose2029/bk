@@ -8,7 +8,7 @@
     technique: { label: 'Technique', icon: '', go: 'tabs', setup: () => Store.set('tabEx', 'hammer'), tip: 'Hammer-ons, pull-offs, slides or bends.' },
     fretboard: { label: 'Note memory', icon: '', go: 'train', setup: () => Store.set('trainMode', 'find'), tip: 'Find-the-note drill on one or two strings.' },
     ear: { label: 'Ear training', icon: '', go: 'train', setup: () => Store.set('trainMode', 'interval'), tip: 'Intervals or major-vs-minor.' },
-    song: { label: 'Play songs', icon: '', go: 'jam', tip: 'Jam along with a backing track, or play a song you love.' },
+    song: { label: 'Play songs', icon: '', go: 'songs', tip: 'One song from the Songbook, or one you love.' },
     reading: { label: 'Rhythm reading', icon: '', go: 'reading', tip: 'Read, count and tap one level of rhythms.' },
     free: { label: 'Free play', icon: '', go: null, tip: 'Play anything you enjoy. This matters too!' },
   };
@@ -123,6 +123,7 @@
             <label>Chord B <select id="chB"></select></label>
           </div>
           <div class="notes-row" id="pairs" style="margin-bottom:14px"></div>
+          <div id="cMic" style="margin-bottom:14px"></div>
           <div class="changes">
             <div class="ch-diag" id="dA"></div>
             <div class="ch-mid">
@@ -308,6 +309,18 @@
         const p = $('#cTap'); p.classList.add('down'); setTimeout(() => p.classList.remove('down'), 90);
       };
       $('#cTap').addEventListener('pointerdown', (e) => { e.preventDefault(); tap(); });
+      // the microphone counts a change each time the other chord of the pair is strummed
+      let on = 0, was = '';
+      const pcsOf = (n) => [...new Set(Chords.midi(Chords.byName(n)).map((m) => m % 12))];
+      this._mic = Mic.toggle('changes', 'Count for me', (x) => {
+        if (cs.state !== 'run') { was = ''; return; }
+        if (x.onset) on = performance.now();
+        if (!on || performance.now() - on < 210) return; on = 0;
+        const ch = x.chroma(), a = Mic.fit(ch, pcsOf(cfg.a)), b = Mic.fit(ch, pcsOf(cfg.b)); if (Math.max(a, b) < 0.42 || Math.abs(a - b) < 0.05) return;
+        const k = a > b ? 'A' : 'B'; if (k === was) return; const first = !was; was = k; if (first) return;
+        cs.n++; $('#cCount').textContent = cs.n; $('#d' + k).classList.add('heard'); setTimeout(() => { const d = $('#d' + k); if (d) d.classList.remove('heard'); }, 260);
+      });
+      $('#cMic').appendChild(this._mic); $('#cMic').appendChild(App.h('<p class="hint" style="margin:6px 0 0">Turn this on and Fretly listens for each new chord, so both hands stay on the guitar.</p>'));
       this._key = (e) => {
         if (e.code !== 'Space' || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || cs.state !== 'run') return;
         e.preventDefault(); if (!e.repeat) tap();
@@ -334,6 +347,7 @@
       if (this._off) this._off();
       window.removeEventListener('keydown', this._key);
       if (this._cs) clearInterval(this._cs.t);
+      if (this._mic) this._mic.stop();
     },
   });
 

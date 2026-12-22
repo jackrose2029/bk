@@ -38,7 +38,7 @@
   const main = () => document.getElementById('view');
 
   // amp-style section groups
-  const GROUPS = [['Learn', ['home', 'lessons', 'theory']], ['Play', ['fretboard', 'chords', 'finder', 'scales', 'tabs', 'jam']],
+  const GROUPS = [['Learn', ['home', 'lessons', 'theory']], ['Play', ['songs', 'fretboard', 'chords', 'finder', 'scales', 'tabs', 'jam']],
     ['Practice', ['rhythm', 'reading', 'practice', 'tuner']], ['Track', ['train', 'progress', 'settings']]];
   const LABEL = { home: 'Today', lessons: 'Course', finder: 'Chord finder', reading: 'Read rhythm', train: 'Drills', practice: 'Practice timer' };
   App.label = (v) => LABEL[v.id] || v.title;
@@ -87,10 +87,17 @@
     window.scrollTo(0, 0);
   }
 
+  App.show = show;
   function route() { show((location.hash || '').replace('#', '') || 'home'); }
 
   App.start = function () {
     document.body.classList.toggle('lefty', !!Store.get('lefty', false));
+    App.look(Store.get('look', 'auto'));
+    Audio2.setVoice(Store.get('voice', 'nylon')); Audio2.setRoom(Store.get('room', 0.22));
+    const fb = document.getElementById('findBtn'); if (fb) fb.addEventListener('click', () => Finder.open());
+    // inside the game library, "All apps" closes Fretly and returns to the library page
+    const bl = document.getElementById('backLink');
+    if (bl && /[?&]library/.test(location.search)) { bl.textContent = 'Library'; bl.title = 'Back to the library'; if (window.parent !== window) bl.addEventListener('click', (e) => { e.preventDefault(); parent.postMessage({ type: 'library:exit' }, location.origin); }); }
     const skip = document.getElementById('skipLink');
     if (skip) skip.addEventListener('click', () => main().focus());
     buildNav();
@@ -107,6 +114,12 @@
     if (window.Knob) Knob.attach(vol, { size: 40, label: 'Volume', min: 0, max: 10 });
     route();
   };
+
+  // ---- how the amp looks: the page's own setting wins over the device's light or dark mode ----
+  App.LOOKS = [['auto', 'Match my device'], ['silver', 'Silver panel'], ['black', 'Black panel'], ['tweed', 'Tweed'], ['surf', 'Surf green']];
+  App.look = (id) => { if (id && id !== 'auto') document.documentElement.dataset.look = id; else delete document.documentElement.dataset.look; };
+  // ---- which guitar you hear, used on Today and in Settings ----
+  App.voiceSeg = (host, after) => App.seg(host, Audio2.guitars.map((v) => ({ value: v, label: { nylon: 'Nylon', steel: 'Steel', clean: 'Clean', jazz: 'Jazz', crunch: 'Overdrive' }[v] })), Audio2.voice, (v) => { Audio2.ensure(); Audio2.setVoice(v); Store.set('voice', v); if (after) after(v); });
 
   // tiny helpers shared by views
   App.h = function (html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };

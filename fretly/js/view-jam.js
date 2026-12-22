@@ -1,22 +1,7 @@
 /* Jam station: chord charts + drum/bass/guitar backing tracks.
  * Chart format: one line per phrase. "Name: G D Em C x2" ; each chord = 1 bar ; "G_D" splits a bar ; "|" ignored ; "#" comment. */
 (function () {
-  // pattern strings: one char per step. sub = steps per beat (4 = sixteenths, 3 = triplet shuffle)
-  // drums: x hit, o accent/open, . rest ; bass: tokens list ; gtr: D down, U up, d/u short chop, A arpeggio note
-  const STYLES = {
-    pop: { name: 'Pop', sub: 4, kick: 'x.....x.x.......', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
-      bass: ['R', '', '', '', '', '', 'R', '', '5', '', '', '', 'R', '', '', ''], gtr: 'D...D.U...U.D.U.' },
-    rock: { name: 'Rock', sub: 4, kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.',
-      bass: ['R', '', 'R', '', 'R', '', 'R', '', 'R', '', 'R', '', 'R', '', 'R', ''], gtr: 'D.D.D.D.D.D.D.D.', power: true },
-    blues: { name: 'Blues shuffle', sub: 3, kick: 'x.....x.....', snare: '...x.....x..', hat: 'x.xx.xx.xx.x',
-      bass: ['R', '', '3', '5', '', '6', 'b7', '', '6', '5', '', '3'], gtr: 'd.dd.dd.dd.d', power: true, shuffle: true },
-    ballad: { name: 'Ballad', sub: 4, kick: 'x.......x.......', snare: '....r.......r...', hat: 'x...x...x...x...',
-      bass: ['R', '', '', '', '', '', '', '', '5', '', '', '', '', '', '', ''], gtr: 'A.A.A.A.A.A.A.A.' },
-    reggae: { name: 'Reggae', sub: 4, kick: '........x.......', snare: '........r.......', hat: '..x...x...x...x.',
-      bass: ['R', '', '', '', '', '', '5', '', '', '', 'R', '', '3', '', '', ''], gtr: '....u.......u...' },
-    funk: { name: 'Funk', sub: 4, kick: 'x..x..x...x..x..', snare: '....x..x.x..x...', hat: 'xoxoxoxoxoxoxoxo',
-      bass: ['R', '', '', 'R', '', '', '5', '', 'R', '', 'b7', '', '', 'R', '8', ''], gtr: '..u.u..u..u.u..u' },
-  };
+  const STYLES = Band.STYLES;
   const SONGS = [
     { id: 'b1', title: 'Two-Chord Starter', style: 'pop', bpm: 70, level: 'Beginner', chart: '# Just Em and D, two bars each\nVerse: Em Em D D x2' },
     { id: 'b2', title: 'First Light', style: 'pop', bpm: 88, level: 'Beginner', chart: 'Verse: G D Em C x2\nChorus: C G D Em\nChorus: C G D D' },
@@ -26,6 +11,14 @@
     { id: 'b6', title: 'Slow Rain', style: 'ballad', bpm: 66, level: 'Intermediate', chart: 'Verse: Am F C G\nVerse: Am F C E\nChorus: F G Em Am\nChorus: F G Am Am' },
     { id: 'b7', title: 'Sunday Groove', style: 'funk', bpm: 96, level: 'Intermediate', chart: 'Groove: Em7 Em7 A7 A7 x2\nBridge: Gmaj7 F#m7 Em7 A7' },
     { id: 'b8', title: 'Barre Workout', style: 'rock', bpm: 100, level: 'Intermediate', chart: '# Every chord is a barre shape\nVerse: F Bm F Bm\nChorus: C#m B F#m F#m x2' },
+    { id: 'b9', title: 'Gravel Road', style: 'country', bpm: 108, level: 'Beginner', chart: 'Verse: G G C G\nVerse: G G D D\nChorus: C G D G x2' },
+    { id: 'b10', title: 'Window Seat', style: 'lofi', bpm: 76, level: 'Intermediate', chart: 'Loop: Cmaj7 Am7 Dm7 G7 x2' },
+    { id: 'b11', title: 'Sugar and Salt', style: 'soul', bpm: 98, level: 'Intermediate', chart: 'Verse: A F#m D E x2\nChorus: D E A F#m\nChorus: D E A A' },
+    { id: 'b12', title: 'Low Tide', style: 'bossa', bpm: 118, level: 'Intermediate', chart: 'A: Am7 Am7 D9 D9\nA: Dm7 G7 Cmaj7 Cmaj7\nB: Bm7b5 E7 Am7 Am7' },
+    { id: 'b13', title: 'Two-Five Diner', style: 'swing', bpm: 126, level: 'Advanced', chart: '# ii-V-I in three keys\nA: Dm7 G7 Cmaj7 Cmaj7\nA: Gm7 C7 Fmaj7 Fmaj7\nB: Am7 D7 Gmaj7 Gmaj7\nB: Dm7 G7 Cmaj7 A7' },
+    { id: 'b14', title: 'Rust Belt', style: 'metal', bpm: 138, level: 'Intermediate', chart: 'Riff: E5 E5 G5 F5 x2\nChorus: A5 C5 G5 D5\nChorus: A5 C5 E5 E5' },
+    { id: 'b15', title: 'Slow Burn Blues', style: 'blues', bpm: 66, level: 'Intermediate', chart: '# A slow 12-bar in E\nBlues: E7 A7 E7 E7\nBlues: A7 A7 E7 E7\nBlues: B7 A7 E7 B7' },
+    { id: 'b16', title: 'Night Shift', style: 'funk', bpm: 104, level: 'Intermediate', chart: 'Groove: Am7 Am7 D9 D9 x2\nBridge: Fmaj7 E7 Am7 Am7' },
   ];
   window.JAM_SONGS = SONGS;
   const SHARP = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -63,12 +56,12 @@
 
   App.register({
     id: 'jam', title: 'Jam', icon: '', order: 4.5,
-    blurb: 'Play along with drum, bass and guitar backing tracks in six styles.',
+    blurb: 'Play along with drum, bass and guitar backing tracks in twelve styles.',
     mount(host) {
       Theory.setTuning('standard');
       const progress = Store.get('progress', {}); progress.jam = true; Store.set('progress', progress);
       let mine = Store.get('jamSongs', []);
-      const opts = Object.assign({ drums: true, bass: true, gtr: true, countIn: true, loop: 'all' }, Store.get('jamOpts', {}));
+      const opts = Object.assign({ drums: true, bass: true, gtr: true, keys: true, countIn: true, loop: 'all', solo: true }, Store.get('jamOpts', {}));
       const saveOpts = () => Store.set('jamOpts', opts);
       let cur = Object.assign({}, Store.get('jamDraft', null) || SONGS[1]);
       let transpose = 0, playing = false, bars = [], startBar = 0;
@@ -96,10 +89,15 @@
             <label class="mix"><input type="checkbox" id="mDrums"> Drums</label>
             <label class="mix"><input type="checkbox" id="mBass"> Bass</label>
             <label class="mix"><input type="checkbox" id="mGtr"> Guitar</label>
+            <label class="mix"><input type="checkbox" id="mKeys"> Keys</label>
             <label><input type="checkbox" id="countIn"> Count-in</label>
           </div>
           <div class="chart" id="chart"></div>
-          <p class="hint" style="margin:8px 0 0">Click any bar to start from there.</p>
+          <p class="hint" style="margin:8px 0 0">Click any bar to start from there. Space starts and stops the band.</p>
+        </div>
+        <div class="card" id="soloCard">
+          <div class="set-row"><div><h3>Solo map</h3><p id="soloTxt"></p></div><label class="switch"><input type="checkbox" id="soloOn" aria-label="Show the solo map"><span></span></label></div>
+          <div class="fb-wrap" id="soloFb" style="margin-top:14px"></div>
         </div>
         <div class="card">
           <h3>Chords in this song</h3>
@@ -142,14 +140,14 @@
 
       // ---------- editor ----------
       const styleSel = $('#style');
-      Object.keys(STYLES).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = STYLES[k].name; styleSel.appendChild(o); });
+      Object.keys(STYLES).filter((k) => !STYLES[k].hidden).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = STYLES[k].name; styleSel.appendChild(o); });
       styleSel.addEventListener('change', () => { cur.style = styleSel.value; draft(); if (playing) { stop(); play(); } });
       const bpm = $('#bpm');
       bpm.addEventListener('input', () => { cur.bpm = +bpm.value; $('#bpmVal').textContent = bpm.value; Audio2.transport.setBpm(cur.bpm); draft(); });
       $('#tDown').addEventListener('click', () => { transpose = Math.max(-11, transpose - 1); drawAll(); });
       $('#tUp').addEventListener('click', () => { transpose = Math.min(11, transpose + 1); drawAll(); });
       $('#loop').addEventListener('change', (e) => { opts.loop = e.target.value; saveOpts(); startBar = 0; drawChart(); });
-      [['mDrums', 'drums'], ['mBass', 'bass'], ['mGtr', 'gtr'], ['countIn', 'countIn']].forEach(([id, k]) => {
+      [['mDrums', 'drums'], ['mBass', 'bass'], ['mGtr', 'gtr'], ['mKeys', 'keys'], ['countIn', 'countIn']].forEach(([id, k]) => {
         const el = $('#' + id); el.checked = opts[k]; el.addEventListener('change', () => { opts[k] = el.checked; saveOpts(); });
       });
       $('#title').addEventListener('input', (e) => { cur.title = e.target.value; draft(); });
@@ -196,7 +194,7 @@
         names.forEach((n) => { const o = document.createElement('option'); o.value = 's:' + n; o.textContent = n + ' only'; loop.appendChild(o); });
         if (![...loop.options].some((o) => o.value === opts.loop)) opts.loop = 'all';
         loop.value = opts.loop;
-        drawChart(); drawShapes();
+        drawChart(); drawShapes(); drawSolo(true);
       }
       function drawChart() {
         bars = [];
@@ -217,7 +215,7 @@
           box.appendChild(sec);
         });
       }
-      const voicing = (name) => { const p = ChordGen.parse(name); return p && p.qid ? ChordGen.best(p.root, p.qid) : null; };
+      const voicing = Band.voicing;
       const strumName = (name) => { const v = voicing(name); if (v) Audio2.strum(Chords.midi(v)); };
       function drawShapes() {
         const box = $('#shapes'); box.innerHTML = '';
@@ -233,26 +231,36 @@
       }
 
       // ---------- playback ----------
-      const voices = { bass: null, gtr: [] };
-      function bassMidi(name, tok) {
-        const p = ChordGen.parse(name); if (!p) return null;
-        const root = 28 + ((p.root - 4 + 12) % 12);
-        const minor = /^(min|m7|m6|m7b5|dim)$/.test(p.qid);
-        const iv = { R: 0, 3: minor ? 3 : 4, 5: p.qid === 'dim' || p.qid === 'm7b5' ? 6 : 7, 6: 9, b7: 10, 8: 12 }[tok];
-        return root + iv;
+      const voices = Band.voices();
+
+      // ---------- solo map: a safe scale for the whole song, with the notes of the chord you're on lit up ----------
+      const PENT = { major: [0, 2, 4, 7, 9], minor: [0, 3, 5, 7, 10], blues: [0, 3, 5, 6, 7, 10] };
+      let solo = null, soloFb = null, soloChord = '';
+      function findKey() {
+        const cs = bars.flatMap((b) => b.chords).map((n) => ChordGen.parse(n)).filter((p) => p && p.qid); if (!cs.length) return null;
+        const doms = cs.filter((p) => /^(7|9)$/.test(p.qid)).length;
+        if (doms > cs.length * 0.7) return { root: cs[0].root, kind: 'blues' };
+        const MAJ = [0, 2, 4, 5, 7, 9, 11]; let best = null;
+        for (let k = 0; k < 12; k++) {
+          let sc = 0; cs.forEach((p, i) => { ChordGen.q(p.qid).iv.forEach((v) => { sc += MAJ.includes((p.root + v - k + 24) % 12) ? 1 : -1.5; }); if (i === 0 || i === cs.length - 1) sc += p.root === k ? 1.5 : p.root === (k + 9) % 12 ? 1.2 : 0; });
+          if (!best || sc > best.sc) best = { k, sc };
+        }
+        const rel = (best.k + 9) % 12, first = cs[0];
+        const minor = first.root === rel || (first.root !== best.k && cs.filter((p) => p.root === rel).length > cs.filter((p) => p.root === best.k).length);
+        return minor ? { root: rel, kind: 'minor' } : { root: best.k, kind: 'major' };
       }
-      function cutGtr(t) { voices.gtr.forEach((c) => c(t)); voices.gtr = []; }
-      function guitar(kind, name, t, k, power, stepDur) {
-        const v = voicing(name); if (!v) return;
-        let m = Chords.midi(v);
-        if (power) { const r = bassMidi(name, 'R') + 12; m = [r, r + 7, r + 12]; }
-        if (kind === 'A') { const order = [0, 2, 1, 3, 2, 4, 3, 5]; voices.gtr.push(Audio2.pluck(m[Math.min(order[(k / 2) % 8 | 0], m.length - 1)], t, 0.55)); return; }
-        cutGtr(t);
-        const up = kind === 'U' || kind === 'u';
-        const list = up ? m.slice(-4).reverse() : m;
-        const short = kind === 'd' || kind === 'u';
-        list.forEach((n, i) => { const c = Audio2.pluck(n, t + i * (short ? 0.008 : 0.016), (up ? 0.42 : 0.55) * (power ? 1.1 : 1)); voices.gtr.push(c); if (short) c(t + stepDur * 0.9); });
+      function drawSolo(fresh) {
+        const box = $('#soloFb'), on = opts.solo; box.hidden = !on;
+        if (fresh) { solo = findKey(); soloChord = ''; }
+        $('#soloTxt').textContent = solo ? `Improvise with the ${ChordGen.SPELL[solo.root]} ${solo.kind === 'blues' ? 'blues scale' : solo.kind + ' pentatonic'}. Red dots belong to the chord playing now, so land on those.` : 'Add some chords to see which notes to solo with.';
+        if (!on || !solo) { box.innerHTML = ''; soloFb = null; return; }
+        if (!soloFb || !box.firstChild) { box.innerHTML = ''; soloFb = new Fretboard(box, { frets: 15, compact: true, root: solo.root }); }
+        const scale = PENT[solo.kind].map((i) => (i + solo.root) % 12), p = soloChord && ChordGen.parse(soloChord), tones = p && p.qid ? ChordGen.q(p.qid).iv.map((i) => (i + p.root) % 12) : [];
+        const flats = [5, 10, 3, 8, 1].includes(solo.root), marks = [];
+        for (let s = 0; s < 6; s++) for (let f = 0; f <= 15; f++) { const pc = Theory.midiAt(s, f) % 12; if (tones.includes(pc)) marks.push({ s, f, cls: 'root', label: Theory.noteName(pc, flats) }); else if (scale.includes(pc)) marks.push({ s, f, cls: 'on', label: Theory.noteName(pc, flats) }); }
+        soloFb.o.root = solo.root; soloFb.setMarks(marks);
       }
+      $('#soloOn').checked = opts.solo; $('#soloOn').addEventListener('change', (e) => { opts.solo = e.target.checked; saveOpts(); drawSolo(); });
       function loopRange() {
         if (opts.loop.startsWith('s:')) {
           const nm = opts.loop.slice(2);
@@ -285,22 +293,12 @@
             if (k === 0 && step > ci) { bar++; if (bar > hi) { if (opts.loop === 'none') { ending = true; setTimeout(stop, Audio2.transport.delayFor(t)); return; } bar = lo; } }
             const B = bars[bar];
             const half = B.chords.length > 1 && k >= spb / 2;
-            const chord = B.chords[half ? 1 : 0];
-            if (opts.drums) {
-              if (S.kick[k] !== '.') Audio2.drum('kick', t, 0.9);
-              if (S.snare[k] === 'x') Audio2.drum('snare', t, 0.8); else if (S.snare[k] === 'r') Audio2.drum('rim', t, 0.8);
-              if (S.hat[k] === 'x') Audio2.drum('hat', t, k % S.sub === 0 ? 0.9 : 0.6); else if (S.hat[k] === 'o') Audio2.drum('hat', t, 0.35);
-            }
-            if (opts.bass) {
-              let tok = S.bass[k];
-              if (B.chords.length > 1 && k === spb / 2) tok = tok || 'R';
-              if (tok) { const m = bassMidi(chord, tok); if (voices.bass) voices.bass(t); voices.bass = Audio2.pluck(m, t, 0.95, { lp: 700 }); }
-            }
-            if (opts.gtr) {
-              let g = S.gtr[k];
-              if (B.chords.length > 1 && k === spb / 2 && g === '.') g = S.gtr[0] === '.' ? '.' : S.gtr[0];
-              if (g !== '.') guitar(g, chord, t, k, !!S.power, stepDur);
-            }
+            const chord = B.chords[half ? 1 : 0], len = hi - lo + 1, at = bar - lo;
+            Band.step(S, k, t, chord, opts, stepDur, voices, {
+              change: B.chords.length > 1 && k === spb / 2,
+              fill: len >= 4 && (at === len - 1 || (at + 1) % 8 === 0),
+              first: k === 0 && step > ci && (at === 0 || bars[bar - 1].sec !== B.sec),
+            });
             if (k % S.sub === 0) {
               const beat = k / S.sub;
               setTimeout(() => {
@@ -321,17 +319,19 @@
         host.querySelectorAll('.cbar').forEach((x) => x.classList.toggle('now', +x.dataset.i === i));
         $('#nowSec').textContent = bars[i].sec + ` · bar ${i + 1} of ${bars.length}`;
         $('#nowChord').textContent = chord;
+        if (chord !== soloChord) { soloChord = chord; if (opts.solo) drawSolo(); }
         const [lo, hi] = loopRange();
         const nb = bars[i + 1 > hi ? lo : i + 1];
         $('#nextChord').textContent = 'Next: ' + (bars[i].chords.length > 1 && chord === bars[i].chords[0] ? bars[i].chords[1] : nb.chords[0]);
       }
       function stop() {
         Audio2.transport.stop(); playing = false;
-        const c = Audio2.ctx; if (c) { cutGtr(c.currentTime); if (voices.bass) voices.bass(c.currentTime); voices.bass = null; }
+        const c = Audio2.ctx; if (c) Band.hush(voices, c.currentTime);
         const pb = $('#play'); if (!pb) return;
         pb.textContent = '▶ Play';
         host.querySelectorAll('.cbar.now, #beats .now').forEach((e) => e.classList.remove('now'));
         $('#nowSec').textContent = 'Ready'; $('#nowChord').textContent = '–'; $('#nextChord').textContent = '';
+        if (soloChord) { soloChord = ''; if (opts.solo) drawSolo(); }
       }
       $('#play').addEventListener('click', () => (playing ? stop() : play()));
       this._stop = stop;

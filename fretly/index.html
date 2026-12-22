@@ -2,10 +2,13 @@
 <html lang="en">
 <head><script src="../hub/pad.js"></script>
 <meta charset="utf-8">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#22201D">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fretly · Interactive Guitar Classroom</title>
-<meta name="claude:search" content="Fretly is an interactive guitar learning app with a 20-lesson course, playable fretboard, chord library and chord finder, scales, music theory tools, tab exercises, a jam station with drum and bass backing tracks, rhythm reading drills, metronome, tuner, practice timer, ear training and badges with levels. Warm wood-toned design for phone and desktop, similar to a guitar trainer or music tutor.">
+<meta name="claude:search" content="Fretly is an interactive guitar learning app: a 30-lesson course, a songbook of 24 pieces to play on a full-screen stage with a band and microphone scoring, a needle tuner that hears your guitar, chord library and finder, scales, theory, tab exercises, a jam station in twelve styles, rhythm reading, metronome, ear training and badges. Styled like a vintage amp, for phone and desktop.">
 <link rel="preload" href="fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -19,10 +22,11 @@
   <div class="col">
     <header class="topbar">
       <div class="topbar-in">
-        <a class="back-link" href="../" title="Back to all music apps">All apps</a>
+        <a class="back-link" id="backLink" href="../" title="Back to all music apps">All apps</a>
         <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="rail">Sections</button>
         <span class="screen-name" id="screenName"></span>
         <div class="spacer"></div>
+        <button class="find-btn" id="findBtn" title="Find anything (Ctrl+K)">Find</button>
         <span class="lamp" id="lamp" title="Lights when Fretly is making sound" aria-hidden="true"></span>
         <label class="vol"><span class="lbl">Volume</span><input id="vol" type="range" min="0" max="1" step="0.05" aria-label="Master volume"></label>
       </div>
@@ -32,15 +36,21 @@
 </div>
 <script src="js/theory.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/mic.js"></script>
 <script src="js/fretboard.js"></script>
 <script src="js/app.js"></script>
 <script src="js/knob.js"></script>
 <script src="js/achieve.js"></script>
+<script src="js/strumpad.js"></script>
 <script src="js/view-home.js"></script>
 <script src="js/view-fretboard.js"></script>
 <script src="js/chords.js"></script>
 <script src="js/view-chords.js"></script>
 <script src="js/chordgen.js"></script>
+<script src="js/band.js"></script>
+<script src="js/songs.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/view-songs.js"></script>
 <script src="js/view-finder.js"></script>
 <script src="js/view-scales.js"></script>
 <script src="js/view-theory.js"></script>
@@ -51,8 +61,11 @@
 <script src="js/view-tuner.js"></script>
 <script src="js/view-practice.js"></script>
 <script src="js/view-lessons.js"></script>
+<script src="js/lessons-advanced.js"></script>
 <script src="js/view-train.js"></script>
 <script src="js/view-progress.js"></script>
 <script src="js/view-settings.js"></script>
+<script src="js/find.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </body>
 </html>

@@ -194,7 +194,7 @@
 
   App.register({
     id: 'lessons', title: 'Lessons', icon: '', order: 0.5,
-    blurb: 'Twenty short lessons, from your first chord to writing your own song.',
+    blurb: 'Thirty short lessons, from your first note to your first set.',
     mount(host) {
       Theory.setTuning('standard');
       const progress = Store.get('progress', {}); progress.lessons = true; Store.set('progress', progress);

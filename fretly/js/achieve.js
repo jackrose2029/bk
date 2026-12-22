@@ -22,6 +22,7 @@
     const lessons = g('lessonsDone', []);
     return {
       q, quiz, days, streak, secs, tabBest, reading, rbest, daily, changes, visited, lessons,
+      songs: Object.values(g('songBest', {})).map((p) => Object.values(p).reduce((m, x) => Math.max(m, x.pct || 0), 0)), tunedByMic: g('tunedByMic', false),
       learned: g('learnedChords', []),
       minutes: Math.round(Object.values(secs).reduce((a, b) => a + b, 0) / 60),
       sessions: g('sessionsDone', 0),
@@ -44,12 +45,18 @@
   const BADGES = [
     ['explore3', '', 'First steps', 'Visit 3 different sections', (D) => Object.keys(D.visited).length, 3],
     ['tuned', '', 'Tuned up', 'Open the tuner', (D) => (D.visited.tuner ? 1 : 0), 1],
+    ['tunedmic', '', 'Spot on', 'Tune all six strings with the microphone', (D) => (D.tunedByMic ? 1 : 0), 1],
+    ['song1', '', 'Opening night', 'Finish a song on stage with a star', (D) => D.songs.filter((p) => p >= 60).length, 1],
+    ['song5', '', 'A full set', 'Earn a star on 5 songs', (D) => D.songs.filter((p) => p >= 60).length, 5],
+    ['song3star', '', 'Encore', 'Earn three stars on a song', (D) => D.songs.filter((p) => p >= 93).length, 1],
+    ['songall', '', 'Headliner', 'Earn a star on 20 songs', (D) => D.songs.filter((p) => p >= 60).length, 20],
     ['chord1', '', 'First chord', 'Mark a chord as learned', (D) => D.learned.length, 1],
     ['chord10', '🃏', 'Chord collector', 'Learn 10 chords', (D) => D.learned.length, 10],
     ['chord25', '', 'Chord master', 'Learn 25 chords', (D) => D.learned.length, 25],
     ['lesson1', '', 'Day one', 'Complete your first lesson', (D) => D.lessons.length, 1],
     ['beginner', '', 'Beginner graduate', 'Complete lessons 1–10', (D) => D.lessons.filter((id) => +id.slice(1) <= 10).length, 10],
-    ['inter', '', 'Intermediate graduate', 'Complete lessons 11–20', (D) => D.lessons.filter((id) => +id.slice(1) > 10).length, 10],
+    ['inter', '', 'Intermediate graduate', 'Complete lessons 11–20', (D) => D.lessons.filter((id) => +id.slice(1) > 10 && +id.slice(1) <= 20).length, 10],
+    ['adv', '', 'Advanced graduate', 'Complete lessons 21–30', (D) => D.lessons.filter((id) => +id.slice(1) > 20).length, 10],
     ['quiz50', '', 'Quiz whiz', 'Answer 50 training questions correctly', (D) => D.quizRight, 50],
     ['sharp', '', 'Sharp eye', 'Reach a 10-answer streak in Find the note', (D) => D.q('find').best, 10],
     ['ears', '', 'Golden ears', '80% on intervals (20+ answers)', (D) => (D.q('interval').total >= 20 ? Math.round(acc(D.q('interval')) * 100) : 0), 80],
@@ -90,7 +97,7 @@
       D = D || data();
       const unlocked = A.badges(D).filter((b) => b.done).length;
       return D.lessons.length * 50 + D.learned.length * 20 + D.quizRight * 2 + D.tabsNailed * 30 + D.readPassed.length * 40 +
-        D.minutes * 3 + D.sessions * 25 + Math.min(D.changes.length, 100) * 5 + D.jamSongs * 20 + D.dailyDays * 15 + D.days.length * 10 + unlocked * 25;
+        D.minutes * 3 + D.sessions * 25 + Math.min(D.changes.length, 100) * 5 + D.jamSongs * 20 + D.dailyDays * 15 + D.songs.reduce((a, p) => a + (p >= 93 ? 60 : p >= 80 ? 40 : p >= 60 ? 25 : 0), 0) + D.days.length * 10 + unlocked * 25;
     },
     level(xp) {
       let i = 0; while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1][0]) i++;
@@ -103,7 +110,7 @@
       const earMs = ['quality', 'interval', 'degree', 'prog', 'echo'];
       let ew = 0, es = 0; earMs.forEach((m) => { const s = D.q(m); const w = Math.min(s.total, 20) / 20; ew += w; es += acc(s) * w; });
       const fb = ['find', 'name'].map((m) => acc(D.q(m)) * (Math.min(D.q(m).total, 30) / 30));
-      const inter = D.lessons.filter((id) => +id.slice(1) > 10).length;
+      const inter = Math.min(10, D.lessons.filter((id) => +id.slice(1) > 10).length / 2);
       return [
         ['Chords', c((D.learned.length / 40) * 60 + Math.min(D.changesBest, 40))],
         ['Rhythm', c(D.strumBest * 0.5 + (D.readPassed.length / 7) * 50)],
@@ -127,6 +134,7 @@
       return [
         { id: 'min', icon: '', text: `Practice ${goalMin} min in a timed session`, value: Math.min(mins, goalMin), target: goalMin, go: 'practice' },
         { id: 'daily', icon: '', text: 'Complete the daily ear challenge', value: g('daily', {})[k] != null ? 1 : 0, target: 1, go: 'train', setup: () => Store.set('trainMode', 'daily') },
+        { id: 'song', icon: '', text: 'Play a song on stage', value: Math.min((g('act', {})[k] || {}).song || 0, 1), target: 1, go: 'songs' },
         { id: 'q', icon: '', text: 'Answer 20 training questions', value: Math.min(qs, 20), target: 20, go: 'train' },
       ];
     },

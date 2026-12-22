@@ -55,6 +55,18 @@
         </div>
         <div class="card quiz" id="quiz"></div>
       </div>`));
+      // the two drills you answer on the neck can also be answered on a real guitar
+      let heardM = null, heardN = 0, fired = 0;
+      const mic = this._mic = Mic.toggle('train', 'Answer on my guitar', (x) => {
+        if (!x.pitch || x.pitch.clarity < 0.82) { heardN = 0; return; }
+        const m = x.pitch.midi; if (m === heardM) heardN++; else { heardM = m; heardN = 1; }
+        if (heardN < 4 || locked || !fb || !fb.o.onPick || performance.now() - fired < 420 || x.since > 900) return;
+        fired = performance.now(); heardN = -40;
+        const want = q && q.s != null ? q.s : -1; let at = null;
+        if (want >= 0) { const f = m - Theory.tuning[want]; if (f >= 0 && f <= 12) at = { s: want, f }; }
+        if (!at) for (let s = 5; s >= 0 && !at; s--) { const f = m - Theory.tuning[s]; if (f >= 0 && f <= 12) at = { s, f }; }
+        if (at) { fb.flash(at.s, at.f); fb.o.onPick(at.s, at.f, m); }
+      });
       const modesEl = host.querySelector('#modes');
       MODES.forEach((m) => {
         const b = App.h(`<button class="mode-tab">${m.label}</button>`);
@@ -120,6 +132,7 @@
           const nat = qo.querySelector('#nat'); nat.checked = opts.naturals;
           nat.addEventListener('change', () => { opts.naturals = nat.checked; Store.set('trainOpts', opts); ask(); });
         }
+        if (mode === 'find' || mode === 'echo' || mode === 'daily') qo.appendChild(mic); else mic.stop();
         if (mode === 'daily') daily = { n: 0, right: 0 };
         if (mode === 'degree') {
           const span = document.createElement('span'); qo.appendChild(App.h('<label>Notes</label>')); qo.appendChild(span);
@@ -144,7 +157,7 @@
         const prompt = quiz.querySelector('#prompt');
         quiz.querySelector('#fbk').innerHTML = '&nbsp;'; quiz.querySelector('#fbk').className = 'fbk';
         quiz.querySelector('#opts').innerHTML = '';
-        stage.innerHTML = '';
+        stage.innerHTML = ''; fb = null;
         const pcs = opts.naturals ? NATURAL : [...Array(12).keys()];
         const m = mode === 'daily' ? DAILY_SUBS[(daily.n + rnd(3)) % DAILY_SUBS.length] : mode;
         quiz.querySelector('#subTag').innerHTML = mode === 'daily' ? `<span class="tag">${MODES.find((x) => x.id === m).label}</span>` : '';
@@ -349,6 +362,6 @@
 
       render();
     },
-    unmount() { if (this._clear) this._clear(); },
+    unmount() { if (this._clear) this._clear(); if (this._mic) this._mic.stop(); },
   });
 })();

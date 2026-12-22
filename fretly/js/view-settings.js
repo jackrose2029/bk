@@ -10,7 +10,7 @@
 
   App.register({
     id: 'settings', title: 'Settings', icon: '', order: 9,
-    blurb: 'Left-handed mode, custom tuning, and backing up your progress.',
+    blurb: 'Guitar sound, looks, left-handed mode, tuning and backups.',
     mount(host) {
       host.appendChild(App.h(`<div>
         <div class="card">
@@ -19,6 +19,17 @@
             <div><h3>Left-handed mode</h3><p>Mirrors every fretboard and chord diagram so the neck points the way you hold your guitar.</p></div>
             <label class="switch"><input type="checkbox" id="lefty"><span></span></label>
           </div>
+        </div>
+        <div class="card">
+          <h3>Guitar sound</h3>
+          <p>Used everywhere you play a note. Backing styles such as rock and jazz bring their own guitar.</p>
+          <div class="controls"><span id="voiceSeg"></span></div>
+          <div class="controls"><label>Room <input type="range" id="room" min="0" max="0.6" step="0.02" aria-label="Room sound"> <b id="roomVal"></b></label></div>
+        </div>
+        <div class="card">
+          <h3>Look</h3>
+          <p>Four amps to choose from.</p>
+          <div class="looks" id="looks" role="radiogroup" aria-label="Look"></div>
         </div>
         <div class="card">
           <h3>Custom tuning</h3>
@@ -48,6 +59,13 @@
       const lefty = $('#lefty');
       lefty.checked = !!Store.get('lefty', false);
       lefty.addEventListener('change', () => { Store.set('lefty', lefty.checked); document.body.classList.toggle('lefty', lefty.checked); refresh(); });
+
+      // sound and look
+      App.voiceSeg($('#voiceSeg'), () => Audio2.strum([43, 47, 50, 55, 59, 67]));
+      const room = $('#room'), rv = () => { $('#roomVal').textContent = +room.value === 0 ? 'Dry' : Math.round((room.value / 0.6) * 100) + '%'; }; room.value = Store.get('room', 0.22); rv();
+      room.addEventListener('input', () => { Audio2.setRoom(+room.value); Store.set('room', +room.value); rv(); }); room.addEventListener('change', () => Audio2.strum([43, 47, 50, 55, 59, 67], { vel: 0.7 }));
+      const looks = $('#looks'), now = Store.get('look', 'auto');
+      App.LOOKS.forEach(([id, name]) => { const b = App.h(`<button class="look" role="radio" aria-checked="${id === now}"><span class="look-p"${id === 'auto' ? '' : ` data-look="${id}"`}><i></i><b></b><u></u></span>${name}</button>`); b.addEventListener('click', () => { Store.set('look', id); App.look(id); looks.querySelectorAll('.look').forEach((x) => x.setAttribute('aria-checked', x === b)); }); looks.appendChild(b); });
 
       // custom tuning
       let cur = (Theory.TUNINGS.custom.midi || STD).slice();

@@ -15,8 +15,8 @@ App.register({
     const page = App.h(`<div class="today">
       <section class="today-next">
         <p class="today-kicker">${!done.length ? 'Start here' : lesson ? `Up next in your course, ${done.length} of ${L.length} lessons done` : 'Course finished'}</p>
-        <h1 class="today-title">${lesson ? `<span class="tn">${nextIdx + 1}</span>${lesson.title}` : 'You finished all 20 lessons.'}</h1>
-        <p class="today-lede">${lesson ? firstLine(lesson) : 'Keep your hands in shape with the daily ear challenge, a timed routine or a jam with the band.'}</p>
+        <h1 class="today-title">${lesson ? `<span class="tn">${nextIdx + 1}</span>${lesson.title}` : `You finished all ${L.length} lessons.`}</h1>
+        <p class="today-lede">${lesson ? firstLine(lesson) : 'Keep your hands in shape with a song on stage, the daily ear challenge or a jam with the band.'}</p>
         ${lesson ? `<p class="today-meta">About ${lesson.mins} minutes · ${checks ? `${checks} of ${lesson.check.length} checklist items ticked` : `${lesson.check.length} things to tick off`}</p>` : ''}
         <div class="btn-row">
           <button class="btn primary big" id="go">${lesson ? (checks || done.length ? `Continue lesson ${nextIdx + 1}` : `Start lesson ${nextIdx + 1}`) : 'Do the daily challenge'}</button>
@@ -24,17 +24,21 @@ App.register({
         </div>
       </section>
       <aside class="today-side" id="side"></aside>
+      <div class="today-pad" id="pad"></div>
       <section class="today-warm">
         <h3>Before you play</h3>
         <ol class="warm">
-          <li><button class="linkish" data-go="tuner">Tune up</button><span>Reference tones for every string</span></li>
+          <li><button class="linkish" data-go="tuner">Tune up</button><span>A needle that hears your guitar</span></li>
           <li><button class="linkish" data-go="tabs" data-ex="chromatic">Warm up your fingers</button><span>Chromatic 1-2-3-4, slow and clean</span></li>
-          <li><button class="linkish" data-go="jam">Jam with the band</button><span>Backing tracks in six styles</span></li>
+          <li><button class="linkish" data-go="songs">Play a song</button><span id="hSong"></span></li>
+          <li><button class="linkish" data-go="jam">Jam with the band</button><span>Backing tracks in twelve styles</span></li>
         </ol>
       </section>
       <section class="today-index" id="index"><h3>Everything in Fretly</h3></section>
     </div>`);
     host.appendChild(page);
+    this._pad = StrumPad(page.querySelector('#pad'));
+    page.querySelector('#hSong').textContent = `${Songs.all.length} of them, with a band behind you`;
     page.querySelector('#go').addEventListener('click', () => {
       Audio2.ensure();
       if (lesson) { Store.set('lessonCur', nextIdx); App.go('lessons'); } else { Store.set('trainMode', 'daily'); App.go('train'); }
@@ -74,9 +78,9 @@ App.register({
     // first-visit tour
     if (!Store.get('toured', false)) {
       const steps = [
-        { h: 'Turn your sound on', p: 'Every note in Fretly is a synthesized plucked string. Play a test chord, then set the volume with the knob at the top right: drag it, or click it and use the arrow keys.', btn: 'Play a test chord', act: () => Audio2.strum([43, 47, 50, 55, 59, 67]) },
-        { h: 'Start with the course', p: 'Twenty short lessons, from your first chord to writing a song. Each one sends you to the right tool, already set up.' },
-        { h: 'Use the knobs and the lamp', p: 'Tempo controls are amp knobs. The red lamp next to the volume lights whenever Fretly is making sound, so you always know when the band is running.' },
+        { h: 'Turn your sound on', p: 'Fretly has five guitars built in. Play a test chord, then set the volume with the knob at the top right: drag it, or click it and use the arrow keys.', btn: 'Play a test chord', act: () => Audio2.strum([43, 47, 50, 55, 59, 67]) },
+        { h: 'Start with the course', p: 'Thirty short lessons, from your first note to your first set. Each one sends you to the right tool, already set up.' },
+        { h: 'Let it hear your guitar', p: 'The tuner, the Songbook and some drills can listen through your microphone. Nothing is recorded or sent anywhere. You can always tap or click instead.' },
         { h: 'Your progress stays here', p: 'Lessons, scores and songs are saved in this browser. Settings has a backup code if you switch devices, plus left-handed mode.' },
       ];
       let i = 0;
@@ -100,5 +104,5 @@ App.register({
       this._tour = ov;
     }
   },
-  unmount() { if (this._tour) { this._tour.remove(); this._tour = null; } },
+  unmount() { if (this._pad) { this._pad.stop(); this._pad = null; } if (this._tour) { this._tour.remove(); this._tour = null; } },
 });

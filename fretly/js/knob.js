@@ -119,7 +119,7 @@
       const c = A.ctx; const delay = c && when != null ? Math.max(0, when - c.currentTime) : 0;
       litUntil = Math.max(litUntil, performance.now() + (delay + (dur || 0.35)) * 1000);
     };
-    ['pluck', 'drum', 'click'].forEach((fn) => {
+    ['pluck', 'drum', 'click', 'keys'].forEach((fn) => {
       const orig = A[fn]; if (!orig) return;
       A[fn] = function (a, b) { note(fn === 'click' ? a : b, fn === 'pluck' ? 0.6 : 0.2); return orig.apply(this, arguments); };
     });
