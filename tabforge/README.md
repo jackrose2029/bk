@@ -22,6 +22,18 @@ Tablature editor, player and visualizer that runs entirely in the browser. Produ
 | `tests/` | Automated smoke test (not needed to run the app) |
 | `.github/workflows/test.yml` | Runs the smoke test on every push |
 
+## Play along
+
+| Key | Opens | What it does |
+|---|---|---|
+| `G` | Stage | The current track full screen, running past a tape head: as a highway or as flat tab. Loop a section, change speed, mute your part, see chords and lyrics |
+| `K` in Stage | Listen | Uses the microphone to mark each note hit or missed, then names the hardest bars. Pitched tracks only; use headphones |
+| `J` | Practice | Loops chosen bars and speeds up step by step. With Listen on, it only speeds up after a pass of 85% or better |
+| `U` | Tuner | Follows the current track's tuning and capo |
+| `F` | Find | Reaches any menu command, section, track or library song by typing |
+
+File > Share as a Link puts the whole song (Guitar Pro 5, compressed) after the `#` in the address, so nothing is uploaded. File > Open Recent keeps the last 12 songs in the browser. The code is the `TFP` module at the end of `index.html`. The microphone needs an `https:` address (or `localhost`).
+
 ## Phones and tablets
 
 Once the site is on GitHub Pages, open it on the phone and choose **Add to Home Screen** (Safari: Share menu; Chrome: ⋮ menu). It installs with its own icon and works offline after the first visit. `manifest.webmanifest`, `sw.js` and the `icon-*.png` files make this work.
@@ -43,7 +55,9 @@ npx playwright install chromium
 npm test
 ```
 
-`.github/workflows/test.yml` runs the same test on every push. The workflow file itself has not been run on GitHub yet.
+`tests/playalong.mjs` (`node playalong.mjs`) checks loop timing, the practice speed ramp, share links and microphone scoring with a simulated player.
+
+`.github/workflows/test.yml` runs the smoke test on every push. The workflow file itself has not been run on GitHub yet.
 
 
 ## Neural amps
