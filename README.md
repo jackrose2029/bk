@@ -70,7 +70,7 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 - [Neon Borough](weird-games/games/neon-borough/): Taxi jobs, friends and city activities in the neon harbor city of Baybell, 1993.
 - [Liberty ’95](weird-games/games/liberty-95/): Retro taxi and delivery jobs around Charleston, West Virginia, with police heat.
 - [Time Served](weird-games/games/timeserved/): A first-person prison simulator demo: live a day in a cell block.
-- [Inkbound](inkbound/): Draw temporary platforms with ink that slowly drips away. 42 pages in 7 chapters, in the browser or as a Windows install.
+- [Inkbound](inkbound/): Draw your own platforms with ink that drips away. 42 painted pages in 7 chapters, 7 bosses and an endless Runaway mode, in the browser or as a Windows install.
 - [Dab and the Colourless Book](dab/): A pen-and-watercolor platformer. Stomp smudges through 20 levels and watch the color bloom back into the pages.
 - [Lantern Run](lantern-run/): A 16-bit platformer. Play Wick the lamplighter through 20 levels, 5 bosses and animated cutscenes, in any of 99 art styles.
 - [Cat Quest](cat-quest/): A cat platformer and endless runner with 3D mini-games, a farm sim, a paint app and a shelf of homebrew 16-bit games.

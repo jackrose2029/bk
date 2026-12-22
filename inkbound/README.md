@@ -3,9 +3,11 @@
 A 2D platformer where you **draw temporary platforms with limited ink that slowly drips away**.
 Built with Godot 4 (GDScript). One codebase exports to Windows, Web, Android and iPhone/iPad.
 
-* 12 hand-built levels, 36 golden drops, best times
+* 42 pages in 7 chapters, 7 bosses, 126 golden drops, grades and best-run ghosts
+* Runaway: an endless chase, plus a Daily run
+* Original 11-song soundtrack
 * Keyboard + mouse, gamepad and multi-touch controls, all rebindable
-* Every graphic is drawn in code and every sound is synthesized at runtime
+* Every picture is drawn in code (shaders in `shaders/`); lettering is SIL OFL fonts in `assets/fonts/`
 
 **Start here → [docs/README.md](docs/README.md)**
 

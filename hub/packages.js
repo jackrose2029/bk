@@ -75,11 +75,18 @@ window.PACKAGES = {
    "h": "80521e4c3d1807b551e96158ba14ffe6d8ac81fffe3fdbfde77a99416dc732eb"
   }
  ],
- "Inkbound-3.0-Project": [
+ "Inkbound-4.0-Project": [
   {
-   "n": "Inkbound-3.0-Project.zip.00.part",
-   "b": 392432,
-   "h": "9b8ba9e58f1f1ebcc47168aecd0f65f850ce322c9189a5788bc574b2de827bea"
+   "n": "Inkbound-4.0-Project.zip.00.part",
+   "b": 6298779,
+   "h": "eb5b7523021e27bc2f83c08161cbbb5bbebbd61d33cdcd7eea5bcb9a1a44142e"
+  }
+ ],
+ "Inkbound-4.0-Windows": [
+  {
+   "n": "Inkbound-4.0-Windows.zip.00.part",
+   "b": 44297230,
+   "h": "08b85fe9bd63f9d807745304678b07349b02287b95ac7dd485ed537a05330e8c"
   }
  ],
  "ManicRules-FretLab-3.1-Android-Project": [

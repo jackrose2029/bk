@@ -1,5 +1,40 @@
 # Inkbound changelog
 
+## v4.0.0 (Dec 21, 2026)
+
+### Moves
+1. Ink dash (Shift / C / gamepad B / touch arrows), learned by beating the first boss: costs ink, passes through enemies and pops them
+2. Ink surfing: your own lines are slick, so running along them builds speed, faster downhill
+3. Air focus: drawing in mid-air slows time for up to 1.7 seconds; it recharges on the ground
+4. Combos: pop enemies in a row for bigger ink refunds and lettered call-outs
+5. Hit pauses, splats that stay on the page, shock rings and controller vibration
+
+### Look
+6. Seven papers, one per chapter: ruled, parchment, smudged pink, blueprint, legal pad, neon scratchboard and a burning sunset
+7. Painted parallax horizons and watercolour skies (shader-drawn)
+8. Ink ground with organic edges, depth shading, soft shadows and buried doodles
+9. Grass, flowers, brambles, dandelions, crystals, embers and desk clutter that sway
+10. 35 pencil scenery sketches that ink and colour themselves in as you pass
+11. New logo and lettering, title screen, HUD, menus, results, map and story pages
+12. Boss entrances on a brush stroke; ink-blot scene changes
+
+### Sound
+13. Original 11-song soundtrack: one per chapter, plus title, map, boss and runaway
+14. Eight new sound effects
+
+### Replay
+15. Runaway: an endless chase, new pages every run. Daily run: the same pages for everyone that day
+16. Grades D to S on every page, from four marks: no splats, all golden drops, beads, quick
+17. Race the pencil ghost of your best run
+18. Ink beads on every page: small refills that also hint at good lines
+19. Sticky notes and paper planes: optional high roads on 10 story pages
+
+### Under the hood
+20. Levels run faster in the browser than v3 (batched drawing, off-screen culling, adaptive resolution)
+21. A controller's A and B work in every menu
+22. Windows: a real Inkbound.exe with its own icon and window; no download during install
+23. v3 progress, golden drops and settings carry over
+
 ## v3.0.0 (Dec 2026)
 
 Everything below is a separate change, numbered so you can refer to it.
