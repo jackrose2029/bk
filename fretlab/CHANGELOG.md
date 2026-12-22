@@ -1,5 +1,21 @@
 # ManicRulesGuitar changelog
 
+## 4.0, 21 Dec 2026 – Live Neck, Note Hunt and rooms
+
+- **Live Neck** (`live/`) is the new first screen: a neck you can play, with a band behind you. It is a small page of its own, so it is ready at once while the workshop (`beta/`) only loads when you ask for it.
+  - Red is the root of the chord, white the rest of the chord, green the scale. In the last two beats before a chord change, rings close on the notes that are about to belong. Playing one as the chord arrives counts as landing the change.
+  - Tap frets, drag across strings, drag along a string to slide, and drag over the end of the neck to strum a playable shape of the current chord.
+  - **Listen** follows your own guitar through the microphone and shows each note on the neck. The sound stays on the device.
+  - 18 progressions and all 9,720 songs of the Song Library, in any key, with 13 bands and feels. Meters other than 4/4 work too.
+  - Whatever you play is written as tab. Hear it back, copy it, or save it as MIDI.
+  - Eleven instruments and tunings, four string sounds, left-handed necks, and an upright neck on phones.
+- **Note Hunt** gives you a note and a string for one minute at a time. It remembers which notes you know, shows them on the neck, and asks for the ones you miss more often.
+- **Rooms:** the workshop's sections are sorted into Neck, Learn, Practice, Band and songs, Make and export, Settings and More pages. Everything shows them all as before. The menu, search and links move to the right room by themselves.
+- The key and scale go with you from the Live Neck to the workshop. Live Neck in the header goes back with your key and tuning.
+- The intro screen is gone from the website. To start in the workshop, tick "Open the workshop first next time" in Setup on the Live Neck. If you had ticked "Skip this intro", that is already on.
+- The Windows, Android and iPhone packages are still version 3.1.
+- Produced by Jack Orville Rose Jr.
+
 ## 3.1 update, 18 Dec 2026 – a calmer default look
 
 Changes the default (Light) theme only; every other theme looks exactly as before.

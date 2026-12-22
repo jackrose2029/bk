@@ -1,15 +1,18 @@
-# ManicRulesGuitar 3.1
+# ManicRulesGuitar 4.0
 
 An offline fretboard, theory, practice and jam app for guitar, bass and more than fifty other string instruments. It runs in any modern browser with no account and no internet connection once it has loaded, and can be installed as an app on Windows, Android and other systems.
 
 **Live site:** <https://jackrosejr.github.io/guitar/> (opens the Beta directly). Every push to `main` is published by the workflow in `.github/workflows/pages.yml` (*Settings → Pages → Source: GitHub Actions*); the run appears under the repository's **Actions** tab and can also be started there by hand.
 
+**New in 4.0:** the app opens on the Live Neck (`live/`), a playable neck with a band that shows you which notes to land on as the chords change. Note Hunt teaches the notes of the neck, and the workshop is sorted into rooms. See [CHANGELOG.md](CHANGELOG.md).
+
 **New in 3.1:** 🎼 Song Library – 9,720 songs from the song volumes with their chord charts, playable in the Jam Band and Jam DAW, saved as progressions, and with each song's own MIDI and Guitar Pro files loaded from your volume zips. See [docs/SONG-LIBRARY.md](docs/SONG-LIBRARY.md).
 
 Official Release 1. Produced by **Jack Orville Rose Jr.**.
 
-Three versions live in this one repository:
+Four parts live in this one repository:
 
+* **Live Neck** (`live/index.html` and `live/live.js`) – the first screen: play along with a band, or practise note names in Note Hunt. No libraries; the sounds are made in the page.
 * **Beta** (`beta/index.html`, one self-contained file) – the main app: one page of 71 collapsible sections around a fretboard.
 * **Original** (`original/`) – the 55-page multi-page version with its own menus, lessons, courses, quizzes, exams and eBooks.
 * **Theta** (`theta/index.html`) – a separate 3D fretboard explorer: 70 instruments, 1,012 scales, 528 chords, 40 intervals and 1,100 microtonal tunings on a realistic three.js instrument. Open it from ☰ Menu › Site › Theta. It runs fully offline (three.js is included in `theta/vendor/`). See `theta/README.md`.

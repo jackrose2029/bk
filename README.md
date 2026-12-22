@@ -124,7 +124,7 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 
 ### Guitar and music
 
-- [ManicRules FretLab](fretlab/): Version 3.1 of ManicRulesGuitar: scales, chords, lessons, games, a jam band and a 9,720-song library, for guitar, bass and more than fifty other instruments.
+- [ManicRules FretLab](fretlab/): Version 4.0. Play guitar along with a band, and see which notes to land on as the chords change. Behind it is the full workshop: scales, chords, lessons, a jam studio and a 9,720-song library.
 - [Fretly](fretly/): A 20-lesson guitar course with chords, scales, theory, rhythm reading and a jam station. A good place to start if you’re new.
 - [TabForge X](tabforge/): Write, edit and play guitar tab. Opens Guitar Pro, MIDI and MusicXML files, and comes with 7,721 songs.
 - [Music Toolkit](music-toolkit/): 157 small tools on one page: drum machine, looper, tuner, metronome and ear trainers.
