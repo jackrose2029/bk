@@ -20900,6 +20900,7 @@ const st = { bm: store.get('bm', []), rec: store.get('rec', []), theme: store.ge
 { const raw = store.get('nb', {}); st.nb = nbEmpty(); ['notes', 'entries', 'formulas', 'results'].forEach(k => { (raw && Array.isArray(raw[k]) ? raw[k] : []).forEach(x => { const c = nbClean(k, x); if (c) st.nb[k].push(c); }); }); }
 const save = k => store.set(k === 'theme' ? 'theme2' : k, st[k]);
 let pendingHL = null, lastQuery = '';
+const HOOK = {}; // filled in by desk.js: home page, calculator pages, instruments, instant answers
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 1600); }
 function copyText(t) {
@@ -20971,7 +20972,7 @@ function snippet(d, tk) {
   return (a > 0 ? '…' : '') + s + (b < t.length ? '…' : '');
 }
 function resultHTML(d, tk) {
-  return `<a class="r" href="${chLink(d.ch, d.sec)}" data-hl="1"><b>${d.type === 'calc' ? '<span class="tag">calculator</span>' : ''}${esc(d.title)}</b><small>${esc(d.chTitle)}</small><span class="sn">${snippet(d, tk)}</span></a>`;
+  return `<a class="r" href="${d.type === 'calc' ? '#use--' + d.calc : chLink(d.ch, d.sec)}" data-hl="1"><b>${d.type === 'calc' ? '<span class="tag">calculator</span>' : ''}${esc(d.title)}</b><small>${esc(d.chTitle)}</small><span class="sn">${snippet(d, tk)}</span></a>`;
 }
 function qcHTML(qc) {
   return `<div class="qc">${fmt(qc.v)} ${esc(qc.from.s)} = ${fmt(qc.out)} ${esc(qc.to.s)} <small style="font-weight:400;color:var(--mut)">(${esc(qc.label)} · <a href="#conversions--conv-${qc.cat}">more ${esc(qc.label.toLowerCase())} units</a>)</small></div>`;
@@ -20979,17 +20980,17 @@ function qcHTML(qc) {
 function liveSearch() {
   const q = $('#q').value, box = $('#sres'); lastQuery = q;
   if (!q.trim()) { box.style.display = 'none'; return; }
-  const qc = quickConvert(q), res = search(q, 9), tk = tokens(q);
-  box.innerHTML = (qc ? qcHTML(qc) : '') + res.map(d => resultHTML(d, tk)).join('') +
+  const ans = HOOK.answer ? HOOK.answer(q) : '', qc = ans ? true : quickConvert(q), res = search(q, 9), tk = tokens(q);
+  box.innerHTML = (ans || (qc ? qcHTML(qc) : '')) + res.map(d => resultHTML(d, tk)).join('') +
     (res.length ? `<a class="r" href="#search"><b>See all results →</b></a>` : (qc ? '' : `<div class="r"><small>No matches for “${esc(q)}”. Try fewer or different words.</small></div>`));
   box.style.display = 'block';
 }
 
 /* ---------- sidebar ---------- */
 function buildSide() {
-  let h = `<a class="top" data-k="home" href="#home">🏠 Home</a><a class="top" data-k="calculators" href="#calculators">🧮 All calculators <small>(${Object.keys(APP.calcs).length})</small></a><a class="top" data-k="notebook" href="#notebook">📓 Notebook</a><a class="top" data-k="textbooks" href="#textbooks">📖 Textbooks</a><a class="top" data-k="bookmarks" href="#bookmarks">★ Bookmarks &amp; notes</a>`;
+  let h = `<a class="top" data-k="home" href="#home">Home</a><a class="top" data-k="calculators" href="#calculators">Calculators <small>${Object.keys(APP.calcs).length}</small></a><a class="top" data-k="instruments" href="#instruments">Instruments</a><a class="top" data-k="textbooks" href="#textbooks">Textbooks</a><a class="top" data-k="notebook" href="#notebook">Notebook</a><a class="top" data-k="bookmarks" href="#bookmarks">Saved</a>`;
   APP.cats.forEach((c, i) => {
-    h += `<div class="sc ${st.open[c.id] ? 'open' : ''}" data-cat="${c.id}"><button class="sch"><span>${st.open[c.id] ? '▾' : '▸'}</span>${i + 1}. ${esc(c.title)}</button><div class="scl">${c.chapters.map((ch, j) => `<a data-k="${ch.id}" href="#${ch.id}">${i + 1}.${j + 1} ${ch.icon} ${esc(ch.title)}</a>`).join('')}</div></div>`;
+    h += `<div class="sc ${st.open[c.id] ? 'open' : ''}" data-cat="${c.id}" style="--tab:var(--c-${c.id})"><button class="sch"><span>${st.open[c.id] ? '▾' : '▸'}</span>${i + 1}. ${esc(c.title)}</button><div class="scl">${c.chapters.map((ch, j) => `<a data-k="${ch.id}" href="#${ch.id}">${i + 1}.${j + 1} ${ch.icon} ${esc(ch.title)}</a>`).join('')}</div></div>`;
   });
   $('#side').innerHTML = h;
 }
@@ -21004,7 +21005,9 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1)); const [c, s] = h.split('--');
   const main = $('#main'); let key = 'home', catId = null;
   $$('mark.hl').forEach(m => m.replaceWith(m.textContent));
-  if (!h || h === 'home') { viewHome(main); }
+  const own = HOOK.view && HOOK.view(main, h);
+  if (own) { key = own.key || ''; }
+  else if (!h || h === 'home') { viewHome(main); }
   else if (h === 'calculators') { viewCalcs(main); key = 'calculators'; }
   else if (h === 'bookmarks') { viewBookmarks(main); key = 'bookmarks'; }
   else if (h === 'search') { viewMSearch(main); key = ''; }
@@ -21017,10 +21020,11 @@ function route() {
   markSide(key, catId);
   initSlots(main);
   const doHL = pendingHL; pendingHL = null;
-  const target = s && $('#s-' + c + '--' + s);
+  const target = s && document.getElementById('s-' + c + '--' + s);
   if (doHL && doHL.length) highlight(target || main, doHL);
   if (target) target.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
-  document.title = (APP.byId[c] ? APP.byId[c].title + ' – ' : '') + 'Pocket Technical Reference';
+  document.title = (own && own.title ? own.title + ' – ' : APP.byId[c] ? APP.byId[c].title + ' – ' : '') + 'Pocket Ref';
+  if (HOOK.after) HOOK.after(main, APP.byId[c], s);
 }
 function highlight(root, tk) {
   const re = new RegExp('(' + tk.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
@@ -21042,7 +21046,7 @@ function viewHome(m) {
   ${rec ? `<h4>Recently viewed</h4><div>${rec}</div>` : ''}
   ${st.last && !rec ? `<p><a class="btn pri" href="#${st.last}">Continue where you left off</a></p>` : ''}
   <div class="hc-bar"><span>${APP.cats.length} categories, all collapsed. Tap a category to open it.</span><button class="btn" type="button" data-hc="open">Expand all</button><button class="btn" type="button" data-hc="close">Collapse all</button></div>
-  <div class="cards">${APP.cats.map((c, i) => `<details class="card hc-card"><summary><h3><span>${c.icon}</span>${i + 1}. ${esc(c.title)}</h3><p>${esc(c.blurb)}</p></summary>${c.chapters.map((ch, j) => `<a class="chl" href="#${ch.id}"><span class="hc-n">${i + 1}.${j + 1}</span> ${ch.icon} ${esc(ch.title)}</a>`).join('')}<a class="chl tbl" href="#textbook-${c.id}">📖 Category Textbook</a></details>`).join('')}</div>
+  <div class="cards">${APP.cats.map((c, i) => `<details class="card hc-card"><summary><h3><span>${c.icon}</span>${i + 1}. ${esc(c.title)}</h3><p>${esc(c.blurb)}</p></summary>${c.chapters.map((ch, j) => `<a class="chl" href="#${ch.id}"><span class="hc-n">${i + 1}.${j + 1}</span> ${ch.icon} ${esc(ch.title)}</a>`).join('')}<a class="chl tbl" href="#textbook-${c.id}">Category Textbook</a></details>`).join('')}</div>
   ${homeContents()}
   <div class="co warn"><b>Use of this reference</b>Values and procedures are general guidance for quick lookup. Codes, manufacturer data, local regulations and qualified professionals take precedence — especially for electrical, structural, pressure, gas, welding, and medical work.</div>
   <footer>Tip: press <code>/</code> to search · star ☆ sections to bookmark · add personal notes to any section · your data stays in this browser.</footer>`;
@@ -21050,7 +21054,7 @@ function viewHome(m) {
 function viewChapter(m, ch, secId) {
   pushRecent(ch.id + (secId ? '--' + secId : ''));
   const idx = APP.chapters.indexOf(ch), prev = APP.chapters[idx - 1], next = APP.chapters[idx + 1], cat = APP.cats.find(c => c.id === ch.cat);
-  m.innerHTML = `<div class="crumb">${esc(cat.title)} · <a href="#textbook-${cat.id}">📖 Category Textbook</a>${tbkLink(ch) ? ' · ' + tbkLink(ch) : ''}</div><h1>${ch.icon} ${esc(ch.title)} ${bmBtn(ch.id)}</h1><p class="lead">${xr(ch.intro)}</p>
+  m.innerHTML = `<div class="crumb">${esc(cat.title)} · <a href="#textbook-${cat.id}">Category Textbook</a>${tbkLink(ch) ? ' · ' + tbkLink(ch) : ''}</div><h1>${ch.icon} ${esc(ch.title)} ${bmBtn(ch.id)}</h1><p class="lead">${xr(ch.intro)}</p>
   <div class="toc">${ch.sections.map(s => `<a href="#${ch.id}--${s.id}">${esc(s.title)}</a>`).join('')}</div>
   ${ch.sections.map(s => {
     const k = ch.id + '--' + s.id, hasNote = st.notes[k];
@@ -21065,7 +21069,7 @@ const noteTA = k => `<textarea class="note-ta" data-nt="${k}" placeholder="Your 
 function viewCalcs(m) {
   const rows = {};
   Object.values(APP.calcs).forEach(c => { const h = APP.calcHome[c.id]; if (!h) return; const cat = APP.cats.find(k => k.id === APP.byId[h.ch].cat); (rows[cat.id] = rows[cat.id] || []).push({ c, h }); });
-  m.innerHTML = `<div class="crumb">Tools</div><h1>🧮 All calculators</h1><p class="lead">Every calculator in the book, grouped by category. Click one to jump to it in its chapter. Inputs accept decimals, fractions (<code>3 1/2</code>, <code>5/8</code>) and simple arithmetic (<code>12*8.5</code>).</p>
+  m.innerHTML = `<div class="crumb">Tools</div><h1>All calculators</h1><p class="lead">Every calculator in the book, grouped by category. Click one to jump to it in its chapter. Inputs accept decimals, fractions (<code>3 1/2</code>, <code>5/8</code>) and simple arithmetic (<code>12*8.5</code>).</p>
   <input class="tfilter" id="cfilt" type="search" placeholder="Filter calculators…" style="margin-bottom:.8rem">
   ${APP.cats.filter(c => rows[c.id]).map(c => `<h4>${c.icon} ${esc(c.title)}</h4><div class="rl">${rows[c.id].map(({ c: k, h }) => `<a class="r" data-t="${esc((k.title + ' ' + (k.desc || '') + ' ' + (k.kw || []).join(' ')).toLowerCase())}" href="#${h.ch}--${h.sec}"><b>${esc(k.title)}</b><small>${esc(APP.byId[h.ch].title)}${k.desc ? ' — ' + esc(k.desc) : ''}</small></a>`).join('')}</div>`).join('')}`;
   $('#cfilt').addEventListener('input', e => { const v = e.target.value.toLowerCase(); $$('.rl a.r', m).forEach(a => a.style.display = a.dataset.t.includes(v) ? '' : 'none'); });
@@ -21132,7 +21136,7 @@ function mountCalc(el, id) {
     if (typeof res === 'string') { out.innerHTML = `<div class="hint">${res}</div>`; return; }
     if (res && res.err) { out.innerHTML = `<div class="err">${esc(res.err)}</div>`; return; }
     lastText = c.title + '\n' + res.map(r => typeof r === 'string' ? '— ' + r : `${r[0]}: ${typeof r[1] === 'number' ? fmt(r[1]) : r[1]}${r[2] ? ' ' + r[2] : ''}`).join('\n');
-    out.innerHTML = res.map(r => typeof r === 'string' ? `<div class="rh">${r}</div>` : `<div class="row"><span>${r[0]}</span><span class="v">${typeof r[1] === 'number' ? fmt(r[1]) : r[1]}${r[2] ? `<em>${r[2]}</em>` : ''}</span></div>`).join('');
+    out.innerHTML = res.map(r => typeof r === 'string' ? `<div class="rh">${r}</div>` : `<div class="row"><span>${r[0]}</span><span class="v">${/^\$( |$)/.test(r[2] || '') && typeof r[1] === 'number' ? (r[1] < 0 ? '−$' : '$') + fmt(Math.abs(r[1])) + (r[2].length > 1 ? `<em>${r[2].slice(2)}</em>` : '') : (typeof r[1] === 'number' ? fmt(r[1]) : r[1]) + (r[2] ? `<em>${r[2]}</em>` : '')}</span></div>`).join('');
   };
   el.addEventListener('input', upd);
   el.addEventListener('click', e => {
@@ -21204,7 +21208,7 @@ function mountConvLib(el) {
 /* ---------- dynamic slots ---------- */
 const DYNS = {
   quickconv(el) {
-    el.innerHTML = `<div class="conv"><b>⚡ Quick convert</b> <small style="color:var(--mut)">type e.g. <code>45 psi to kPa</code>, <code>72 f in c</code>, <code>3 1/2 in to mm</code></small><input id="qc" style="width:100%;margin-top:.4rem;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)" placeholder="12 ft to m" autocomplete="off"><div class="big" id="qcout"></div></div>`;
+    el.innerHTML = `<div class="conv"><b>Quick convert</b> <small style="color:var(--mut)">type e.g. <code>45 psi to kPa</code>, <code>72 f in c</code>, <code>3 1/2 in to mm</code></small><input id="qc" style="width:100%;margin-top:.4rem;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--panel)" placeholder="12 ft to m" autocomplete="off"><div class="big" id="qcout"></div></div>`;
     $('#qc', el).addEventListener('input', e => {
       const qc = quickConvert(e.target.value);
       $('#qcout', el).innerHTML = qc ? `${fmt(qc.v)} ${esc(qc.from.s)} = ${fmt(qc.out)} ${esc(qc.to.s)}` : (e.target.value ? '<small style="color:var(--mut);font-family:inherit;font-weight:400">Format: number unit to unit</small>' : '');
@@ -21230,7 +21234,7 @@ function monthGrid(y, m, startDow, leapOverride, hol, today) {
 function yearsOfIndex(n, a = 1900, b = 2100) { const r = []; for (let y = a; y <= b; y++) if (CAL.idx(y) === n) r.push(y); return r; }
 function mountCalendar(el) {
   const now = new Date(), today = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
-  el.innerHTML = `<div class="conv" style="border-color:var(--acc)"><b>📅 Perpetual calendar</b>
+  el.innerHTML = `<div class="conv" style="border-color:var(--acc)"><b>Perpetual calendar</b>
   <div class="cal-ctl"><button class="btn" data-y="-10">−10</button><button class="btn" data-y="-1">◀</button><input type="number" id="cy" value="${today.y}" min="1583" max="9999" aria-label="Year"><button class="btn" data-y="1">▶</button><button class="btn" data-y="10">+10</button><button class="btn pri" data-y="0">Today</button></div>
   <div id="cinfo"></div><div class="yr" id="cyr"></div><div id="chol" style="margin-top:.5rem;font-size:.85rem"></div></div>
   <h4>The 14 calendars</h4><p>Every year uses one of 14 patterns: 7 starting days × common/leap. Pick one to see its layout (no year attached) and every year from 1900–2100 that uses it.</p>
@@ -21548,7 +21552,7 @@ function mountMSearch(el, q0) {
 DYNS.msearch = el => mountMSearch(el, '');
 function viewMSearch(m) {
   const q = lastQuery || $('#q').value || '';
-  m.innerHTML = `<div class="crumb">Search</div><h1>🔍 Master Reference Search</h1><p class="lead">Searches every chapter, formula, definition, table and calculator. Filter by type or discipline.</p><div id="msmount"></div>`;
+  m.innerHTML = `<div class="crumb">Search</div><h1>Master Reference Search</h1><p class="lead">Searches every chapter, formula, definition, table and calculator. Filter by type or discipline.</p><div id="msmount"></div>`;
   mountMSearch($('#msmount'), q); const f = $('.msf', m); if (f && !q) f.focus();
 }
 
@@ -21677,7 +21681,7 @@ window.addEventListener('hashchange', route);
 /* ---------- additive extensions (constants library) ---------- */
 if (typeof DYN_EXT !== 'undefined') { Object.assign(DYNS, DYN_EXT); if (typeof DYN_INIT === 'function') DYN_INIT(); }
 /* ---------- boot ---------- */
-applyTheme(); buildSide(); route();
+applyTheme(); // desk.js draws the first page
 /* ===== CATEGORY TEXTBOOKS: generation, views, quizzes, print-to-PDF (additive) ===== */
 function tbRng(seed) { var h = 2166136261; for (var i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; }; }
 function tbShuf(a, r) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -21917,17 +21921,17 @@ function viewTextbooks(m) {
     const companion = tbkHas(b[1])
       ? '<a class="chl" href="#book-' + b[1] + '">Read interactive chapter book</a>'
       : '<a class="chl" href="#' + b[1] + '">Open reference chapter</a>';
-    return '<div class="card"><h3><span>📘</span>' + b[0] + ' · ' + esc(b[2]) + '</h3><div class="book-actions"><a class="chl" href="books/' + b[3] + '" target="_blank" rel="noopener"><b>Open supplied PDF ↗</b></a>' + companion + '</div></div>';
+    return '<div class="card"><h3>' + b[0] + ' ' + esc(b[2]) + '</h3><div class="book-actions"><a class="chl" href="books/' + b[3] + '" target="_blank" rel="noopener"><b>Open supplied PDF ↗</b></a>' + companion + '</div></div>';
   }).join('');
   const builders = APP.cats.map(function (c, i) {
-    return '<div class="card"><h3><span>' + c.icon + '</span>' + (i + 1) + '. ' + esc(c.title) + '</h3><p>' + esc(c.blurb) + '</p><a class="chl" href="#textbook-' + c.id + '"><b>📖 Build / read category textbook</b></a>' + c.chapters.filter(function (ch) { return tbkHas(ch.id); }).map(function (ch) { return '<a class="chl" href="#book-' + ch.id + '">📘 Chapter textbook: ' + esc(ch.title) + '</a>'; }).join('') + '</div>';
+    return '<div class="card"><h3><span>' + c.icon + '</span>' + (i + 1) + '. ' + esc(c.title) + '</h3><p>' + esc(c.blurb) + '</p><a class="chl" href="#textbook-' + c.id + '"><b>Build / read category textbook</b></a>' + c.chapters.filter(function (ch) { return tbkHas(ch.id); }).map(function (ch) { return '<a class="chl" href="#book-' + ch.id + '">Chapter textbook: ' + esc(ch.title) + '</a>'; }).join('') + '</div>';
   }).join('');
-  m.innerHTML = '<div class="crumb">Study</div><h1>📚 Bookshelf</h1><p class="lead">Open the supplied chapter PDFs or read the interactive editions. Create a printable category textbook with the PDF button inside any book.</p><h2>Chapter books</h2><div class="cards book-library">' + supplied + '</div><h2>Build a textbook</h2><div class="cards">' + builders + '</div>';
+  m.innerHTML = '<div class="crumb">Study</div><h1>Bookshelf</h1><p class="lead">Open the supplied chapter PDFs or read the interactive editions. Create a printable category textbook with the PDF button inside any book.</p><h2>Chapter books</h2><div class="cards book-library">' + supplied + '</div><h2>Build a textbook</h2><div class="cards">' + builders + '</div>';
 }
 function viewTextbook(m, catId) {
   var cat = tbCat(catId); if (!cat) { viewTextbooks(m); return; }
   var i = APP.cats.indexOf(cat);
-  m.innerHTML = '<div class="tb-ui tb-bar"><div class="crumb">Category textbook</div><div class="tb-btns"><button class="btn pri" data-tb="pdf">⬇ Download PDF</button><a class="btn" href="#textbooks">All textbooks</a></div><p class="tb-note">PDF: choose “Save as PDF” as the destination in the print dialog and turn on “Background graphics”. Quizzes can be taken on screen; answers print in the answer key.</p></div><article class="tb" data-cat="' + cat.id + '"><div class="tb-body">' + tbHTML(cat) + '</div></article><div class="pn">' + (i > 0 ? '<a href="#textbook-' + APP.cats[i - 1].id + '"><small>← Previous textbook</small>' + esc(APP.cats[i - 1].title) + '</a>' : '<span></span>') + (i < APP.cats.length - 1 ? '<a href="#textbook-' + APP.cats[i + 1].id + '"><small>Next textbook →</small>' + esc(APP.cats[i + 1].title) + '</a>' : '<span></span>') + '</div>';
+  m.innerHTML = '<div class="tb-ui tb-bar"><div class="crumb">Category textbook</div><div class="tb-btns"><button class="btn pri" data-tb="pdf">Download PDF</button><a class="btn" href="#textbooks">All textbooks</a></div><p class="tb-note">PDF: choose “Save as PDF” as the destination in the print dialog and turn on “Background graphics”. Quizzes can be taken on screen; answers print in the answer key.</p></div><article class="tb" data-cat="' + cat.id + '"><div class="tb-body">' + tbHTML(cat) + '</div></article><div class="pn">' + (i > 0 ? '<a href="#textbook-' + APP.cats[i - 1].id + '"><small>← Previous textbook</small>' + esc(APP.cats[i - 1].title) + '</a>' : '<span></span>') + (i < APP.cats.length - 1 ? '<a href="#textbook-' + APP.cats[i + 1].id + '"><small>Next textbook →</small>' + esc(APP.cats[i + 1].title) + '</a>' : '<span></span>') + '</div>';
   if (!st.tb) st.tb = {};
   document.title = cat.title + ' — Category Textbook – Pocket Technical Reference';
 }
@@ -21988,7 +21992,7 @@ function hcDesc(ch) {
 function homeContents() {
   var h = '<h2 class="hc-h" id="contents">Full contents</h2><p class="lead">Every category, chapter and section. Click any chapter or section number to go straight to it.</p><div class="hc-jump">' + APP.cats.map(function (c, i) { return '<a href="#hc-' + c.id + '" class="hc-j">' + (i + 1) + '. ' + esc(c.title) + '</a>'; }).join('') + '</div>';
   APP.cats.forEach(function (c, i) {
-    h += '<details class="hc-cat" id="hc-' + c.id + '"><summary><h3>' + c.icon + ' ' + (i + 1) + '. ' + esc(c.title) + ' <a class="hc-tb" href="#textbook-' + c.id + '">📖 Category Textbook</a></h3><p class="hc-bl">' + esc(c.blurb) + '</p></summary>';
+    h += '<details class="hc-cat" id="hc-' + c.id + '"><summary><h3>' + c.icon + ' ' + (i + 1) + '. ' + esc(c.title) + ' <a class="hc-tb" href="#textbook-' + c.id + '">Category Textbook</a></h3><p class="hc-bl">' + esc(c.blurb) + '</p></summary>';
     c.chapters.forEach(function (ch, j) {
       h += '<div class="hc-ch"><h4><a href="#' + ch.id + '"><span class="hc-n">' + (i + 1) + '.' + (j + 1) + '</span> ' + ch.icon + ' ' + esc(ch.title) + '</a></h4>' + (tbkHas(ch.id) ? '<p class="hc-bk">' + tbkLink(ch) + '</p>' : '') + hcDesc(ch) + '<details><summary>Sections (' + ch.sections.length + ')</summary><ol class="hc-secs">' + ch.sections.map(function (s, k) { var sn = hcSnippet(s); return '<li><a href="#' + ch.id + '--' + s.id + '"><span class="hc-n">' + (i + 1) + '.' + (j + 1) + '.' + (k + 1) + '</span> ' + esc(s.title) + '</a>' + (sn ? '<small>' + esc(sn) + '</small>' : '') + '</li>'; }).join('') + '</ol></details></div>';
     });
@@ -22004,7 +22008,7 @@ document.addEventListener('click', function (e) {
 });
 /* ===== CHAPTER TEXTBOOKS (one authored book per chapter; additive) ===== */
 function tbkHas(chId) { return !!(typeof TBK !== 'undefined' && TBK[chId]); }
-function tbkLink(ch) { return tbkHas(ch.id) ? '<a class="tbk-l" href="#book-' + ch.id + '">📘 Chapter Textbook</a>' : ''; }
+function tbkLink(ch) { return tbkHas(ch.id) ? '<a class="tbk-l" href="#book-' + ch.id + '">Chapter Textbook</a>' : ''; }
 function tbkSecHtml(ch, sid, label) {
   var s = ch.sections.find(function (x) { return x.id === sid; }); if (!s) return '';
   return '<div class="tb-sec tb-ref" id="tb-s-' + ch.id + '--' + s.id + '"><h3><span class="tb-num">' + label + '</span> ' + esc(s.title) + '</h3><div class="sbody">' + tbClean(s.html) + '</div></div>';
@@ -22046,7 +22050,7 @@ function tbkHTML(ch) {
 function viewBook(m, chId) {
   var ch = APP.byId[chId]; if (!ch || !tbkHas(chId)) { viewTextbooks(m); return; }
   var cat = tbCat(ch.cat);
-  m.innerHTML = '<div class="tb-ui tb-bar"><div class="crumb">Chapter textbook · <a href="#' + ch.id + '">Open the chapter reference</a> · <a href="#textbook-' + cat.id + '">Category textbook</a></div><div class="tb-btns"><button class="btn pri" data-tb="pdf">⬇ Download PDF</button><a class="btn" href="#textbooks">All textbooks</a></div><p class="tb-note">PDF: choose “Save as PDF” as the destination in the print dialog and turn on “Background graphics”.</p></div><article class="tb" data-book="1" data-cat="' + cat.id + '" data-title="' + esc(ch.title) + ' (Chapter Textbook)"><div class="tb-body">' + tbkHTML(ch) + '</div></article>';
+  m.innerHTML = '<div class="tb-ui tb-bar"><div class="crumb">Chapter textbook · <a href="#' + ch.id + '">Open the chapter reference</a> · <a href="#textbook-' + cat.id + '">Category textbook</a></div><div class="tb-btns"><button class="btn pri" data-tb="pdf">Download PDF</button><a class="btn" href="#textbooks">All textbooks</a></div><p class="tb-note">PDF: choose “Save as PDF” as the destination in the print dialog and turn on “Background graphics”.</p></div><article class="tb" data-book="1" data-cat="' + cat.id + '" data-title="' + esc(ch.title) + ' (Chapter Textbook)"><div class="tb-body">' + tbkHTML(ch) + '</div></article>';
   document.title = ch.title + ' — Chapter Textbook – Pocket Technical Reference';
 }
 /* ===== iPhone polish: bottom tab bar, figure sizing, menu auto-close (additive) ===== */
@@ -22084,3 +22088,5 @@ function viewBook(m, chId) {
   foldToc();
   window.addEventListener('resize', fit); fit(); mark();
 })();
+
+export { APP, HOOK, st, save, store, $, $$, esc, fmt, sig, route, buildSide, mountCalc, mountConv, bmBtn, toast, copyText, quickConvert, findUnits, convertUnit, parseNum, search, tokens, UNC, UNF, MET, NUMDRILL, LETDRILL, atIn, atMm, EL, elDiaMm, elRkm, ELRHO_CU20, X_COL, openSettings, tbTxt };

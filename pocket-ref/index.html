@@ -7,8 +7,8 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#f3efe6">
+<meta name="theme-color" content="#f8fbf5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#f8fbf5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pocket Ref">
@@ -17,20 +17,21 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>Pocket Ref</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="desk.css">
+<link rel="modulepreload" href="app.js">
+<link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="description" content="A pocket reference for trades, science and everyday work: 47 chapters, 637 calculators, instant answers, a slide rule and working instruments.">
 </head>
 <body>
 <header id="top">
  <button class="ib" id="menu" aria-label="Menu">☰</button>
- <a class="brand" href="#home">⚙ <i>Pocket</i> <span>Technical Reference</span></a>
- <div id="sbox"><input id="q" type="search" placeholder="Search topics, tables, formulas… or try “10 psi to kPa”   ( / )" autocomplete="off" aria-label="Search"><div id="sres"></div></div>
+ <a class="brand" href="#home">Pocket Ref</a>
+ <div id="sbox"><input id="q" type="search" placeholder="Search, convert or calculate" autocomplete="off" aria-label="Search"><div id="sres"></div></div>
  <button class="ib" id="gear" aria-label="Settings" title="Settings">⚙︎</button>
 </header>
-<div id="layout"><nav id="side" aria-label="Chapters"></nav><main id="main"></main></div>
+<div id="layout"><nav id="side" aria-label="Chapters"></nav><main id="main"><p class="lead">Opening Pocket Ref</p></main></div>
 <div id="veil"></div><div id="modal"><div class="box" id="mbox"></div></div><div id="toast"></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="desk.js"></script>
 
-<div id="lastUpdateStamp" style="position:fixed;right:6px;bottom:4px;font-size:8pt;line-height:1.2;color:#777;background:transparent;border-radius:0;z-index:2147483647;pointer-events:none;user-select:none;margin:0;padding:0">Last updated: 2026-12-04 20:38 EST</div>
-<div id="jorj-credit" style="position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2147483000;font:12px/1.2 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:10px;pointer-events:none;transition:opacity 1.5s;opacity:.9">Produced by Jack Orville Rose Jr</div>
-<script>setTimeout(function(){var e=document.getElementById("jorj-credit");if(e)e.style.opacity=0},7000);setTimeout(function(){var e=document.getElementById("jorj-credit");if(e)e.remove()},9000);</script>
 </body>
 </html>

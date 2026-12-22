@@ -163,7 +163,7 @@ The `bkbk` repository is extra storage (emulator cores, some game engines and mu
 - [PopStudio03 Storybooks](popstudio-3/): 245 animated pop-up books, read aloud. Pull the tabs, turn the wheels and lift the flaps.
 - [PopFold Studio](popstudio-4/): 200 pop-up stories with real paper folds: classics, fun, spooky and learning.
 - [PopStudio05 Storybooks](popstudio-5/): 200 pop-up storybooks. Tap the glowing part to make it move.
-- [Pocket Technical Reference](pocket-ref/): 47 chapters of trades, math, science and everyday facts, with 637 calculators and 38 downloadable textbooks.
+- [Pocket Technical Reference](pocket-ref/): Instant answers, a slide rule and working instruments, with 47 chapters of trades, math, science and everyday facts, 637 calculators and 38 downloadable textbooks.
 - [Polyglot](polyglot/): Study Spanish, French, Italian, German, Portuguese and Dutch side by side: 50 lessons and 20 games.
 - [Bible Verses](bible-verses/): A quiet King James Bible reader with notes, highlights, devotionals and prayers.
 - [0h $hit](budget/): A household budget built around one number: what’s safe to spend until payday.
