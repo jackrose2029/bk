@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><script src="../../../hub/pad.js"></script><script src="../../../hub/back.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0d0f12">
+<html lang="en"><head>
+<!-- TIME SERVED 2.0 — Produced by Jack Orville Rose Jr --><script src="../../../hub/pad.js"></script><script src="../../../hub/back.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0d0f12">
 <title>TIME SERVED — 3D Incarceration Simulator (Demo)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0d0f12;color:#e8e6e1;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:1rem}
@@ -153,6 +154,32 @@ body.hideTouch #tbtns,body.hideTouch #tside{display:none}
 @media (min-width:768px) and (pointer:coarse){#tbtns{--ts:1.12}body.touchUI #hudl{width:300px}}
 @media (orientation:portrait) and (pointer:coarse){#tbtns{transform:scale(calc(var(--ts)*.85))}body.touchUI #timebar{max-width:92vw;left:50%;top:auto;bottom:calc(250px + var(--sb))}}
 @media (max-width:700px){#hudl{width:230px;font-size:.66rem}#toasts{width:200px}}
+
+/* v2.0: square edges everywhere, a HUD that never overlaps itself, and a new title sequence */
+*,*::before,*::after{border-radius:0!important}
+:root{--tb:46px}
+#timebar{left:0;right:0;margin:0 auto;transform:none;width:max-content;max-width:calc(100vw - 16px);row-gap:1px;box-shadow:0 8px 30px #0008;border-color:#3a4652;background:linear-gradient(#141a20ee,#0a0d11f2)}
+#timebar button{margin:.1rem;padding:.3rem .5rem}
+#ctx{bottom:calc(var(--tb) + 14px);text-shadow:0 1px 3px #000}
+#hint{bottom:calc(var(--tb) + 34px);border-left:3px solid #c9803a}
+#mini{bottom:calc(var(--tb) + 18px)}
+#prompt{bottom:calc(var(--tb) + 64px)}#subs{bottom:calc(var(--tb) + 106px)}#stam{bottom:calc(var(--tb) + 50px)}
+#hudl{border-left:3px solid #c9803a;box-shadow:0 8px 30px #0007;backdrop-filter:blur(6px)}
+#camname,#compass{backdrop-filter:blur(6px)}
+#splash{background:#030405}
+#splash .bars{background:repeating-linear-gradient(90deg,transparent 0 46px,#0b0e11 46px 48px,#262d35 48px 52px,#3a444e 52px 54px,#1a2026 54px 58px)}
+#splash::before{content:'';position:absolute;inset:-40%;background:conic-gradient(from 0deg at 50% 120%,transparent 0 41%,rgba(255,236,190,.16) 45%,rgba(255,236,190,.05) 49%,transparent 53% 100%);animation:sweep 9s ease-in-out infinite alternate;pointer-events:none}
+@keyframes sweep{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+#splash::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 30%,#000 95%);pointer-events:none}
+#splash .logo{z-index:2;background:radial-gradient(ellipse,#030405e8 42%,transparent 74%)}
+#splash .t1{text-shadow:0 0 40px #fff3}#splash .t2{text-shadow:0 0 50px #c9803a88}
+#splash .press,#splash .disc2{z-index:2}
+#splash .ver{position:absolute;z-index:2;top:16px;right:18px;font-size:.7rem;letter-spacing:.2em;opacity:.55}
+@media (prefers-reduced-motion:reduce){#splash::before{animation:none}}
+#title{background:radial-gradient(ellipse at 50% 30%,rgba(29,36,44,.5) 0,rgba(4,5,7,.88) 75%);backdrop-filter:blur(3px)}
+.tcard{border-top:3px solid #c9803a;box-shadow:0 30px 90px #000c}
+.tcard h1{letter-spacing:.14em}
+#go{background:#c9803a;color:#14100a;border-color:#e0a052;font-weight:700}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="grain" width="160" height="100"></canvas><div id="fx"></div><div id="fxstamp"></div><div id="gridlbl"></div><div id="povlbl"></div><div id="caminfo"></div><div id="fade"></div>
 <div id="hud"><div id="hudl"></div><div id="camname">2. Third person — close</div><div id="prompt"></div><div id="subs"></div><div id="timebar"></div>
@@ -164,9 +191,9 @@ body.hideTouch #tbtns,body.hideTouch #tside{display:none}
   <div id="tpush"><button class="tbtn big" id="tPL">◀</button><button class="tbtn big" id="tPR">▶</button></div></div></div>
 <div id="funfx"></div><div id="photobar"></div><div id="stam"><i></i></div><div id="rotate"><div>📱↻</div><p>Turn your device sideways for the best view.</p><button id="rotok">Play in portrait anyway</button></div><div id="toasts"></div>
 <div id="modal"><div id="mbox"></div></div>
-<div id="splash"><div class="bars"></div><div class="logo"><div class="t1">TIME</div><div class="t2">SERVED</div><div class="tag3">a life-behind-bars simulation</div></div><div class="press">Press any key or click to begin</div><div class="disc2">Fictional characters · not legal advice</div></div>
+<div id="splash"><div class="bars"></div><div class="logo"><div class="t1">TIME</div><div class="t2">SERVED</div><div class="tag3">a life-behind-bars simulation</div></div><div class="press">Press any key or click to begin</div><div class="disc2">Fictional characters · not legal advice</div><div class="ver">VERSION 2.0 · THE CINEMATIC UPDATE</div></div>
 <div id="daycard"></div>
-<div id="title"><div class="tcard"><h1>TIME <span>SERVED</span></h1><p class="dim">A grounded 3D simulation of life after a conviction. Demo build.</p>
+<div id="title"><div class="tcard"><h1>TIME <span>SERVED</span></h1><p class="dim">A grounded 3D simulation of life after a conviction. Version 2.0.</p>
  <div class="row"><label>State</label><select id="st"></select></div>
  <div class="row"><label>Play as</label><select id="role"><option value="prisoner">Prisoner</option><option value="guard">Correctional officer (guard)</option></select></div>
  <div class="row prow"><label>Jail / intake</label><select id="fac_j"></select></div>
@@ -190,7 +217,7 @@ body.hideTouch #tbtns,body.hideTouch #tside{display:none}
   <div class="row"><label>Pending charge</label><select id="fp2"><option value="">Random (~35%)</option><option value="1">Force yes</option><option value="0">Force no</option></select></div>
   <div class="row"><label>Charge</label><select id="fch2"></select></div></details>
  <button id="go" style="font-size:1rem;padding:.6rem 1.2rem">Begin — go to trial</button> <button id="tcont">Continue saved game</button> <button id="ttest">Run tests</button> <button id="ttrail">🎬 Record trailer video</button>
- <p class="disc">Fictional characters, all adults. State rules are tagged VERIFIED / TYPICAL / UNKNOWN; most values are approximations. This is a game, not legal advice.</p></div></div>
+ <p class="disc">Produced by Jack Orville Rose Jr. Fictional characters, all adults. State rules are tagged VERIFIED / TYPICAL / UNKNOWN; most values are approximations. This is a game, not legal advice.</p></div></div>
 <div id="court"><div class="cbox"><div id="ctext"></div><div style="text-align:right"><button id="cskip">Skip</button> <button id="cnext">Next ▸</button></div></div></div>
 <script>
 (function(G){
@@ -1454,7 +1481,26 @@ const CX=300;const court=new THREE.Group();scene.add(court);
  const seal=new THREE.Mesh(new THREE.CircleGeometry(0.9,32),new THREE.MeshStandardMaterial({color:0xb08d3c,metalness:.6}));seal.position.set(CX,4,-9.84);court.add(seal);
  const cl=new THREE.PointLight(0xffe2b0,40,30);cl.position.set(CX,5,-2);court.add(cl);
  for(const [x,z] of[[-5,-6],[5,-6],[-5,2],[5,2],[0,8]]){const lp=new THREE.Mesh(new THREE.BoxGeometry(2.4,.08,.7),MAT.light);lp.position.set(CX+x,5.9,z);court.add(lp);const hh=new THREE.Sprite(new THREE.SpriteMaterial({map:HALO,color:0xffe9c4,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.3}));hh.position.set(CX+x,5.6,z);hh.scale.set(5,5,1);court.add(hh)}
- for(const x of[-9.8,9.8])for(let k=0;k<3;k++){const wn=new THREE.Mesh(new THREE.PlaneGeometry(1.4,2.4),new THREE.MeshBasicMaterial({color:0xa8cdee}));wn.position.set(CX+x*0.995,3.2,-6+k*5);wn.rotation.y=x<0?Math.PI/2:-Math.PI/2;court.add(wn)}
+ for(const x of[-9.8,9.8])for(let k=0;k<3;k++){const wn=new THREE.Mesh(new THREE.PlaneGeometry(1.4,2.4),new THREE.MeshBasicMaterial({color:0xdff0ff}));wn.position.set(CX+x*0.995,3.2,-6+k*5);wn.rotation.y=x<0?Math.PI/2:-Math.PI/2;court.add(wn)}
+ // v2.0 courtroom dressing
+ {const plaster=new THREE.MeshStandardMaterial({color:0xd9d2c0,roughness:.9});const dark=new THREE.MeshStandardMaterial({color:0x4a2f1c,roughness:.45,map:woodTex(),envMap:ENV,envMapIntensity:.35});
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(20,24),plaster);ceil.rotation.x=Math.PI/2;ceil.position.set(CX,6,0);court.add(ceil);
+  for(let i=-2;i<=2;i++)add(20,.35,.45,dark,0,5.82,i*4.4);for(const x of[-6.6,0,6.6])add(.45,.3,24,dark,x,5.85,0);
+  add(20,6,.3,pan,0,3,11.85);add(.3,6,4,pan,-10,3,11.9);add(.3,6,4,pan,10,3,11.9);
+  for(const x of[-9.8,9.8])add(.12,1.15,20,dark,x,.58,0);add(19.6,1.15,.12,dark,0,.58,-9.8);for(const x of[-9.78,9.78])add(.16,.12,20,dark,x,1.2,0);
+  for(const x of[-9.72,9.72])for(let k=0;k<3;k++){const z=-6+k*5;add(.14,2.7,.14,dark,x,3.2,z-.78);add(.14,2.7,.14,dark,x,3.2,z+.78);add(.14,.14,1.7,dark,x,4.5,z);add(.2,.12,1.9,dark,x,1.92,z);add(.08,2.5,.06,dark,x,3.2,z);
+    const sh=new THREE.Mesh(new THREE.PlaneGeometry(3.4,5.2),new THREE.MeshBasicMaterial({map:HALO,color:0xfff0c8,transparent:true,opacity:.1,blending:THREE.AdditiveBlending,depthWrite:false,side:2}));sh.position.set(CX+x*.82,2.3,z);sh.rotation.set(0,0,x<0?-.5:.5);court.add(sh)}
+  const sc=document.createElement('canvas');sc.width=sc.height=256;const q=sc.getContext('2d');q.fillStyle='#b08d3c';q.beginPath();q.arc(128,128,126,0,7);q.fill();q.strokeStyle='#5a4310';q.lineWidth=6;q.beginPath();q.arc(128,128,112,0,7);q.stroke();q.lineWidth=3;q.beginPath();q.arc(128,128,82,0,7);q.stroke();
+  q.fillStyle='#5a4310';q.font='bold 20px Georgia';q.textAlign='center';{const T='EQUAL JUSTICE UNDER LAW \u2605 ';for(let i=0;i<T.length;i++){const a=i/T.length*Math.PI*2-Math.PI/2;q.save();q.translate(128+Math.cos(a)*97,128+Math.sin(a)*97);q.rotate(a+Math.PI/2);q.fillText(T[i],0,6);q.restore()}}
+  q.lineWidth=5;q.beginPath();q.moveTo(128,70);q.lineTo(128,180);q.moveTo(84,92);q.lineTo(172,92);q.stroke();for(const sx of[84,172]){q.beginPath();q.moveTo(sx,92);q.lineTo(sx-18,138);q.lineTo(sx+18,138);q.closePath();q.stroke();q.beginPath();q.arc(sx,138,18,0,Math.PI);q.fill()}q.fillRect(104,176,48,8);
+  const st=new THREE.CanvasTexture(sc);st.colorSpace=THREE.SRGBColorSpace;seal.material=new THREE.MeshStandardMaterial({map:st,metalness:.55,roughness:.35,envMap:ENV,envMapIntensity:.8});seal.scale.setScalar(1.25);
+  add(8.6,.08,.14,dark,-5.4,1.02,1.7);add(8.6,.08,.14,dark,5.4,1.02,1.7);for(let i=0;i<9;i++)for(const s of[-1,1])add(.08,1,.08,dark,s*(1.5+i*1),.5,1.7);
+  add(1.5,1.15,1.3,pan,-4.3,.58,-6.4);add(1.7,.08,.3,dark,-4.3,1.2,-5.8);add(.9,.9,.08,dark,-4.3,1.4,-7);
+  add(3.3,.1,.16,dark,7,1.15,-1.05);add(.16,.1,4.1,dark,5.55,1.15,-3);
+  for(const x of[-3,3]){add(.5,.03,.36,new THREE.MeshStandardMaterial({color:0xf2efe6,roughness:.8}),x-.4,.84,-2);add(.07,.22,.07,MAT.steel,x+.6,.93,-2.2)}
+  const gav=add(.3,.1,.12,dark,.9,1.96,-7.3);gav.rotation.y=.5;
+  for(const[x,z]of[[-5,-3],[5,-3],[0,3]]){const pl=new THREE.PointLight(0xffdcae,16,16,1.6);pl.position.set(CX+x,5.2,z);court.add(pl)}cl.intensity=22}
+
 }
 const courtPeople={};
 
@@ -1606,6 +1652,42 @@ function playMusic(seed,kind){stopMusic();if(!audio.ctx)return;musicSeed=seed;co
     if(step%4===0){const o=c.createOscillator();o.type='sine';o.frequency.value=root/2*Math.pow(2,bass[(step/4|0)%4]/12);const g=c.createGain();g.gain.setValueAtTime(0.08,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.5);o.connect(g).connect(audio.music);o.start(t);o.stop(t+0.55)}
     step++},60000/bpm/2)}
 function stopMusic(){if(musicTimer)clearInterval(musicTimer);musicTimer=null}
+
+
+// ===================== v2.0 CINEMATIC PASS: bloom, grade, vignette, grain; adaptive resolution =====================
+const VERSION='2.0';
+const CINE=(()=>{const ok=renderer.capabilities.isWebGL2;if(!ok)return{ok:false};
+  const rtc=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:4,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
+  const mat=new THREE.ShaderMaterial({uniforms:{t:{value:rtc.texture},time:{value:0},px:{value:new THREE.Vector2(1,1)},bloom:{value:.42},vig:{value:.34},grain:{value:.035},warm:{value:0}},
+   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+   fragmentShader:`uniform sampler2D t;uniform float time,bloom,vig,grain,warm;uniform vec2 px;varying vec2 vUv;
+    float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+time*7.13)*43758.5453);}
+    vec3 br(vec2 uv,float b){vec3 c=texture2D(t,uv,b).rgb;return max(c-vec3(1.0),vec3(0.));}
+    void main(){vec2 d=vUv-.5;float r2=dot(d,d);
+      vec2 ca=d*r2*.005;vec3 c=vec3(texture2D(t,vUv+ca).r,texture2D(t,vUv).g,texture2D(t,vUv-ca).b);
+      vec3 n=texture2D(t,vUv+vec2(px.x,0.)).rgb+texture2D(t,vUv-vec2(px.x,0.)).rgb+texture2D(t,vUv+vec2(0.,px.y)).rgb+texture2D(t,vUv-vec2(0.,px.y)).rgb;
+      c=max(c+(c*4.-n)*.16,vec3(0.));
+      vec3 g=br(vUv,3.)*.45+br(vUv,4.5)*.8+br(vUv,6.)*1.1+br(vUv+px*9.,5.)*.4+br(vUv-px*9.,5.)*.4;c+=g*bloom;
+      float l=dot(c,vec3(.2126,.7152,.0722));
+      c=mix(c,c*vec3(.93,1.,1.09),(1.-smoothstep(0.,.28,l))*.55);c=mix(c,c*vec3(1.07,1.,.9),smoothstep(.35,1.4,l)*(.5+warm));
+      c=mix(vec3(l),c,1.08);c*=1.-vig*smoothstep(.08,.62,r2);
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      gl_FragColor.rgb+=(h(gl_FragCoord.xy)-.5)*grain;}`});
+  const sc=new THREE.Scene();const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),mat);quad.frustumCulled=false;sc.add(quad);
+  return{ok:true,rtc,mat,sc,cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1)}})();
+const QUAL={pr:Math.min(devicePixelRatio,1.75),acc:0,n:0,cool:0,bloom:true};
+function cineOn(){return CINE.ok&&CFG.fun&&CFG.fun.cine!==false}
+function finalRender(cam,t,dt){
+  // adaptive resolution: step the pixel ratio down when the frame rate sags, back up when there is headroom
+  if(dt>0){QUAL.acc+=dt;QUAL.n++;if(QUAL.acc>2.5){const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;const top=Math.min(devicePixelRatio,1.75);
+    if(fps<27&&QUAL.pr>.7){QUAL.pr=Math.max(.7,QUAL.pr-.25);renderer.setPixelRatio(QUAL.pr);QUAL.cool=4}else if(fps<22&&QUAL.bloom){QUAL.bloom=false}else if(fps>55&&QUAL.pr<top&&--QUAL.cool<0){QUAL.pr=Math.min(top,QUAL.pr+.25);renderer.setPixelRatio(QUAL.pr);QUAL.cool=3}}}
+  renderer.setViewport(0,0,innerWidth,innerHeight);
+  if(!cineOn()){renderer.render(scene,cam);return}
+  const pr=renderer.getPixelRatio(),W=Math.max(2,Math.floor(innerWidth*pr)),H=Math.max(2,Math.floor(innerHeight*pr));if(CINE.rtc.width!==W||CINE.rtc.height!==H)CINE.rtc.setSize(W,H);
+  const u=CINE.mat.uniforms;u.time.value=t%100;u.px.value.set(1/W,1/H);u.bloom.value=QUAL.bloom?.42:0;u.vig.value=.2+.3*(CFG.fun.vignette??.5);u.grain.value=CFG.reduceMotion?0:.03;u.warm.value=mode==='court'?.35:0;
+  renderer.setRenderTarget(CINE.rtc);renderer.render(scene,cam);renderer.setRenderTarget(null);renderer.render(CINE.sc,CINE.cam)}
 
 // ===================== CAMERAS (25 core + 100 extra) — upgraded rig =====================
 const CAMS=['First person','Third person — close','Third person — far','Over right shoulder','Over left shoulder','Top down','Isometric','Corner security camera','Security monitor grid (4 feeds)','Fisheye door peephole','Through the tray slot','Officer\'s view','Cellmate / nearest inmate view','Side-scroller','Front-facing','Orbit','Free-fly photo camera','Cinematic auto-director','Handheld documentary','Dolly follow','Low floor angle','Dollhouse cutaway','Night vision','Film noir','Courtroom sketch'];
@@ -2513,8 +2595,8 @@ function funWheel(d){if(!photo)return false;photo.r=Math.max(1.2,Math.min(9,phot
 function funInteractTarget(it){if(!it)return false;if(/Pull-up/.test(it.l)){startMG('pull');return true}if(/Basketball/.test(it.l)){startMG('hoop');return true}if(/Handball/.test(it.l)){startMG('ball');return true}return false}
 INTER.push({p:[-11.2,12],l:'Handball wall — rally',f:()=>startMG('ball')});
 function funOnStop(label){kick=1;vibp([30,30,30]);if(/Mail/.test(label)&&CFG.fun.mailanim){const e=$('#f_env');e.className='fl show';e.innerHTML='<div class="env">✉️<small>MAIL CALL</small></div>';setTimeout(()=>e.className='fl',2200)}}
-function openFunSettings(){const F=CFG.fun;const L={fov:'Sprint FOV punch',speedlines:'Speed lines',heartbeat:'Stress heartbeat',lowhealth:'Low-health desaturation',eventzoom:'Event punch-in zoom',roomcards:'Room title cards',wake:'Wake-up shot',doorcut:'Door-unlock cut',alarm:'Lockdown alarm',haze:'Dawn/dusk haze',glare:'Yard sun glare',weather:'Weather (rain/snow)',beat:'Music beat pulse',stresstilt:'Stress tilt',dialogcam:'Dialogue camera',mailanim:'Mail-call animation',letterbox:'Letterbox bars',grain:'Film grain',intro:'Booking fly-in',particles:'Particles & footprints',headlook:'Head looks at inmates',idle:'Idle animations',moodwalk:'Mood posture',stamina:'Sprint stamina',npcreact:'Inmates react to emotes',confetti:'Confetti on records'};
-  showModal('Fun settings',`<div class="grid3">${Object.keys(L).map(k=>`<label><input type="checkbox" data-fn="${k}" ${F[k]?'checked':''}> ${L[k]}</label>`).join('')}</div><div class="srow"><label>Vignette</label><input type="range" min=0 max=1 step=.05 value="${F.vignette}" id="fvig"><em></em></div>
+function openFunSettings(){const F=CFG.fun;const L={cine:'Cinematic look (bloom, colour grade)',fov:'Sprint FOV punch',speedlines:'Speed lines',heartbeat:'Stress heartbeat',lowhealth:'Low-health desaturation',eventzoom:'Event punch-in zoom',roomcards:'Room title cards',wake:'Wake-up shot',doorcut:'Door-unlock cut',alarm:'Lockdown alarm',haze:'Dawn/dusk haze',glare:'Yard sun glare',weather:'Weather (rain/snow)',beat:'Music beat pulse',stresstilt:'Stress tilt',dialogcam:'Dialogue camera',mailanim:'Mail-call animation',letterbox:'Letterbox bars',grain:'Film grain',intro:'Booking fly-in',particles:'Particles & footprints',headlook:'Head looks at inmates',idle:'Idle animations',moodwalk:'Mood posture',stamina:'Sprint stamina',npcreact:'Inmates react to emotes',confetti:'Confetti on records'};
+  showModal('Fun settings',`<div class="grid3">${Object.keys(L).map(k=>`<label><input type="checkbox" data-fn="${k}" ${(k==='cine'?F[k]!==false:F[k])?'checked':''}> ${L[k]}</label>`).join('')}</div><div class="srow"><label>Vignette</label><input type="range" min=0 max=1 step=.05 value="${F.vignette}" id="fvig"><em></em></div>
    <p class="dim">Keys: ${keyName(CFG.keys.emotes)} emotes · ${keyName(CFG.keys.photo)} photo mode · ${keyName(CFG.keys.replay)} instant replay · ${keyName(CFG.keys.slowmo)} slow motion · ${keyName(CFG.keys.roulette)} camera roulette · ${keyName(CFG.keys.funPanel)} challenges · hold ${keyName(CFG.keys.lookBack)} look back · hold ${keyName(CFG.keys.focusZoom)} focus zoom</p><button id="fpan">🎯 Challenges & records</button> <button id="falb">🖼 Photo album</button>`,true);
   document.querySelectorAll('[data-fn]').forEach(el=>el.onchange=()=>{CFG.fun[el.dataset.fn]=el.checked;saveCfg()});$('#fvig').oninput=e=>{CFG.fun.vignette=+e.target.value;saveCfg()};$('#fpan').onclick=openFunPanel;$('#falb').onclick=openAlbum}
 const FUN_IMP=['Sprint FOV punch','Speed-line overlay when sprinting','Event punch-in zoom on court, mail and visits','Stress heartbeat vignette with heartbeat sound','Low-health desaturation','Stress Dutch tilt above 85 stress','Music beat pulse while radio/MP3 plays','Slow-motion toggle (F6)','Instant replay of the last 8 s (F7)','Photo mode with orbit camera (F8)',
@@ -3028,8 +3110,8 @@ function guardMissionHTML(){const ms=guardMissions();if(!ms.length)return'<p cla
   return'<h4>Shift missions</h4>'+ms.map(m=>`<div>${m.done?'✅':'⬜'} ${esc(m.t)} <span class="dim">(${m.p}/${m.goal} · +${m.xp} XP)</span></div>`).join('')}
 function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),0.1)*funTimeScale();const t=clock.elapsedTime;
   pollPad(dt);autoplayTick(dt);
-  if(mode==='court'){renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);canvas.style.filter='none';$('#fx').className='';renderer.render(scene,camera);return}
-  if(mode!=='play'||!S){renderer.render(scene,camera);return}
+  if(mode==='court'){renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);canvas.style.filter='none';$('#fx').className='';finalRender(camera,t,dt);return}
+  if(mode!=='play'||!S){if(mode==='title'&&!demo){const a=t*.045+.9;camera.fov=48;camera.updateProjectionMatrix();camera.position.set(Math.sin(a)*40,15+Math.sin(t*.09)*3,10+Math.cos(a)*40);camera.lookAt(0,1.5,6)}finalRender(camera,t,dt);return}
   const eff=kd(K().holdFF)&&!modalOpen()?60:speed;$('#speedlbl').textContent=(AP.on?'🤖 ':'')+(eff?eff+'×':'Paused');
   if(eff>0&&!modalOpen()&&!S.pendingChoice&&!S.released){acc+=dt*eff;let n=Math.floor(acc);acc-=n;n=Math.min(n,240);if(n){const r=TS.simMinutes(S,n,true);if(r||S.stop)after();else if(TS.mod(S)%30===0)after()}}
   checkDay();$('#unlockbtn').classList.toggle('pulse',TS.isLocked(S)&&!S.released);
@@ -3050,12 +3132,13 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),0
     renderer.setScissorTest(false)}
   else if(camIdx===9&&!ovr){const pr=renderer.getPixelRatio();const W=Math.floor(innerWidth*pr),H=Math.floor(innerHeight*pr);if(rt.width!==W||rt.height!==H)rt.setSize(W,H);
     renderer.setViewport(0,0,innerWidth,innerHeight);renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);fishMat.uniforms.asp.value=innerWidth/innerHeight;renderer.render(postScene,postCam)}
-  else{renderer.setViewport(0,0,innerWidth,innerHeight);renderer.render(scene,activeCam())}
+  else{finalRender(activeCam(),t,dt)}
   if(shotPending){shotPending=false;try{const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='time-served-'+TS.dateStr(S.t)+'-cam'+(camIdx+1)+'.png';a.click();toast('📸 Screenshot saved')}catch(e){toast('Screenshot failed')}}
   if(capturePhoto){capturePhoto=false;savePhoto()}}
+try{new ResizeObserver(()=>document.documentElement.style.setProperty('--tb',$('#timebar').offsetHeight+'px')).observe($('#timebar'))}catch(e){}
 loop();titleScreen();
 
 </script>
 <script src="../back-to-library.js" defer></script>
-<div id="lastUpdateStamp" style="position:fixed;right:6px;bottom:4px;font-size:8pt;line-height:1.2;color:#777;background:transparent;border-radius:0;z-index:2147483647;pointer-events:none;user-select:none;margin:0;padding:0">Last updated: 2026-12-04 20:38 EST</div>
+<div id="lastUpdateStamp" style="position:fixed;right:6px;bottom:4px;font-size:8pt;line-height:1.2;color:#777;background:transparent;border-radius:0;z-index:2147483647;pointer-events:none;user-select:none;margin:0;padding:0">Last updated: 2026-12-21 20:29 EST</div>
 </body></html>

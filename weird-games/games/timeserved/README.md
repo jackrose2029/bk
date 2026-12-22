@@ -33,6 +33,17 @@ Works on desktop (keyboard, mouse or gamepad), Android, iPhone and iPad (touch, 
 - Detailed cells, dayroom, yard, courtroom and tree line; working wall clock.
 - Re-framed chase cameras (rule-of-thirds offset, speed FOV, gentle breathing).
 
+## Version 2.0: the cinematic update
+
+- A cinematic render pass: soft bloom on lights, a cool-shadow and warm-highlight colour grade, lens vignette, light film grain and a touch of sharpening. Turn it off under Fun settings, "Cinematic look".
+- Automatic resolution: the game lowers its render resolution when the frame rate drops and raises it again when there is headroom.
+- A dressed courtroom: coffered ceiling, back wall, wainscot, framed windows with light shafts, an engraved seal, the bar rail, a witness stand and a jury rail.
+- The bottom bar no longer wraps on top of itself, and the hints, map and prompts sit above it at any window size.
+- A new title sequence: a searchlight sweeps the bars, and the start menu floats over a slow drone shot of the facility.
+- Square edges across the whole interface.
+
+`index.html` is the playable build and is ahead of `src/`: the 2.0 changes, the 100 extra cameras and several fixes exist only in `index.html`. Edit `index.html` directly, or bring `src/` up to date before running `build.py`, which would otherwise overwrite them.
+
 ## Repository layout
 
 ```
