@@ -223,7 +223,6 @@ figure.fig{overflow-x:auto;-webkit-overflow-scrolling:touch}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* ---- Style v2: light, square corners, Roboto (YouTube-style typeface) ---- */
-:root,body,button,input,select,textarea,.mono,code,.cr .v,.calc input,.calc select,.conv .big,pre,kbd,samp{font-family:Roboto,"Helvetica Neue",Helvetica,Arial,"Liberation Sans",system-ui,sans-serif!important}
 body{font-size:1rem;line-height:1.55;letter-spacing:0;font-variant-numeric:tabular-nums}
 svg text{font-family:inherit}
 *,*::before,*::after{border-radius:0!important}
